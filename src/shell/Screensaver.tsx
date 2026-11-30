@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { T } from '@/components/controls';
 import { weatherLabel } from '@/ha/format';
@@ -40,7 +40,7 @@ export function Screensaver({ visible, onWake }: { visible: boolean; onWake: () 
   const weather = Object.values(entities).find((e) => e.entity_id.startsWith('weather.'));
 
   useEffect(() => {
-    Animated.timing(fade, { toValue: visible ? 1 : 0, duration: 600, useNativeDriver: true }).start();
+    Animated.timing(fade, { toValue: visible ? 1 : 0, duration: 600, useNativeDriver: Platform.OS !== 'web' }).start();
     if (!visible) return;
     const t = setInterval(() => setNow(new Date()), 10_000);
     return () => clearInterval(t);

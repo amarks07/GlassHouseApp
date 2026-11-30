@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Animated, BackHandler, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Animated, BackHandler, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 
 import { Glass } from '@/components/Glass';
@@ -32,13 +32,13 @@ export function SheetHost({ children }: { children: ReactNode }) {
       setSpec(s);
       setVisible(true);
       dragY.setValue(0);
-      Animated.spring(anim, { toValue: 1, useNativeDriver: true, bounciness: 3, speed: 16 }).start();
+      Animated.spring(anim, { toValue: 1, useNativeDriver: Platform.OS !== 'web', bounciness: 3, speed: 16 }).start();
     },
     [anim, dragY],
   );
 
   const close = useCallback(() => {
-    Animated.timing(anim, { toValue: 0, duration: 200, useNativeDriver: true }).start(() => {
+    Animated.timing(anim, { toValue: 0, duration: 200, useNativeDriver: Platform.OS !== 'web' }).start(() => {
       setVisible(false);
       setSpec(null);
       dragY.setValue(0);
@@ -62,7 +62,7 @@ export function SheetHost({ children }: { children: ReactNode }) {
     onUpdate: (e) => dragY.setValue(Math.max(0, e.translationY)),
     onDeactivate: (e) => {
       if (e.translationY > 120 || e.velocityY > 900) close();
-      else Animated.spring(dragY, { toValue: 0, useNativeDriver: true }).start();
+      else Animated.spring(dragY, { toValue: 0, useNativeDriver: Platform.OS !== 'web' }).start();
     },
   });
 

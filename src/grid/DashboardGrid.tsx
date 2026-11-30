@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 
 import { T, useHaptic } from '@/components/controls';
@@ -184,11 +184,11 @@ const GridTile = memo(function GridTile({
   // animate to the new slot whenever the layout changes (unless we're holding it)
   useEffect(() => {
     if (dragging.current) return;
-    Animated.spring(pos, { toValue: { x: item.x * px, y: item.y * py }, useNativeDriver: true, bounciness: 4, speed: 18 }).start();
+    Animated.spring(pos, { toValue: { x: item.x * px, y: item.y * py }, useNativeDriver: Platform.OS !== 'web', bounciness: 4, speed: 18 }).start();
   }, [item.x, item.y, px, py, pos, isActive]);
 
   useEffect(() => {
-    Animated.spring(scale, { toValue: isActive ? 1.04 : 1, useNativeDriver: true, speed: 20 }).start();
+    Animated.spring(scale, { toValue: isActive ? 1.04 : 1, useNativeDriver: Platform.OS !== 'web', speed: 20 }).start();
   }, [isActive, scale]);
 
   const drag = usePanGesture({
