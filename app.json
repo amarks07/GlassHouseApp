@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "Glass Home",
-    "slug": "glass-home",
+    "name": "Glass House",
+    "slug": "glass-house",
     "version": "0.1.0",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
-    "scheme": "glasshome",
+    "scheme": "glasshouse",
     "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/expo.icon"
@@ -18,13 +18,13 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.amarks07.glasshome"
+      "package": "com.amarks07.glasshouse"
     },
     "web": {
       "output": "single",
       "favicon": "./assets/images/favicon.png",
-      "name": "Glass Home",
-      "shortName": "Glass Home",
+      "name": "Glass House",
+      "shortName": "Glass House",
       "display": "fullscreen",
       "backgroundColor": "#13163d",
       "themeColor": "#13163d"

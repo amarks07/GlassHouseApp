@@ -1,4 +1,4 @@
-# Glass Home
+# Glass House
 
 A touch-first Home Assistant dashboard for Android phones, tablets and wall displays, with an Apple-style glass look. Set the dashboard grid to 2–16 columns in Settings; the selected count applies across phone, tablet, and wall displays.
 

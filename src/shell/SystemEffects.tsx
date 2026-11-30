@@ -9,7 +9,7 @@ import { useSettings } from '@/state/settings';
 import { usePalette } from '@/state/theme';
 
 function KeepAwake() {
-  useKeepAwake('glass-home');
+  useKeepAwake('glass-house');
   return null;
 }
 

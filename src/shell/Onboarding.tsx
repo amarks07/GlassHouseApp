@@ -57,7 +57,7 @@ export function Onboarding() {
           <View style={{ width: 60, height: 60, borderRadius: 20, backgroundColor: colors.blue, alignItems: 'center', justifyContent: 'center', marginBottom: 18 }}>
             <Icon name="home" size={30} color="#fff" />
           </View>
-          <T v="hero">Welcome to Glass Home</T>
+          <T v="hero">Welcome to Glass House</T>
           <T v="caption" style={{ fontSize: 14, marginTop: 6, marginBottom: 22 }}>
             Connect to your Home Assistant server to get started. You can change this any time in Settings.
           </T>

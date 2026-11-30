@@ -407,7 +407,7 @@ function DashboardsSection() {
 
 function AboutSection() {
   return (
-    <Card title="Glass Home">
+    <Card title="Glass House">
       <T v="caption">Version {Constants.expoConfig?.version ?? 'dev'}</T>
       <T v="caption" style={{ marginTop: 6 }}>
         A touch-first Home Assistant dashboard for Android phones, tablets and wall displays.
