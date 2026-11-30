@@ -2,16 +2,20 @@ import { Pressable, View } from 'react-native';
 
 import { Bubble, Slider, T, Toggle } from '@/components/controls';
 import { brightnessPct, isOn, lightColor, lightSummary, nameOf, supportsBrightness } from '@/ha/format';
-import { useEntity, useHass } from '@/ha/HomeAssistantProvider';
+import { useEntity, useHass, useIsPending } from '@/ha/HomeAssistantProvider';
 import { useSheets } from '@/sheets/context';
+import { usePalette } from '@/state/theme';
 import { colors } from '@/theme';
 import { LIGHT_PRESETS } from './lightPresets';
-import { styles, TileShell, type WidgetProps } from './TileShell';
+import { styles, TilePlaceholder, TileShell, useTileStatus, type WidgetProps } from './TileShell';
 
 export function LightTile({ config, w, h, editing }: WidgetProps) {
   const e = useEntity(config.entityId);
   const { callService } = useHass();
   const sheets = useSheets();
+  const p = usePalette();
+  const status = useTileStatus([config.entityId]);
+  const pending = useIsPending(config.entityId);
   const on = isOn(e);
   const pct = brightnessPct(e);
   const members = (e?.attributes.entity_id as string[] | undefined) ?? undefined;
@@ -30,17 +34,18 @@ export function LightTile({ config, w, h, editing }: WidgetProps) {
     sheets.open({ kind: 'light', entityIds: members ?? [config.entityId], groupId: members ? config.entityId : undefined, title: name });
 
   const onTap = config.tapAction === 'popup' ? openSheet : toggle;
-  const bubble = <Bubble icon={config.icon ?? 'bulb'} color={on ? lightColor(e) : 'rgba(255,255,255,0.2)'} iconColor={on ? colors.warmIcon : '#fff'} />;
-  const fillColor = on ? lightColor(e) : 'rgba(255,255,255,0.4)';
+  const bubble = <Bubble icon={config.icon ?? 'bulb'} loading={pending} color={on ? lightColor(e) : undefined} iconColor={on ? colors.warmIcon : undefined} />;
+  const fillColor = on ? lightColor(e) : p.scheme === 'light' ? 'rgba(28,28,30,0.22)' : 'rgba(255,255,255,0.4)';
 
   const swatches = (count: number) => (
     <View style={{ flexDirection: 'row', gap: 8 }}>
-      {LIGHT_PRESETS.slice(0, count).map((p) => (
+      {LIGHT_PRESETS.slice(0, count).map((preset) => (
         <Pressable
-          key={p.color}
+          key={preset.color}
           hitSlop={6}
-          onPress={() => config.entityId && callService('light', 'turn_on', { entity_id: config.entityId, ...p.data })}
-          style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: p.color, borderWidth: 2, borderColor: 'rgba(255,255,255,0.8)' }}
+          accessibilityLabel={preset.label}
+          onPress={() => config.entityId && callService('light', 'turn_on', { entity_id: config.entityId, ...preset.data })}
+          style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: preset.color, borderWidth: 2, borderColor: 'rgba(255,255,255,0.9)' }}
         />
       ))}
     </View>
@@ -55,9 +60,12 @@ export function LightTile({ config, w, h, editing }: WidgetProps) {
         color={fillColor}
         onCommit={setBrightness}
         label={vertical ? `${pct}%` : undefined}
+        labelDark={on}
         style={vertical ? { flex: 1, marginVertical: 10 } : { height: thick, marginBottom: 10, ...(flex ? { flex: 1 } : null) }}
       />
     );
+
+  if (status !== 'ok') return <TilePlaceholder status={status} title={config.title ?? nameOf(e) ?? undefined} entityId={config.entityId} editing={editing} w={w} h={h} />;
 
   let body;
   if (w === 1 && h === 1) {
@@ -74,7 +82,7 @@ export function LightTile({ config, w, h, editing }: WidgetProps) {
       <>
         <View style={styles.between}>
           {bubble}
-          <Toggle value={on} onChange={toggle} />
+          <Toggle value={on} onChange={toggle} loading={pending} />
         </View>
         <View style={styles.grow} />
         <T v="body" dark={on} numberOfLines={1}>{name}</T>

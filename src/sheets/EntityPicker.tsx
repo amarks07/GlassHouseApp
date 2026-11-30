@@ -5,6 +5,7 @@ import { T } from '@/components/controls';
 import { Icon } from '@/components/Icon';
 import { domainOf, nameOf } from '@/ha/format';
 import { useAllEntities } from '@/ha/HomeAssistantProvider';
+import { usePalette } from '@/state/theme';
 import { colors } from '@/theme';
 
 export function EntityPicker({
@@ -21,6 +22,7 @@ export function EntityPicker({
   maxHeight?: number;
 }) {
   const all = useAllEntities();
+  const p = usePalette();
   const [q, setQ] = useState('');
   const list = useMemo(() => {
     const query = q.trim().toLowerCase();
@@ -42,8 +44,8 @@ export function EntityPicker({
         value={q}
         onChangeText={setQ}
         placeholder="Search entities…"
-        placeholderTextColor={colors.textFaint}
-        style={styles.input}
+        placeholderTextColor={p.placeholder}
+        style={[styles.input, { backgroundColor: p.input, color: p.text }]}
         autoCapitalize="none"
         autoCorrect={false}
       />
@@ -52,7 +54,7 @@ export function EntityPicker({
         {list.map((e) => {
           const on = value.includes(e.entity_id);
           return (
-            <Pressable key={e.entity_id} onPress={() => toggle(e.entity_id)} style={[styles.row, on && styles.rowOn]}>
+            <Pressable key={e.entity_id} onPress={() => toggle(e.entity_id)} style={[styles.row, on && { backgroundColor: p.surface }]}>
               <View style={{ flex: 1 }}>
                 <T v="body" numberOfLines={1}>{nameOf(e)}</T>
                 <T v="caption" numberOfLines={1}>{e.entity_id}</T>
@@ -66,7 +68,15 @@ export function EntityPicker({
   );
 }
 
+/** Text-field style for the current light/dark palette. */
+export function useInputStyle() {
+  const p = usePalette();
+  return { ...inputStyle, backgroundColor: p.input, color: p.text };
+}
+
 export const inputStyle = {
+  // web renders TextInput as position:static, which would paint under the glass's absolute blur layers
+  position: 'relative',
   minHeight: 44,
   borderRadius: 12,
   paddingHorizontal: 14,
@@ -78,5 +88,4 @@ export const inputStyle = {
 const styles = StyleSheet.create({
   input: inputStyle,
   row: { flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingHorizontal: 12, borderRadius: 12 },
-  rowOn: { backgroundColor: 'rgba(255,255,255,0.12)' },
 });

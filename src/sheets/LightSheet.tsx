@@ -14,7 +14,8 @@ import {
   supportsColor,
   supportsTemp,
 } from '@/ha/format';
-import { useEntities, useHass } from '@/ha/HomeAssistantProvider';
+import { useEntities, useHass, useIsPending } from '@/ha/HomeAssistantProvider';
+import { usePalette } from '@/state/theme';
 import { colors } from '@/theme';
 import { LIGHT_PRESETS } from '@/widgets/lightPresets';
 
@@ -45,6 +46,8 @@ export function LightSheet({
   const lights = useEntities(entityIds);
   const [group] = useEntities(groupId ? [groupId] : []);
   const { callService } = useHass();
+  const p = usePalette();
+  const pendingAny = useIsPending(target0(entityIds, groupId));
 
   const scoped = scope === 'all' ? undefined : lights[entityIds.indexOf(scope)];
   const reference = scoped ?? group ?? lights.find(isOn) ?? lights[0];
@@ -85,14 +88,14 @@ export function LightSheet({
   const headerSub = scoped
     ? `${title ? `${title} · ` : ''}${lightSummary(scoped)}`
     : `${lights.filter(isOn).length} of ${lights.length} on · ${avgPct}%`;
-  const accent = anyOn ? lightColor(reference) : 'rgba(255,255,255,0.25)';
+  const accent = anyOn ? lightColor(reference) : undefined;
 
   const wheelSize = isPhone ? Math.min(width - 32 - 120 - 16, 220) : 250;
   const brightnessH = isPhone ? 300 : 440;
 
   const header = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-      <Bubble icon="bulb" color={accent} iconColor={anyOn ? colors.warmIcon : '#fff'} size={44} />
+      <Bubble icon="bulb" color={accent} iconColor={anyOn ? colors.warmIcon : undefined} size={44} loading={pendingAny} />
       <View style={{ flex: 1 }}>
         <T v="title" numberOfLines={1}>{headerName}</T>
         <T v="caption" numberOfLines={1}>{headerSub}</T>
@@ -117,7 +120,7 @@ export function LightSheet({
       vertical
       disabled={!canDim}
       value={avgPct / 100}
-      color={anyOn ? lightColor(reference) : 'rgba(255,255,255,0.35)'}
+      color={anyOn ? lightColor(reference) : p.textFaint}
       label={`${avgPct}%`}
       onCommit={setBrightness}
       style={{ width: isPhone ? 120 : 150, height: brightnessH, borderRadius: 36 }}
@@ -157,12 +160,12 @@ export function LightSheet({
       )}
       {(canColor || canTemp) && (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'center' }}>
-          {LIGHT_PRESETS.map((p) => (
+          {LIGHT_PRESETS.map((preset) => (
             <Pressable
-              key={p.color}
-              accessibilityLabel={p.label}
-              onPress={() => turnOn(p.data)}
-              style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: p.color, borderWidth: 2, borderColor: 'rgba(255,255,255,0.75)' }}
+              key={preset.color}
+              accessibilityLabel={preset.label}
+              onPress={() => turnOn(preset.data)}
+              style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: preset.color, borderWidth: 2, borderColor: 'rgba(255,255,255,0.85)' }}
             />
           ))}
         </View>
@@ -185,12 +188,12 @@ export function LightSheet({
               padding: 12,
               borderRadius: 18,
               gap: 4,
-              backgroundColor: active ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.06)',
+              backgroundColor: active ? p.surfaceStrong : p.surfaceSoft,
               borderWidth: 1,
-              borderColor: active ? 'rgba(255,255,255,0.3)' : 'transparent',
+              borderColor: active ? p.border : 'transparent',
             }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <Bubble size={32} icon="bulb" color={on ? lightColor(l) : 'rgba(255,255,255,0.15)'} iconColor={on ? colors.warmIcon : '#fff'} />
+              <RowBubble id={id} on={on} color={lightColor(l)} />
               <View style={{ flex: 1 }}>
                 <T v="body" numberOfLines={1}>{nameOf(l, id)}</T>
                 <T v="caption" numberOfLines={1}>{lightSummary(l)}</T>
@@ -200,7 +203,7 @@ export function LightSheet({
             {supportsBrightness(l) && (
               <Slider
                 value={brightnessPct(l) / 100}
-                color={on ? lightColor(l) : 'rgba(255,255,255,0.4)'}
+                color={on ? lightColor(l) : p.textFaint}
                 onCommit={(v) =>
                   v <= 0.01
                     ? callService('light', 'turn_off', { entity_id: id })
@@ -250,4 +253,14 @@ export function LightSheet({
       </View>
     </View>
   );
+}
+
+/** the entity a "whole room" command targets — used to show the header spinner */
+function target0(ids: string[], groupId?: string) {
+  return groupId ?? ids[0];
+}
+
+function RowBubble({ id, on, color }: { id: string; on: boolean; color: string }) {
+  const pending = useIsPending(id);
+  return <Bubble size={32} icon="bulb" loading={pending} color={on ? color : undefined} iconColor={on ? colors.warmIcon : undefined} />;
 }

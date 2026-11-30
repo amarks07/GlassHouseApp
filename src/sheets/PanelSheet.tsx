@@ -56,7 +56,7 @@ export function PanelSheet({
   if (status === 'demo' || !haUrl) {
     body = (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 24 }}>
-        <Icon name="external" size={32} color={colors.textDim} />
+        <Icon name="external" size={32} />
         <T v="body">Connect Home Assistant to open panels</T>
         <T v="caption" style={{ textAlign: 'center' }}>
           This tile opens {path} from your Home Assistant server in a window like this one. Add your server in Settings → Home Assistant.

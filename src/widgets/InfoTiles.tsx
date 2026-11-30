@@ -1,19 +1,22 @@
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { Bubble, IconButton, Segmented, T, Toggle, useHaptic } from '@/components/controls';
+import { Bubble, IconButton, Segmented, Spinner, T, Toggle, useHaptic } from '@/components/controls';
 import { Icon, type IconName } from '@/components/Icon';
 import { domainOf, nameOf, weatherLabel } from '@/ha/format';
-import { useEntities, useEntity, useHass } from '@/ha/HomeAssistantProvider';
+import { useEntities, useEntity, useHass, useIsPending } from '@/ha/HomeAssistantProvider';
 import { useSheets } from '@/sheets/context';
+import { usePalette } from '@/state/theme';
 import { colors } from '@/theme';
-import { styles, TileShell, type WidgetProps } from './TileShell';
+import { styles, TilePlaceholder, TileShell, useTileStatus, type WidgetProps } from './TileShell';
 
 /* ---------------- Climate ---------------- */
 
 export function ClimateTile({ config, w, h, editing }: WidgetProps) {
   const e = useEntity(config.entityId);
   const { callService } = useHass();
+  const status = useTileStatus([config.entityId]);
+  const pending = useIsPending(config.entityId);
   const name = config.title ?? nameOf(e, config.entityId);
   const target = Number(e?.attributes.temperature ?? 0);
   const current = e?.attributes.current_temperature as number | undefined;
@@ -21,8 +24,9 @@ export function ClimateTile({ config, w, h, editing }: WidgetProps) {
   const step = (e?.attributes.target_temp_step as number | undefined) ?? 1;
   const set = (t: number) => config.entityId && callService('climate', 'set_temperature', { entity_id: config.entityId, temperature: t });
   const modes = ((e?.attributes.hvac_modes as string[] | undefined) ?? []).slice(0, 4);
-  const status = `${action ? action[0].toUpperCase() + action.slice(1) : ''}${current !== undefined ? ` · now ${current}°` : ''}`;
+  const statusText = `${action ? action[0].toUpperCase() + action.slice(1) : ''}${current !== undefined ? ` · now ${current}°` : ''}`;
   const heatColor = e?.state === 'cool' ? colors.blue : colors.heat;
+  if (status !== 'ok') return <TilePlaceholder status={status} title={config.title ?? 'thermostat'} entityId={config.entityId} editing={editing} w={w} h={h} />;
 
   const stepper = (
     <View style={[styles.row, { justifyContent: 'space-between' }]}>
@@ -35,11 +39,11 @@ export function ClimateTile({ config, w, h, editing }: WidgetProps) {
   return (
     <TileShell editing={editing}>
       <View style={styles.row}>
-        <Bubble icon="thermo" color={heatColor} />
+        <Bubble icon="thermo" color={heatColor} loading={pending} />
         {w >= 2 && (
           <View style={styles.grow}>
             <T v="body" numberOfLines={1}>{name}</T>
-            <T v="caption" numberOfLines={1}>{status}</T>
+            <T v="caption" numberOfLines={1}>{statusText}</T>
           </View>
         )}
       </View>
@@ -77,6 +81,7 @@ function weatherIcon(state: string): IconName {
 
 export function WeatherTile({ config, w, h, editing }: WidgetProps) {
   const e = useEntity(config.entityId);
+  const status = useTileStatus([config.entityId]);
   const [now, setNow] = useState(new Date());
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 15000);
@@ -90,11 +95,13 @@ export function WeatherTile({ config, w, h, editing }: WidgetProps) {
   const humidity = e?.attributes.humidity as number | undefined;
   const cond = e ? weatherLabel(e.state) : '';
   const sub = hi !== undefined && lo !== undefined ? `H ${hi}° · L ${lo}°` : humidity !== undefined ? `Humidity ${humidity}%` : '';
+  const p = usePalette();
+  if (status !== 'ok') return <TilePlaceholder status={status} title={config.title ?? 'weather'} entityId={config.entityId} editing={editing} w={w} h={h} />;
 
   if (w === 1 && h === 1) {
     return (
       <TileShell editing={editing}>
-        <Icon name={weatherIcon(e?.state ?? '')} size={24} />
+        <Icon name={weatherIcon(e?.state ?? '')} size={24} color={p.icon} />
         <View style={styles.grow} />
         <T style={{ fontSize: 28, fontWeight: '300' }}>{temp !== undefined ? `${Math.round(temp)}°` : '--'}</T>
         <T v="caption" numberOfLines={1}>{cond}</T>
@@ -110,7 +117,7 @@ export function WeatherTile({ config, w, h, editing }: WidgetProps) {
             <T v="caption">{date}</T>
           </View>
           <View style={{ alignItems: 'flex-end' }}>
-            <Icon name={weatherIcon(e?.state ?? '')} size={22} />
+            <Icon name={weatherIcon(e?.state ?? '')} size={22} color={p.icon} />
             <T style={{ fontSize: 26, fontWeight: '300' }}>{temp !== undefined ? `${Math.round(temp)}°` : '--'}</T>
             <T v="caption">{cond}</T>
           </View>
@@ -122,7 +129,7 @@ export function WeatherTile({ config, w, h, editing }: WidgetProps) {
     <TileShell editing={editing}>
       <View style={styles.between}>
         <T v="caption">{date}</T>
-        <Icon name={weatherIcon(e?.state ?? '')} size={22} />
+        <Icon name={weatherIcon(e?.state ?? '')} size={22} color={p.icon} />
       </View>
       <T style={{ fontSize: 54, fontWeight: '200', letterSpacing: -2, marginTop: 2 }}>{time}</T>
       <View style={styles.grow} />
@@ -146,6 +153,9 @@ export function ScenesTile({ config, w, h, editing }: WidgetProps) {
   const scenes = useEntities(ids);
   const { callService } = useHass();
   const haptic = useHaptic();
+  const p = usePalette();
+  const status = useTileStatus(ids);
+  const [running, setRunning] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 60_000);
@@ -158,6 +168,7 @@ export function ScenesTile({ config, w, h, editing }: WidgetProps) {
   }, { t: 0 });
   const cols = w >= 4 ? 4 : w >= 2 ? 2 : 1;
   const maxItems = cols * (h >= 2 ? h : 1);
+  if (status !== 'ok') return <TilePlaceholder status={status} title={config.title ?? 'scenes'} editing={editing} w={w} h={h} />;
 
   return (
     <TileShell editing={editing}>
@@ -171,7 +182,8 @@ export function ScenesTile({ config, w, h, editing }: WidgetProps) {
               key={ids[i]}
               onPress={() => {
                 haptic('medium');
-                callService('scene', 'turn_on', { entity_id: ids[i] });
+                setRunning(ids[i]);
+                callService('scene', 'turn_on', { entity_id: ids[i] }).finally(() => setTimeout(() => setRunning(null), 400));
               }}
               style={{
                 width: `${100 / cols - 3}%`,
@@ -180,10 +192,10 @@ export function ScenesTile({ config, w, h, editing }: WidgetProps) {
                 borderRadius: 16,
                 padding: 10,
                 justifyContent: 'space-between',
-                backgroundColor: active ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.14)',
+                backgroundColor: active ? p.selected : p.surface,
               }}>
-              <Icon name={icon} size={18} color={active ? colors.dark : '#fff'} />
-              <T v="label" dark={active} numberOfLines={1}>{nameOf(s, ids[i])}</T>
+              {running === ids[i] ? <Spinner color={active ? p.onSelected : p.icon} /> : <Icon name={icon} size={18} color={active ? p.onSelected : p.icon} />}
+              <T v="label" numberOfLines={1} style={{ color: active ? p.onSelected : p.text }}>{nameOf(s, ids[i])}</T>
             </Pressable>
           );
         })}
@@ -196,6 +208,7 @@ export function ScenesTile({ config, w, h, editing }: WidgetProps) {
 
 export function AppTile({ config, w, editing }: WidgetProps) {
   const sheets = useSheets();
+  const p = usePalette();
   const open = () =>
     sheets.open({ kind: 'panel', title: config.title ?? 'Panel', path: config.path ?? '/', color: config.color, icon: config.icon });
   return (
@@ -207,7 +220,7 @@ export function AppTile({ config, w, editing }: WidgetProps) {
       <T v="body" numberOfLines={1}>{config.title ?? 'Panel'}</T>
       <View style={styles.row}>
         <T v="caption">{w >= 2 ? 'Open in window' : 'Open'}</T>
-        <Icon name="external" size={13} color={colors.textDim} />
+        <Icon name="external" size={13} color={p.textDim} />
       </View>
     </TileShell>
   );
@@ -217,18 +230,21 @@ export function AppTile({ config, w, editing }: WidgetProps) {
 
 const TOGGLEABLE = ['switch', 'input_boolean', 'fan', 'light', 'automation'];
 
-export function EntityTile({ config, editing }: WidgetProps) {
+export function EntityTile({ config, editing, w, h }: WidgetProps) {
   const e = useEntity(config.entityId);
   const { callService } = useHass();
+  const status = useTileStatus([config.entityId]);
+  const pending = useIsPending(config.entityId);
   const domain = config.entityId ? domainOf(config.entityId) : '';
   const toggleable = TOGGLEABLE.includes(domain);
   const on = e?.state === 'on';
   const unit = (e?.attributes.unit_of_measurement as string | undefined) ?? '';
   const toggle = () => config.entityId && callService(domain === 'automation' ? 'automation' : 'homeassistant', 'toggle', { entity_id: config.entityId });
+  if (status !== 'ok') return <TilePlaceholder status={status} title={config.title} entityId={config.entityId} editing={editing} w={w} h={h} />;
   return (
     <TileShell editing={editing} active={toggleable && on} onPress={toggleable ? toggle : undefined}>
       <View style={styles.between}>
-        <Bubble icon={config.icon ?? (domain === 'fan' ? 'fan' : domain === 'sensor' ? 'zap' : 'grid')} color={on ? colors.warm : 'rgba(255,255,255,0.2)'} iconColor={on ? colors.warmIcon : '#fff'} />
+        <Bubble icon={config.icon ?? (domain === 'fan' ? 'fan' : domain === 'sensor' ? 'zap' : 'grid')} color={on ? colors.warm : undefined} iconColor={on ? colors.warmIcon : undefined} loading={pending} />
         {toggleable && <Toggle value={on} onChange={toggle} scale={0.9} />}
       </View>
       <View style={styles.grow} />

@@ -6,18 +6,19 @@ import { useState, type ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 
 import { PresetGradient } from '@/components/Background';
-import { Button, IconButton, Segmented, Slider, T, Toggle } from '@/components/controls';
+import { Button, IconButton, Segmented, Slider, Spinner, T, Toggle } from '@/components/controls';
 import { Glass } from '@/components/Glass';
 import { Icon, type IconName } from '@/components/Icon';
 import { Divider } from '@/components/rows';
 import { PageTitle, Screen } from '@/components/Screen';
-import { useHass } from '@/ha/HomeAssistantProvider';
+import { normalizeHaAddress, testConnection, useHass } from '@/ha/HomeAssistantProvider';
 import { BREAKPOINTS, MAX_COLUMNS, MIN_COLUMNS, type Breakpoint } from '@/layout/engine';
 import { breakpointLabel, useLayoutMetrics } from '@/layout/useLayoutMetrics';
-import { inputStyle } from '@/sheets/EntityPicker';
+import { useInputStyle } from '@/sheets/EntityPicker';
 import { useDashboards } from '@/state/dashboards';
 import { useSettings, type Orientation } from '@/state/settings';
-import { backgroundPresets, colors, type GlassStyle } from '@/theme';
+import { usePalette } from '@/state/theme';
+import { backgroundPresets, colors, type GlassStyle, type ThemeMode } from '@/theme';
 
 type SectionId = 'ha' | 'appearance' | 'display' | 'touch' | 'dashboards' | 'about';
 
@@ -60,39 +61,65 @@ function Row({ title, hint, right, first }: { title: string; hint?: string; righ
 
 function HomeAssistantSection() {
   const { settings, update } = useSettings();
-  const { status, error } = useHass();
+  const { status, error, reconnect } = useHass();
+  const p = usePalette();
+  const inputStyle = useInputStyle();
   const [url, setUrl] = useState(settings.haUrl);
   const [token, setToken] = useState(settings.haToken);
-  const statusText = { demo: 'Demo mode (sample house)', connecting: 'Connecting…', connected: 'Connected', error: 'Not connected' }[status];
-  const statusColor = { demo: colors.blue, connecting: colors.orange, connected: colors.green, error: colors.red }[status];
+  const [testing, setTesting] = useState(false);
+  const [testError, setTestError] = useState<string | null>(null);
+  const normalized = normalizeHaAddress(url);
+  const statusText = {
+    demo: 'Demo mode (sample house)',
+    unconfigured: 'Not set up',
+    connecting: 'Connecting…',
+    connected: 'Connected',
+    error: 'Not connected',
+  }[status];
+  const statusColor = { demo: colors.blue, unconfigured: p.textFaint, connecting: colors.orange, connected: colors.green, error: colors.red }[status];
+
+  const connect = async () => {
+    setTesting(true);
+    setTestError(null);
+    const res = await testConnection(normalized, token.trim());
+    setTesting(false);
+    if (!res.ok) {
+      setTestError(res.error);
+      return;
+    }
+    update({ haUrl: normalized, haToken: token.trim(), demoMode: false, onboarded: true });
+  };
 
   return (
     <>
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: statusColor }} />
-          <T v="body">{statusText}</T>
+          {status === 'connecting' ? <Spinner size="small" /> : <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: statusColor }} />}
+          <T v="body" style={{ flex: 1 }}>{statusText}</T>
+          {status === 'error' && <Button label="Retry" icon="refresh" onPress={reconnect} />}
         </View>
-        {error && <T v="caption" style={{ marginTop: 8, color: '#ffb4ab' }}>{error}</T>}
+        {status !== 'demo' && settings.haUrl ? <T v="caption" style={{ marginTop: 6 }}>{settings.haUrl}</T> : null}
+        {error && status === 'error' && <T v="caption" style={{ marginTop: 8, color: colors.red }}>{error}</T>}
       </Card>
       <Card title="Server">
-        <T v="section" style={{ marginBottom: 6 }}>Address</T>
+        <T v="section" style={{ marginBottom: 6 }}>IP address or hostname</T>
         <TextInput
           value={url}
           onChangeText={setUrl}
-          placeholder="http://homeassistant.local:8123"
-          placeholderTextColor={colors.textFaint}
+          placeholder="192.168.1.50 or homeassistant.local"
+          placeholderTextColor={p.placeholder}
           autoCapitalize="none"
           autoCorrect={false}
           keyboardType="url"
           style={inputStyle}
         />
+        {url.trim() !== '' && normalized !== url.trim() && <T v="caption" style={{ marginTop: 6 }}>Will connect to {normalized}</T>}
         <T v="section" style={{ marginTop: 14, marginBottom: 6 }}>Long-lived access token</T>
         <TextInput
           value={token}
           onChangeText={setToken}
           placeholder="Paste token"
-          placeholderTextColor={colors.textFaint}
+          placeholderTextColor={p.placeholder}
           autoCapitalize="none"
           autoCorrect={false}
           secureTextEntry
@@ -101,14 +128,17 @@ function HomeAssistantSection() {
         <T v="caption" style={{ marginTop: 8 }}>
           In Home Assistant open your profile → Security → Long-lived access tokens → Create token.
         </T>
-        <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
+        {testError && <T v="caption" style={{ marginTop: 10, color: colors.red }}>{testError}</T>}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 16 }}>
           <Button
-            label="Connect"
+            label={testing ? 'Connecting…' : 'Connect'}
             kind="primary"
             icon="check"
-            onPress={() => update({ haUrl: url.trim(), haToken: token.trim(), demoMode: false })}
+            loading={testing}
+            disabled={testing || !url.trim() || !token.trim()}
+            onPress={connect}
           />
-          {status !== 'demo' && <Button label="Use demo house" onPress={() => update({ demoMode: true })} />}
+          {status !== 'demo' && <Button label="Use demo house" onPress={() => update({ demoMode: true, onboarded: true })} />}
         </View>
       </Card>
     </>
@@ -117,6 +147,7 @@ function HomeAssistantSection() {
 
 function AppearanceSection() {
   const { settings, update } = useSettings();
+  const p = usePalette();
   const pick = async () => {
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.9 });
     if (res.canceled || !res.assets?.[0]) return;
@@ -136,19 +167,31 @@ function AppearanceSection() {
 
   return (
     <>
+      <Card title="Theme">
+        <Segmented<ThemeMode>
+          value={settings.theme}
+          onChange={(v) => update({ theme: v })}
+          options={[
+            { value: 'system', label: 'System' },
+            { value: 'light', label: 'Light' },
+            { value: 'dark', label: 'Dark' },
+          ]}
+        />
+        <T v="caption" style={{ marginTop: 8 }}>System follows your device&apos;s light or dark setting.</T>
+      </Card>
       <Card title="Background">
         <T v="section" style={{ marginBottom: 10 }}>Presets</T>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-          {backgroundPresets.map((p) => {
-            const on = !settings.customBackgroundUri && settings.backgroundId === p.id;
+          {backgroundPresets.map((preset) => {
+            const on = !settings.customBackgroundUri && settings.backgroundId === preset.id;
             return (
               <Pressable
-                key={p.id}
-                accessibilityLabel={`${p.name} background`}
-                onPress={() => update({ backgroundId: p.id, customBackgroundUri: null })}
-                style={{ width: 110, height: 84, borderRadius: 16, overflow: 'hidden', borderWidth: on ? 3 : 2, borderColor: on ? '#fff' : 'rgba(255,255,255,0.25)' }}>
-                <PresetGradient preset={p} width={110} height={84} />
-                <T v="label" style={{ position: 'absolute', left: 10, bottom: 8, fontSize: 11.5 }}>{p.name}</T>
+                key={preset.id}
+                accessibilityLabel={`${preset.name} background`}
+                onPress={() => update({ backgroundId: preset.id, customBackgroundUri: null })}
+                style={{ width: 110, height: 84, borderRadius: 16, overflow: 'hidden', borderWidth: on ? 3 : 2, borderColor: on ? p.text : p.border }}>
+                <PresetGradient preset={preset} width={110} height={84} />
+                <T v="label" style={{ position: 'absolute', left: 10, bottom: 8, fontSize: 11.5, color: '#fff' }}>{preset.name}</T>
               </Pressable>
             );
           })}
@@ -156,8 +199,8 @@ function AppearanceSection() {
         <T v="section" style={{ marginTop: 18, marginBottom: 10 }}>Custom</T>
         <Pressable
           onPress={pick}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 18, borderWidth: 2, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.45)', backgroundColor: 'rgba(255,255,255,0.06)' }}>
-          <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' }}>
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 18, borderWidth: 2, borderStyle: 'dashed', borderColor: p.dashed, backgroundColor: p.surfaceSoft }}>
+          <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: p.bubbleIdle, alignItems: 'center', justifyContent: 'center' }}>
             <Icon name="upload" size={20} />
           </View>
           <View style={{ flex: 1 }}>
@@ -177,7 +220,7 @@ function AppearanceSection() {
                     customBackgroundUri: settings.customBackgroundUri === u ? null : settings.customBackgroundUri,
                   })
                 }
-                style={{ width: 84, height: 64, borderRadius: 12, overflow: 'hidden', borderWidth: settings.customBackgroundUri === u ? 3 : 1, borderColor: '#fff' }}>
+                style={{ width: 84, height: 64, borderRadius: 12, overflow: 'hidden', borderWidth: settings.customBackgroundUri === u ? 3 : 1, borderColor: p.text }}>
                 <Image source={{ uri: u }} style={{ flex: 1 }} contentFit="cover" />
               </Pressable>
             ))}
@@ -188,11 +231,11 @@ function AppearanceSection() {
           first
           title="Blur"
           hint={settings.customBackgroundUri ? undefined : 'Applies to photo backgrounds'}
-          right={<Slider value={settings.backgroundBlur / 30} onCommit={(v) => update({ backgroundBlur: Math.round(v * 30) })} color="#fff" style={{ width: 180 }} />}
+          right={<Slider value={settings.backgroundBlur / 30} onCommit={(v) => update({ backgroundBlur: Math.round(v * 30) })} color={p.text} style={{ width: 180 }} />}
         />
         <Row
           title="Dim"
-          right={<Slider value={settings.backgroundDim / 0.8} onCommit={(v) => update({ backgroundDim: Math.round(v * 80) / 100 })} color="#fff" style={{ width: 180 }} />}
+          right={<Slider value={settings.backgroundDim / 0.8} onCommit={(v) => update({ backgroundDim: Math.round(v * 80) / 100 })} color={p.text} style={{ width: 180 }} />}
         />
       </Card>
       <Card title="Glass">
@@ -295,6 +338,8 @@ function DashboardsSection() {
   const { dashboards, active, setActive, addDashboard, renameDashboard, removeDashboard, resetLayout } = useDashboards();
   const { settings, update } = useSettings();
   const [name, setName] = useState('');
+  const p = usePalette();
+  const inputStyle = useInputStyle();
   return (
     <>
       <Card title="Grid columns">
@@ -319,8 +364,8 @@ function DashboardsSection() {
             {i > 0 && <Divider />}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }}>
               <Pressable onPress={() => setActive(d.id)} hitSlop={8}>
-                <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
-                  {d.id === active.id && <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: '#fff' }} />}
+                <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: p.text, alignItems: 'center', justifyContent: 'center' }}>
+                  {d.id === active.id && <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: p.text }} />}
                 </View>
               </Pressable>
               <TextInput value={d.name} onChangeText={(t) => renameDashboard(d.id, t)} style={[inputStyle, { flex: 1 }]} />
@@ -329,7 +374,7 @@ function DashboardsSection() {
           </View>
         ))}
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-          <TextInput value={name} onChangeText={setName} placeholder="New dashboard name" placeholderTextColor={colors.textFaint} style={[inputStyle, { flex: 1 }]} />
+          <TextInput value={name} onChangeText={setName} placeholder="New dashboard name" placeholderTextColor={p.placeholder} style={[inputStyle, { flex: 1 }]} />
           <Button
             label="Add"
             icon="plus"
@@ -383,6 +428,7 @@ const CONTENT: Record<SectionId, () => ReactNode> = {
 
 export default function SettingsScreen() {
   const { isPhone } = useLayoutMetrics();
+  const p = usePalette();
   const [section, setSection] = useState<SectionId | null>(isPhone ? null : 'appearance');
 
   const nav = (
@@ -393,13 +439,13 @@ export default function SettingsScreen() {
           <Pressable key={s.id} onPress={() => setSection(s.id)}>
             <Glass active={on} radius={18} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, minHeight: 60 }}>
               <View style={{ width: 24, height: 24, alignItems: 'center', justifyContent: 'center' }}>
-                <Icon name={s.icon} size={22} color={on ? colors.dark : '#fff'} />
+                <Icon name={s.icon} size={22} color={on ? p.onActive : p.icon} />
               </View>
               <View style={{ flex: 1 }}>
                 <T v="body" dark={on}>{s.label}</T>
                 {isPhone && <T v="caption">{s.hint}</T>}
               </View>
-              {isPhone && <Icon name="chevronRight" size={20} color={colors.textDim} />}
+              {isPhone && <Icon name="chevronRight" size={20} color={p.iconDim} />}
             </Glass>
           </Pressable>
         );

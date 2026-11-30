@@ -57,7 +57,7 @@ function RoomDetail({ room, onBack }: { room: Room; onBack?: () => void }) {
             right={
               room.lights.length > 1 ? (
                 <Pressable onPress={() => sheets.open({ kind: 'light', entityIds: lightIds, title: room.name })}>
-                  <T v="label" style={{ color: colors.textDim }}>All lights ›</T>
+                  <T v="caption" style={{ fontSize: 13, fontWeight: '600' }}>All lights ›</T>
                 </Pressable>
               ) : undefined
             }>

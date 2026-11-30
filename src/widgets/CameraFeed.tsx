@@ -5,7 +5,7 @@ import type { HassEntity } from 'home-assistant-js-websocket';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { T } from '@/components/controls';
+import { Spinner, T } from '@/components/controls';
 import { useHass } from '@/ha/HomeAssistantProvider';
 
 const demoScenes: Record<string, { colors: [string, string, ...string[]]; locations: [number, number, ...number[]] }> = {
@@ -21,7 +21,27 @@ function LiveVideo({ url, style, contentFit }: { url: string; style?: StyleProp<
     p.loop = false;
     p.play();
   });
-  return <VideoView player={player} style={style} contentFit={contentFit} nativeControls={false} />;
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => {
+    const sub = player.addListener('statusChange', ({ status }) => setPlaying(status === 'readyToPlay'));
+    return () => sub.remove();
+  }, [player]);
+  return (
+    <>
+      <VideoView player={player} style={style} contentFit={contentFit} nativeControls={false} />
+      {!playing && <FeedSpinner label="Starting live view…" />}
+    </>
+  );
+}
+
+/** Spinner over a camera image while the first frame loads. */
+function FeedSpinner({ label }: { label?: string }) {
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', gap: 8 }]}>
+      <Spinner color="#fff" />
+      {label ? <T v="caption" media>{label}</T> : null}
+    </View>
+  );
 }
 
 /**
@@ -44,6 +64,8 @@ export function CameraFeed({
   const { status, cameraSnapshotUrl, getCameraStream } = useHass();
   const [tick, setTick] = useState(0);
   const [streamState, setStreamState] = useState<{ id: string; url: string | null } | null>(null);
+  // which snapshot URL has finished loading (spinner until the first frame shows)
+  const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const stream = streamState && streamState.id === entity?.entity_id ? streamState.url : null;
 
   useEffect(() => {
@@ -67,24 +89,29 @@ export function CameraFeed({
   }
 
   if (live && stream) return <LiveVideo url={stream} style={[StyleSheet.absoluteFill, style]} contentFit={contentFit} />;
+  const waitingForStream = live && status === 'connected' && streamState?.id !== entity.entity_id;
 
   const snap = cameraSnapshotUrl(entity);
   if (!snap) {
     return (
       <View style={[StyleSheet.absoluteFill, styles.offline, style]}>
-        <T v="caption">Camera unavailable</T>
+        <T v="caption" media>Camera unavailable</T>
       </View>
     );
   }
   return (
-    <Image
-      source={{ uri: `${snap}&t=${tick}` }}
-      style={[StyleSheet.absoluteFill, style as object]}
-      contentFit={contentFit}
-      transition={250}
-      placeholderContentFit="cover"
-      recyclingKey={entity.entity_id}
-    />
+    <>
+      <Image
+        source={{ uri: `${snap}&t=${tick}` }}
+        style={[StyleSheet.absoluteFill, style as object]}
+        contentFit={contentFit}
+        transition={250}
+        placeholderContentFit="cover"
+        recyclingKey={entity.entity_id}
+        onLoad={() => setLoadedFor(entity.entity_id)}
+      />
+      {(loadedFor !== entity.entity_id || waitingForStream) && <FeedSpinner label={waitingForStream ? 'Starting live view…' : undefined} />}
+    </>
   );
 }
 
@@ -92,7 +119,7 @@ export function LiveBadge() {
   return (
     <View style={styles.live}>
       <View style={styles.liveDot} />
-      <T v="label" style={{ fontSize: 10.5, letterSpacing: 0.8 }}>LIVE</T>
+      <T v="label" media style={{ fontSize: 10.5, letterSpacing: 0.8 }}>LIVE</T>
     </View>
   );
 }

@@ -11,15 +11,18 @@ import { HomeAssistantProvider } from '@/ha/HomeAssistantProvider';
 import { AppShell } from '@/shell/AppShell';
 import { Screensaver, useIdleScreensaver } from '@/shell/Screensaver';
 import { SystemEffects } from '@/shell/SystemEffects';
+import { Onboarding } from '@/shell/Onboarding';
 import { SheetHost } from '@/sheets/SheetHost';
 import { DashboardsProvider } from '@/state/dashboards';
 import { SettingsProvider, useSettings } from '@/state/settings';
+import { usePalette } from '@/state/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function Root() {
   const target = useRef(null) as unknown as BlurTargetRef;
-  const { loaded } = useSettings();
+  const { loaded, settings } = useSettings();
+  const p = usePalette();
   const { asleep, poke, wake } = useIdleScreensaver();
 
   useEffect(() => {
@@ -28,7 +31,7 @@ function Root() {
 
   return (
     <View
-      style={styles.root}
+      style={[styles.root, { backgroundColor: p.scheme === 'light' ? '#e9ecf2' : '#0d0d12' }]}
       onStartShouldSetResponderCapture={() => {
         poke();
         return false;
@@ -38,10 +41,16 @@ function Root() {
         <Background />
       </BlurTargetView>
       <BlurTargetContext.Provider value={target}>
-        <SheetHost>
-          <AppShell />
-        </SheetHost>
-        <Screensaver visible={asleep} onWake={wake} />
+        {!loaded ? null : settings.onboarded ? (
+          <>
+            <SheetHost>
+              <AppShell />
+            </SheetHost>
+            <Screensaver visible={asleep} onWake={wake} />
+          </>
+        ) : (
+          <Onboarding />
+        )}
       </BlurTargetContext.Provider>
       <SystemEffects />
     </View>
@@ -65,5 +74,5 @@ export default function RootLayout() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#0d0d12' },
+  root: { flex: 1 },
 });

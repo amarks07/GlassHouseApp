@@ -24,6 +24,10 @@ import {
   Minus,
   Moon,
   Pencil,
+  RefreshCw,
+  Server,
+  WifiOff,
+  Sparkles,
   Plus,
   Settings,
   ShieldCheck,
@@ -41,8 +45,14 @@ import {
   Zap,
 } from 'lucide-react-native';
 
+import { usePalette } from '@/state/theme';
+
 const icons = {
   bell: Bell,
+  refresh: RefreshCw,
+  server: Server,
+  wifiOff: WifiOff,
+  sparkles: Sparkles,
   camera: Camera,
   cctv: Cctv,
   check: Check,
@@ -90,7 +100,7 @@ export const iconNames = Object.keys(icons) as IconName[];
 export function Icon({
   name,
   size = 22,
-  color = '#fff',
+  color,
   strokeWidth = 1.9,
 }: {
   name: IconName | string | undefined;
@@ -98,6 +108,7 @@ export function Icon({
   color?: string;
   strokeWidth?: number;
 }) {
+  const p = usePalette();
   const Cmp = icons[(name as IconName) ?? 'bulb'] ?? Lightbulb;
-  return <Cmp size={size} color={color} strokeWidth={strokeWidth} />;
+  return <Cmp size={size} color={color ?? p.icon} strokeWidth={strokeWidth} />;
 }

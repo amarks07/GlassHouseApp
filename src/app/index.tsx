@@ -78,7 +78,7 @@ export default function HomeScreen() {
       <View style={{ flex: 1 }}>
         <T v="hero" numberOfLines={1}>{isPhone ? active.name : `${greeting()}`}</T>
         <T v="caption" numberOfLines={1} style={{ marginTop: 2, fontSize: 13.5 }}>
-          {status === 'demo' ? `Demo mode · ${summary}` : status === 'connecting' ? 'Connecting to Home Assistant…' : summary}
+          {status === 'demo' ? `Demo mode · ${summary}` : status === 'connecting' ? `Reconnecting… · ${summary}` : status === 'error' ? `Offline · ${summary}` : summary}
         </T>
       </View>
       {!isPhone && dashboards.length > 1 && (

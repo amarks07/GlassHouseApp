@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { Bubble, Spinner, T, useHaptic } from '@/components/controls';
 import { Glass } from '@/components/Glass';
-import { useHaptic } from '@/components/controls';
+import { useEntities, useHaReady } from '@/ha/HomeAssistantProvider';
 import type { WidgetConfig } from '@/state/dashboards';
 
 export interface WidgetProps {
@@ -62,6 +63,61 @@ export function TileShell({
         </View>
       </Pressable>
     </Glass>
+  );
+}
+
+export type TileStatus = 'loading' | 'missing' | 'ok';
+
+/**
+ * Whether a tile can render: 'loading' until the first entity state arrives,
+ * 'missing' if an entity doesn't exist (or is unavailable) on the server.
+ */
+export function useTileStatus(ids: (string | undefined)[]): TileStatus {
+  const ready = useHaReady();
+  const list = ids.filter((x): x is string => !!x);
+  const ents = useEntities(list);
+  if (!ready) return 'loading';
+  if (list.length === 0) return 'missing';
+  // a multi-entity tile is usable as long as one of its entities exists
+  return ents.some((e) => e && e.state !== 'unavailable') ? 'ok' : 'missing';
+}
+
+/** Spinner while loading; a clear "unavailable" card when the entity isn't there. */
+export function TilePlaceholder({
+  status,
+  title,
+  entityId,
+  editing,
+  w,
+  h,
+}: {
+  status: Exclude<TileStatus, 'ok'>;
+  title?: string;
+  entityId?: string;
+  editing: boolean;
+  w: number;
+  h: number;
+}) {
+  const small = w === 1 && h === 1;
+  if (status === 'loading') {
+    return (
+      <TileShell editing={editing}>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8 }} accessibilityLabel="Loading">
+          <Spinner />
+          {!small && <T v="caption">{title ? `Loading ${title}…` : 'Loading…'}</T>}
+        </View>
+      </TileShell>
+    );
+  }
+  return (
+    <TileShell editing={editing}>
+      <Bubble icon="x" />
+      <View style={styles.grow} />
+      <T v="body" numberOfLines={1}>{title ?? 'Unavailable'}</T>
+      <T v="caption" numberOfLines={small ? 1 : 2}>
+        {entityId ? `${entityId} isn't available` : 'No entity selected — tap in edit mode to choose one'}
+      </T>
+    </TileShell>
   );
 }
 
