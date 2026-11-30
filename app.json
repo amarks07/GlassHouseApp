@@ -1,14 +1,19 @@
 {
   "expo": {
-    "name": "Glass Home",
-    "slug": "glass-home",
+    "name": "Glass House",
+    "slug": "glass-house",
     "version": "0.1.0",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
-    "scheme": "glasshome",
+    "scheme": "glasshouse",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/expo.icon",
+      "infoPlist": {
+        "UIBackgroundModes": [
+          "location"
+        ]
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -18,13 +23,13 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.amarks07.glasshome"
+      "package": "com.amarks07.glasshouse"
     },
     "web": {
       "output": "single",
       "favicon": "./assets/images/favicon.png",
-      "name": "Glass Home",
-      "shortName": "Glass Home",
+      "name": "Glass House",
+      "shortName": "Glass House",
       "display": "fullscreen",
       "backgroundColor": "#13163d",
       "themeColor": "#13163d"
@@ -59,7 +64,15 @@
           "photosPermission": "Choose a photo to use as your dashboard background."
         }
       ],
-      "expo-video"
+      "expo-video",
+      [
+        "expo-location",
+        {
+          "isAndroidBackgroundLocationEnabled": true,
+          "locationAlwaysAndWhenInUsePermission": "Glass House uses your location in the background to open and close your garage door when you arrive or leave home.",
+          "locationWhenInUsePermission": "Glass House uses your location to set your home position for garage automation."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": false,
