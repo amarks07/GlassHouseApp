@@ -1,16 +1,19 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import type { GlassStyle } from '@/theme';
+import type { GlassStyle, ThemeMode } from '@/theme';
 import { loadJSON, saveJSON } from './storage';
 
 export type Orientation = 'auto' | 'landscape' | 'portrait';
 
 export interface Settings {
+  /** first-run setup finished (address entered or demo chosen) */
+  onboarded: boolean;
   // Home Assistant
   haUrl: string;
   haToken: string;
   demoMode: boolean;
   // Appearance
+  theme: ThemeMode;
   backgroundId: string;
   customBackgrounds: string[];
   customBackgroundUri: string | null;
@@ -31,9 +34,11 @@ export interface Settings {
 }
 
 export const defaultSettings: Settings = {
+  onboarded: false,
   haUrl: '',
   haToken: '',
-  demoMode: true,
+  demoMode: false,
+  theme: 'system',
   backgroundId: 'aurora',
   customBackgrounds: [],
   customBackgroundUri: null,

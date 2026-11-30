@@ -16,6 +16,10 @@ Design mockups: [Figma](https://www.figma.com/design/ZqFOnp08ueWhTBQcE58bcA)
 
 ## Features
 
+- **First-run setup.** On first launch you enter your Home Assistant IP address or hostname (e.g. `192.168.1.50`; `http://` and port `8123` are added for you) and a long-lived access token. The app tests the connection before saving. You can change both later in Settings → Home Assistant.
+- **Connection states.** While connecting you see a spinner. If the server can't be reached you get a card with the reason, **Try again** and **Connection settings**. If nothing is configured you get a **Set up connection** prompt. If the connection drops after loading, a small "Reconnecting…" banner appears and your last known state stays on screen. Settings always stays reachable.
+- **Loading spinners** on tiles, camera feeds and panel popups while they load, and on any light, lock, cover or scene while Home Assistant confirms a command.
+- **Light and dark mode.** Choose System, Light or Dark in Settings → Appearance (or on the setup screen).
 - **Resizable tile grid.** 8 × ∞ on wall displays, 4 on tablets in portrait, 2 on phones. Tiles can be any size (2×4, 4×2, 3×2, …). Each screen size keeps its own arrangement; screen sizes you haven't customized follow the wall layout automatically.
 - **Touch editing.** Press and hold on empty space (or tap the pencil) to edit. Drag a tile to move it (the others reflow), drag its corner to resize, tap − to remove, or tap the tile for its settings.
 - **Size-aware widgets:**

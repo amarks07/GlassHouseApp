@@ -4,6 +4,7 @@ import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 
 import { Glass } from '@/components/Glass';
 import { useLayoutMetrics } from '@/layout/useLayoutMetrics';
+import { usePalette } from '@/state/theme';
 import { CameraSheet } from './CameraSheet';
 import { SheetsContext, type SheetSpec } from './context';
 import { LightSheet } from './LightSheet';
@@ -21,6 +22,7 @@ export function SheetHost({ children }: { children: ReactNode }) {
   const [anim] = useState(() => new Animated.Value(0));
   const [dragY] = useState(() => new Animated.Value(0));
   const { isPhone, width, height, insets } = useLayoutMetrics();
+  const p = usePalette();
 
   const open = useCallback(
     (s: SheetSpec) => {
@@ -98,7 +100,7 @@ export function SheetHost({ children }: { children: ReactNode }) {
       {visible && (
         <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
           <Animated.View style={[StyleSheet.absoluteFill, { opacity: anim }]}>
-            <Pressable style={[StyleSheet.absoluteFill, styles.dim]} onPress={close} accessibilityLabel="Close" />
+            <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: p.overlay }]} onPress={close} accessibilityLabel="Close" />
           </Animated.View>
           <View style={[StyleSheet.absoluteFill, isPhone ? styles.bottom : styles.center]} pointerEvents="box-none">
             <Animated.View
@@ -119,7 +121,7 @@ export function SheetHost({ children }: { children: ReactNode }) {
                 {isPhone && (
                   <GestureDetector gesture={swipe}>
                     <View style={styles.grabberZone} accessibilityLabel="Swipe down to close">
-                      <View style={styles.grabber} />
+                      <View style={[styles.grabber, { backgroundColor: p.textFaint }]} />
                     </View>
                   </GestureDetector>
                 )}
@@ -142,9 +144,8 @@ export function SheetHost({ children }: { children: ReactNode }) {
 }
 
 const styles = StyleSheet.create({
-  dim: { backgroundColor: 'rgba(5,5,15,0.5)' },
   bottom: { justifyContent: 'flex-end' },
   center: { alignItems: 'center', justifyContent: 'center' },
   grabberZone: { height: 28, alignItems: 'center', justifyContent: 'center' },
-  grabber: { width: 44, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.5)' },
+  grabber: { width: 44, height: 5, borderRadius: 3 },
 });

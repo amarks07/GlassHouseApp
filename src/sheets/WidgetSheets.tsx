@@ -7,7 +7,8 @@ import { breakpointLabel, useLayoutMetrics } from '@/layout/useLayoutMetrics';
 import { layoutFor, useDashboards, type TapAction, type WidgetType } from '@/state/dashboards';
 import { colors } from '@/theme';
 import { WIDGET_LIST, WIDGETS } from '@/widgets/registry';
-import { EntityPicker, inputStyle } from './EntityPicker';
+import { usePalette } from '@/state/theme';
+import { EntityPicker, useInputStyle } from './EntityPicker';
 
 const APP_COLORS = ['#3b82f6', '#e5484d', '#34c759', '#ff9f0a', '#bf5af2', '#2a2d34'];
 const APP_ICONS: IconName[] = ['cam', 'flow', 'zap', 'grid', 'tv', 'external'];
@@ -26,6 +27,8 @@ function Header({ title, onClose, onBack }: { title: string; onClose: () => void
 
 export function AddWidgetSheet({ onClose }: { onClose: () => void }) {
   const { addWidget } = useDashboards();
+  const p = usePalette();
+  const inputStyle = useInputStyle();
   const [type, setType] = useState<WidgetType | null>(null);
   const [ids, setIds] = useState<string[]>([]);
   const [title, setTitle] = useState('');
@@ -42,8 +45,8 @@ export function AddWidgetSheet({ onClose }: { onClose: () => void }) {
             <Pressable
               key={m.type}
               onPress={() => setType(m.type)}
-              style={{ flexBasis: '47%', flexGrow: 1, minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.12)' }}>
-              <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' }}>
+              style={{ flexBasis: '47%', flexGrow: 1, minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, backgroundColor: p.surface }}>
+              <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: p.bubbleIdle, alignItems: 'center', justifyContent: 'center' }}>
                 <Icon name={m.icon} size={19} />
               </View>
               <View style={{ flex: 1 }}>
@@ -79,7 +82,7 @@ export function AddWidgetSheet({ onClose }: { onClose: () => void }) {
         value={title}
         onChangeText={setTitle}
         placeholder={isApp ? 'Title (e.g. Frigate)' : 'Title (optional)'}
-        placeholderTextColor={colors.textFaint}
+        placeholderTextColor={p.placeholder}
         style={inputStyle}
       />
       {isApp ? (
@@ -88,7 +91,7 @@ export function AddWidgetSheet({ onClose }: { onClose: () => void }) {
             value={path}
             onChangeText={setPath}
             placeholder="Panel path, add-on ingress path or URL (e.g. /frigate)"
-            placeholderTextColor={colors.textFaint}
+            placeholderTextColor={p.placeholder}
             autoCapitalize="none"
             autoCorrect={false}
             style={inputStyle}
@@ -96,14 +99,14 @@ export function AddWidgetSheet({ onClose }: { onClose: () => void }) {
           <T v="section">Color</T>
           <View style={{ flexDirection: 'row', gap: 10 }}>
             {APP_COLORS.map((c) => (
-              <Pressable key={c} onPress={() => setColor(c)} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: c, borderWidth: 3, borderColor: c === color ? '#fff' : 'transparent' }} />
+              <Pressable key={c} onPress={() => setColor(c)} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: c, borderWidth: 3, borderColor: c === color ? p.text : 'transparent' }} />
             ))}
           </View>
           <T v="section">Icon</T>
           <View style={{ flexDirection: 'row', gap: 10 }}>
             {APP_ICONS.map((i) => (
-              <Pressable key={i} onPress={() => setIcon(i)} style={{ width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: i === icon ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.14)' }}>
-                <Icon name={i} size={20} color={i === icon ? colors.dark : '#fff'} />
+              <Pressable key={i} onPress={() => setIcon(i)} style={{ width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: i === icon ? p.selected : p.surface }}>
+                <Icon name={i} size={20} color={i === icon ? p.onSelected : p.icon} />
               </Pressable>
             ))}
           </View>
@@ -123,6 +126,8 @@ export function AddWidgetSheet({ onClose }: { onClose: () => void }) {
 
 export function TileSettingsSheet({ widgetId, onClose }: { widgetId: string; onClose: () => void }) {
   const { active, updateWidget, removeWidget, resizeWidget } = useDashboards();
+  const p = usePalette();
+  const inputStyle = useInputStyle();
   const { bp, cols } = useLayoutMetrics();
   const config = active.widgets[widgetId];
   if (!config) return null;
@@ -139,7 +144,7 @@ export function TileSettingsSheet({ widgetId, onClose }: { widgetId: string; onC
         value={config.title ?? ''}
         onChangeText={(t) => updateWidget(widgetId, { title: t || undefined })}
         placeholder="Use the entity's name"
-        placeholderTextColor={colors.textFaint}
+        placeholderTextColor={p.placeholder}
         style={inputStyle}
       />
       <T v="section">Size · {breakpointLabel[bp]}</T>
@@ -152,8 +157,8 @@ export function TileSettingsSheet({ widgetId, onClose }: { widgetId: string; onC
               <Pressable
                 key={`${w}x${h}`}
                 onPress={() => resizeWidget(bp, widgetId, { w, h })}
-                style={{ minWidth: 64, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? colors.blue : 'rgba(255,255,255,0.12)' }}>
-                <T v="label">{`${w}×${h}`}</T>
+                style={{ minWidth: 64, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? colors.blue : p.surface }}>
+                <T v="label" style={on ? { color: '#fff' } : undefined}>{`${w}×${h}`}</T>
               </Pressable>
             );
           })}

@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import { Platform } from 'react-native';
 
 import { useSettings } from '@/state/settings';
+import { usePalette } from '@/state/theme';
 
 function KeepAwake() {
   useKeepAwake('glass-home');
@@ -15,6 +16,8 @@ function KeepAwake() {
 /** Applies display settings: fullscreen (hide system bars), keep awake, orientation lock. */
 export function SystemEffects() {
   const { settings, loaded } = useSettings();
+  // light-coloured bar icons on the dark theme, dark icons on the light theme
+  const barStyle = usePalette().scheme === 'light' ? 'dark' : 'light';
 
   useEffect(() => {
     if (!loaded || Platform.OS === 'web') return;
@@ -39,8 +42,8 @@ export function SystemEffects() {
 
   return (
     <>
-      <StatusBar style="light" hidden={loaded && settings.fullscreen} />
-      {Platform.OS === 'android' && <NavigationBar style="light" hidden={loaded && settings.fullscreen} />}
+      <StatusBar style={barStyle} hidden={loaded && settings.fullscreen} />
+      {Platform.OS === 'android' && <NavigationBar style={barStyle} hidden={loaded && settings.fullscreen} />}
       {loaded && settings.keepAwake && Platform.OS !== 'web' && <KeepAwake />}
     </>
   );

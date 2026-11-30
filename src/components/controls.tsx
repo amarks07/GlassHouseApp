@@ -2,6 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
+  ActivityIndicator,
   Platform,
   Pressable,
   StyleSheet,
@@ -15,6 +16,7 @@ import {
 import { GestureDetector, useExclusiveGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 
 import { useSettings } from '@/state/settings';
+import { usePalette } from '@/state/theme';
 import { colors } from '@/theme';
 import { Icon, type IconName } from './Icon';
 
@@ -45,37 +47,89 @@ const variants: Record<Variant, TextStyle> = {
   heading: { fontSize: 17, fontWeight: '700' },
   body: { fontSize: 15, fontWeight: '600', letterSpacing: -0.1 },
   label: { fontSize: 13, fontWeight: '600' },
-  caption: { fontSize: 12.5, fontWeight: '500', color: colors.textDim },
-  section: { fontSize: 12, fontWeight: '700', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textFaint },
+  caption: { fontSize: 12.5, fontWeight: '500' },
+  section: { fontSize: 12, fontWeight: '700', letterSpacing: 0.8, textTransform: 'uppercase' },
 };
 
+/**
+ * Themed text.
+ * - `dark`: sits on an "on" tile (bright glass) → dark text in both modes
+ * - `media`: sits on a photo/video (camera tiles) → always white
+ */
 export function T({
   children,
   v = 'body',
   dark,
+  media,
   style,
   numberOfLines,
 }: {
   children: ReactNode;
   v?: Variant;
   dark?: boolean;
+  media?: boolean;
   style?: StyleProp<TextStyle>;
   numberOfLines?: number;
 }) {
-  const base = variants[v];
-  const color = dark ? (v === 'caption' ? colors.darkDim : colors.dark) : (base.color ?? colors.text);
+  const p = usePalette();
+  const dim = v === 'caption' || v === 'section';
+  const color = media
+    ? dim
+      ? 'rgba(255,255,255,0.75)'
+      : '#fff'
+    : dark
+      ? dim
+        ? p.onActiveDim
+        : p.onActive
+      : v === 'section'
+        ? p.textFaint
+        : dim
+          ? p.textDim
+          : p.text;
   return (
-    <Text numberOfLines={numberOfLines} style={[base, { color }, style]}>
+    <Text numberOfLines={numberOfLines} style={[variants[v], { color }, style]}>
       {children}
     </Text>
   );
 }
 
+/* ---------- spinners ---------- */
+
+export function Spinner({ size = 'small', color, style }: { size?: 'small' | 'large'; color?: string; style?: StyleProp<ViewStyle> }) {
+  const p = usePalette();
+  return <ActivityIndicator size={size} color={color ?? p.icon} style={style} />;
+}
+
+/** Centered spinner with an optional message — for screens, panels and tiles that are loading. */
+export function LoadingBlock({ label, style, media }: { label?: string; style?: StyleProp<ViewStyle>; media?: boolean }) {
+  return (
+    <View style={[{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, padding: 12 }, style]} accessibilityLabel={label ?? 'Loading'}>
+      <Spinner size="large" color={media ? '#fff' : undefined} />
+      {label ? (
+        <T v="caption" media={media} style={{ textAlign: 'center' }}>
+          {label}
+        </T>
+      ) : null}
+    </View>
+  );
+}
+
 /* ---------- toggle ---------- */
 
-export function Toggle({ value, onChange, scale: baseScale = 1 }: { value: boolean; onChange: (v: boolean) => void; scale?: number }) {
+export function Toggle({
+  value,
+  onChange,
+  scale: baseScale = 1,
+  loading,
+}: {
+  value: boolean;
+  onChange: (v: boolean) => void;
+  scale?: number;
+  loading?: boolean;
+}) {
   const haptic = useHaptic();
   const { settings } = useSettings();
+  const p = usePalette();
   const scale = baseScale * (settings.largeTouchTargets ? 1.15 : 1);
   const w = 50 * scale;
   const h = 30 * scale;
@@ -83,13 +137,19 @@ export function Toggle({ value, onChange, scale: baseScale = 1 }: { value: boole
   return (
     <Pressable
       accessibilityRole="switch"
-      accessibilityState={{ checked: value }}
+      accessibilityState={{ checked: value, busy: loading }}
       hitSlop={10}
       onPress={() => {
         haptic('select');
         onChange(!value);
       }}
-      style={{ width: w, height: h, borderRadius: h / 2, padding: 2 * scale, backgroundColor: value ? colors.green : 'rgba(120,120,128,0.45)' }}>
+      style={{
+        width: w,
+        height: h,
+        borderRadius: h / 2,
+        padding: 2 * scale,
+        backgroundColor: value ? colors.green : p.scheme === 'light' ? 'rgba(120,120,128,0.3)' : 'rgba(120,120,128,0.45)',
+      }}>
       <View
         style={{
           width: k,
@@ -97,13 +157,16 @@ export function Toggle({ value, onChange, scale: baseScale = 1 }: { value: boole
           borderRadius: k / 2,
           backgroundColor: '#fff',
           marginLeft: value ? w - k - 4 * scale : 0,
+          alignItems: 'center',
+          justifyContent: 'center',
           shadowColor: '#000',
           shadowOpacity: 0.25,
           shadowRadius: 3,
           shadowOffset: { width: 0, height: 2 },
           elevation: 2,
-        }}
-      />
+        }}>
+        {loading && <ActivityIndicator size="small" color="#8e8e93" style={{ transform: [{ scale: 0.7 * scale }] }} />}
+      </View>
     </Pressable>
   );
 }
@@ -116,7 +179,6 @@ interface SliderProps {
   onCommit: (v: number) => void;
   vertical?: boolean;
   thickness?: number;
-  /** solid color or gradient-ish pair; second color used for the far end */
   color?: string;
   trackStyle?: StyleProp<ViewStyle>;
   style?: StyleProp<ViewStyle>;
@@ -124,6 +186,8 @@ interface SliderProps {
   fill?: boolean;
   disabled?: boolean;
   label?: string;
+  /** label sits on the fill color; use dark text for light fills */
+  labelDark?: boolean;
   trackColors?: string[];
 }
 
@@ -143,8 +207,10 @@ export function Slider({
   trackStyle,
   disabled,
   label,
+  labelDark,
   trackColors,
 }: SliderProps) {
+  const p = usePalette();
   const [len, setLen] = useState(0);
   const [local, setLocal] = useState(value);
   const dragging = useRef(false);
@@ -209,14 +275,14 @@ export function Slider({
         <View
           onLayout={onLayout}
           style={[
-            { backgroundColor: colors.track, overflow: 'hidden', borderRadius: 18, opacity: disabled ? 0.4 : 1 },
+            { backgroundColor: p.track, overflow: 'hidden', borderRadius: 18, opacity: disabled ? 0.4 : 1 },
             vertical ? { justifyContent: 'flex-end' } : { flexDirection: 'row' },
             style,
           ]}>
           <View style={[{ backgroundColor: color }, vertical ? { height: pct, width: '100%' } : { width: pct, height: '100%' }]} />
           {label !== undefined && (
             <View pointerEvents="none" style={vertical ? styles.vLabel : styles.hLabel}>
-              <T v="heading" style={{ fontSize: vertical ? 22 : 15 }}>
+              <T v="heading" dark={labelDark} style={{ fontSize: vertical ? 22 : 15 }}>
                 {label}
               </T>
             </View>
@@ -235,7 +301,7 @@ export function Slider({
         style={[{ height: knob + 8, justifyContent: 'center', opacity: disabled ? 0.4 : 1 }, style]}>
         <View
           style={[
-            { height: thickness, borderRadius: thickness / 2, backgroundColor: colors.track, overflow: 'hidden', flexDirection: 'row' },
+            { height: thickness, borderRadius: thickness / 2, backgroundColor: p.track, overflow: 'hidden', flexDirection: 'row' },
             trackStyle,
           ]}>
           {trackColors && trackColors.length >= 2 ? (
@@ -274,18 +340,17 @@ export function Chip({
   icon?: IconName;
 }) {
   const haptic = useHaptic();
+  const p = usePalette();
   return (
     <Pressable
       onPress={() => {
         haptic('select');
         onPress?.();
       }}
-      style={[styles.chip, active ? styles.chipActive : styles.chipIdle]}>
+      style={[styles.chip, { backgroundColor: active ? p.selected : p.surface, borderColor: active ? p.selected : p.border }]}>
       {dot && <View style={[styles.dot, { backgroundColor: dot }]} />}
-      {icon && <Icon name={icon} size={16} color={active ? colors.dark : '#fff'} />}
-      <T v="label" dark={active}>
-        {label}
-      </T>
+      {icon && <Icon name={icon} size={16} color={active ? p.onSelected : p.icon} />}
+      <Text style={[variants.label, { color: active ? p.onSelected : p.text }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -302,21 +367,24 @@ export function Segmented<V extends string>({
   style?: StyleProp<ViewStyle>;
 }) {
   const haptic = useHaptic();
+  const p = usePalette();
   return (
-    <View style={[styles.seg, style]}>
+    <View style={[styles.seg, { backgroundColor: p.scheme === 'light' ? 'rgba(120,120,128,0.16)' : 'rgba(120,120,128,0.3)' }, style]}>
       {options.map((o) => {
         const on = o.value === value;
         return (
           <Pressable
             key={o.value}
+            accessibilityRole="button"
+            accessibilityState={{ selected: on }}
             onPress={() => {
               haptic('select');
               onChange(o.value);
             }}
-            style={[styles.segItem, on && styles.segOn]}>
-            <T v="label" dark={on} numberOfLines={1}>
+            style={[styles.segItem, on && { backgroundColor: p.scheme === 'light' ? '#fff' : 'rgba(255,255,255,0.9)' }]}>
+            <Text numberOfLines={1} style={[variants.label, { color: on ? colors.dark : p.text }]}>
               {o.label}
-            </T>
+            </Text>
           </Pressable>
         );
       })}
@@ -328,8 +396,8 @@ export function IconButton({
   icon,
   onPress,
   size = 44,
-  tint = 'rgba(255,255,255,0.2)',
-  color = '#fff',
+  tint,
+  color,
   accessibilityLabel,
 }: {
   icon: IconName;
@@ -340,9 +408,11 @@ export function IconButton({
   accessibilityLabel?: string;
 }) {
   const haptic = useHaptic();
+  const p = usePalette();
   return (
     <Pressable
       accessibilityLabel={accessibilityLabel}
+      accessibilityRole="button"
       hitSlop={8}
       onPress={() => {
         haptic();
@@ -352,12 +422,12 @@ export function IconButton({
         width: size,
         height: size,
         borderRadius: size / 2,
-        backgroundColor: tint,
+        backgroundColor: tint ?? p.surfaceStrong,
         alignItems: 'center',
         justifyContent: 'center',
         opacity: pressed ? 0.7 : 1,
       })}>
-      <Icon name={icon} size={size * 0.45} color={color} />
+      <Icon name={icon} size={size * 0.45} color={color ?? p.icon} />
     </Pressable>
   );
 }
@@ -368,42 +438,68 @@ export function Button({
   kind = 'glass',
   icon,
   style,
+  loading,
+  disabled,
 }: {
   label: string;
   onPress?: () => void;
   kind?: 'glass' | 'primary' | 'white' | 'warn' | 'danger';
   icon?: IconName;
   style?: StyleProp<ViewStyle>;
+  loading?: boolean;
+  disabled?: boolean;
 }) {
   const haptic = useHaptic();
-  const bg = {
-    glass: 'rgba(255,255,255,0.22)',
-    primary: colors.blue,
-    white: 'rgba(255,255,255,0.9)',
-    warn: colors.orange,
-    danger: colors.red,
-  }[kind];
-  const dark = kind === 'white';
+  const p = usePalette();
+  const bg = { glass: p.surfaceStrong, primary: colors.blue, white: p.selected, warn: colors.orange, danger: colors.red }[kind];
+  const fg = kind === 'glass' ? p.text : kind === 'white' ? p.onSelected : '#fff';
+  const inactive = disabled || loading;
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!inactive, busy: !!loading }}
+      disabled={inactive}
       onPress={() => {
         haptic();
         onPress?.();
       }}
-      style={({ pressed }) => [styles.button, { backgroundColor: bg, opacity: pressed ? 0.75 : 1 }, style]}>
-      {icon && <Icon name={icon} size={16} color={dark ? colors.dark : '#fff'} />}
-      <T v="label" dark={dark}>
-        {label}
-      </T>
+      style={({ pressed }) => [styles.button, { backgroundColor: bg, opacity: disabled ? 0.45 : pressed ? 0.75 : 1 }, style]}>
+      {loading ? <ActivityIndicator size="small" color={fg} /> : icon ? <Icon name={icon} size={16} color={fg} /> : null}
+      <Text style={[variants.label, { color: fg }]}>{label}</Text>
     </Pressable>
   );
 }
 
-/** Round icon "bubble" used on tiles. */
-export function Bubble({ icon, color, iconColor = '#fff', size = 38 }: { icon: IconName | string; color: string; iconColor?: string; size?: number }) {
+/**
+ * Round icon "bubble" used on tiles. `color` undefined → neutral (theme-aware).
+ * `loading` swaps the icon for a spinner while a command is in flight.
+ */
+export function Bubble({
+  icon,
+  color,
+  iconColor,
+  size = 38,
+  loading,
+}: {
+  icon: IconName | string;
+  color?: string;
+  iconColor?: string;
+  size?: number;
+  loading?: boolean;
+}) {
+  const p = usePalette();
+  const fg = iconColor ?? (color ? '#fff' : p.icon);
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}>
-      <Icon name={icon} size={size * 0.55} color={iconColor} />
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        backgroundColor: color ?? p.bubbleIdle,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}>
+      {loading ? <ActivityIndicator size="small" color={fg} /> : <Icon name={icon} size={size * 0.55} color={fg} />}
     </View>
   );
 }
@@ -429,12 +525,9 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     borderWidth: 1,
   },
-  chipIdle: { backgroundColor: 'rgba(255,255,255,0.14)', borderColor: 'rgba(255,255,255,0.22)' },
-  chipActive: { backgroundColor: 'rgba(255,255,255,0.9)', borderColor: 'rgba(255,255,255,0.9)' },
   dot: { width: 12, height: 12, borderRadius: 6 },
-  seg: { flexDirection: 'row', backgroundColor: 'rgba(120,120,128,0.3)', borderRadius: 12, padding: 3 },
+  seg: { flexDirection: 'row', borderRadius: 12, padding: 3 },
   segItem: { flex: 1, minHeight: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 9, paddingHorizontal: 6 },
-  segOn: { backgroundColor: 'rgba(255,255,255,0.9)' },
   button: {
     flexDirection: 'row',
     alignItems: 'center',

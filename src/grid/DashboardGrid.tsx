@@ -8,6 +8,7 @@ import { compact, moveItem, pointToCell, resizeItem, rows, type Breakpoint, type
 import { layoutFor, useDashboards, type WidgetConfig } from '@/state/dashboards';
 import { useSettings } from '@/state/settings';
 import { useSheets } from '@/sheets/context';
+import { usePalette } from '@/state/theme';
 import { colors } from '@/theme';
 import { WIDGETS } from '@/widgets/registry';
 
@@ -33,6 +34,7 @@ export function DashboardGrid({ bp, cols, cell, rowH, gap, editing, onEnterEdit,
   const { settings } = useSettings();
   const sheets = useSheets();
   const haptic = useHaptic();
+  const p = usePalette();
   const stored = useMemo(() => layoutFor(active, bp), [active, bp]);
   const [preview, setPreview] = useState<GridItem[] | null>(null);
   const previewRef = useRef<GridItem[] | null>(null);
@@ -101,7 +103,7 @@ export function DashboardGrid({ bp, cols, cell, rowH, gap, editing, onEnterEdit,
           <View
             key={`cell-${i}`}
             pointerEvents="none"
-            style={[styles.cell, { width: cell, height: rowH, left: (i % cols) * (cell + gap), top: Math.floor(i / cols) * pitchY }]}
+            style={[styles.cell, { borderColor: p.dashed, width: cell, height: rowH, left: (i % cols) * (cell + gap), top: Math.floor(i / cols) * pitchY }]}
           />
         ))}
       {/* Render in a stable order: re-ordering views mid-drag would cancel the gesture. */}
@@ -243,6 +245,8 @@ const GridTile = memo(function GridTile({
     },
   });
 
+  const p = usePalette();
+  const handleColor = p.scheme === 'light' ? '#1c1c1e' : '#fff';
   const Widget = WIDGETS[config.type]?.component;
   const width = item.w * px - gap;
   const height = item.h * py - gap;
@@ -275,7 +279,7 @@ const GridTile = memo(function GridTile({
           </Pressable>
           <GestureDetector gesture={resize}>
             <View style={styles.handleHit} accessibilityLabel="Resize">
-              <View style={styles.handle} />
+              <View style={[styles.handle, { borderColor: handleColor }]} />
             </View>
           </GestureDetector>
         </>
@@ -287,7 +291,7 @@ const GridTile = memo(function GridTile({
 const styles = StyleSheet.create({
   tile: { position: 'absolute', left: 0, top: 0 },
   lifted: { shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: 30, shadowOffset: { width: 0, height: 20 }, elevation: 18 },
-  cell: { position: 'absolute', borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.22)', borderRadius: 22 },
+  cell: { position: 'absolute', borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 22 },
   missing: { alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.3)', borderRadius: 24 },
   editOverlay: { borderRadius: 24, alignItems: 'center' },
   badge: { marginTop: 10, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.5)' },
@@ -309,5 +313,5 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
   },
   handleHit: { position: 'absolute', right: 0, bottom: 0, width: 48, height: 48, alignItems: 'flex-end', justifyContent: 'flex-end', padding: 8 },
-  handle: { width: 22, height: 22, borderRightWidth: 3.5, borderBottomWidth: 3.5, borderColor: '#fff', borderBottomRightRadius: 12 },
+  handle: { width: 22, height: 22, borderRightWidth: 3.5, borderBottomWidth: 3.5, borderBottomRightRadius: 12 },
 });

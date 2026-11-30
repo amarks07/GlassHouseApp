@@ -23,7 +23,14 @@ import { useSettings } from '@/state/settings';
 import { applyDemoService, createDemoEntities, demoAreas, demoEntityAreas } from './demo';
 import { EntityStore, type Area } from './store';
 
-export type HaStatus = 'demo' | 'connecting' | 'connected' | 'error';
+/**
+ * demo         – sample house, no server
+ * unconfigured – no address/token saved yet
+ * connecting   – opening (or re-opening) the websocket
+ * connected    – live
+ * error        – couldn't connect; retries automatically
+ */
+export type HaStatus = 'demo' | 'unconfigured' | 'connecting' | 'connected' | 'error';
 
 interface HaContextValue {
   store: EntityStore;
@@ -31,6 +38,8 @@ interface HaContextValue {
   error: string | null;
   haUrl: string;
   token: string;
+  /** retry the connection now */
+  reconnect: () => void;
   callService: (domain: string, service: string, data?: Record<string, unknown>) => Promise<void>;
   /** HLS URL for a camera, or null in demo mode / when unsupported. */
   getCameraStream: (entityId: string) => Promise<string | null>;
@@ -40,75 +49,129 @@ interface HaContextValue {
 
 const HaContext = createContext<HaContextValue | null>(null);
 
-function normalizeUrl(url: string) {
-  return url.trim().replace(/\/+$/, '');
+const RETRY_MS = 15_000;
+
+/**
+ * Turn what someone typed ("192.168.1.50", "homeassistant.local:8123",
+ * "https://my.duckdns.org") into a base URL. Bare hosts get http:// and,
+ * if no port was given, Home Assistant's default 8123.
+ */
+export function normalizeHaAddress(input: string): string {
+  let s = input.trim().replace(/\/+$/, '');
+  if (!s) return '';
+  const hasScheme = /^https?:\/\//i.test(s);
+  if (!hasScheme) s = `http://${s}`;
+  const m = s.match(/^(https?):\/\/([^/:?#]+)(:\d+)?(.*)$/i);
+  if (!m) return s;
+  const [, scheme, host, port, rest] = m;
+  const addPort = !port && !hasScheme;
+  return `${scheme.toLowerCase()}://${host}${port ?? (addPort ? ':8123' : '')}${rest}`;
+}
+
+export function describeError(err: unknown, url: string): string {
+  if (err === ERR_INVALID_AUTH) return 'Home Assistant rejected the access token. Create a new long-lived token and try again.';
+  if (err === ERR_CANNOT_CONNECT)
+    return `Couldn't reach ${url}. Check the address, and that this device is on the same network as Home Assistant.`;
+  return `Connection failed (${String(err)}).`;
+}
+
+/** Try a connection without saving anything. Used by first-run setup. */
+export async function testConnection(url: string, token: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const conn = await createConnection({ auth: createLongLivedTokenAuth(url, token) });
+    conn.close();
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: describeError(err, url) };
+  }
 }
 
 export function HomeAssistantProvider({ children }: { children: ReactNode }) {
   const { settings, loaded } = useSettings();
   const [store] = useState(() => new EntityStore());
   const connRef = useRef<Connection | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
-  const haUrl = normalizeUrl(settings.haUrl);
+  const haUrl = normalizeHaAddress(settings.haUrl);
   const token = settings.haToken.trim();
-  const useDemo = settings.demoMode || !haUrl || !token;
-  const connKey = `${haUrl}|${token}`;
-  // connection state is only written from async callbacks, tagged with the server it belongs to
-  const [conn, setConn] = useState<{ key: string; status: HaStatus; error: string | null }>({ key: '', status: 'connecting', error: null });
-  const status: HaStatus = useDemo ? 'demo' : conn.key === connKey ? conn.status : 'connecting';
+  const configured = !!haUrl && !!token;
+  const useDemo = settings.demoMode;
+  const connKey = `${haUrl}|${token}|${attempt}`;
+  // connection state is only written from async callbacks, tagged with the attempt it belongs to
+  const [conn, setConn] = useState<{ key: string; status: HaStatus; error: string | null }>({
+    key: '',
+    status: 'connecting',
+    error: null,
+  });
+  const status: HaStatus = useDemo ? 'demo' : !configured ? 'unconfigured' : conn.key === connKey ? conn.status : 'connecting';
   const error = !useDemo && conn.key === connKey ? conn.error : null;
 
   useEffect(() => {
     if (!loaded) return;
     let cancelled = false;
     let unsubEntities: (() => void) | undefined;
+    let retry: ReturnType<typeof setTimeout> | undefined;
 
     if (useDemo) {
       store.setAll(createDemoEntities());
       store.setAreas(demoAreas, demoEntityAreas);
       return;
     }
+    if (!configured) {
+      store.reset();
+      return;
+    }
 
     const key = connKey;
-    const set = (status: HaStatus, error: string | null = null) => setConn({ key, status, error });
+    const set = (s: HaStatus, e: string | null = null) => {
+      if (!cancelled) setConn({ key, status: s, error: e });
+    };
     (async () => {
       try {
-        const auth = createLongLivedTokenAuth(haUrl, token);
-        const conn = await createConnection({ auth });
+        const c = await createConnection({ auth: createLongLivedTokenAuth(haUrl, token) });
         if (cancelled) {
-          conn.close();
+          c.close();
           return;
         }
-        connRef.current = conn;
-        unsubEntities = subscribeEntities(conn, (ents) => store.setAll(ents));
-        conn.addEventListener('ready', () => set('connected'));
-        conn.addEventListener('disconnected', () => set('connecting'));
+        connRef.current = c;
+        unsubEntities = subscribeEntities(c, (ents) => store.setAll(ents));
+        c.addEventListener('ready', () => set('connected'));
+        c.addEventListener('disconnected', () => set('connecting'));
         set('connected');
-        loadAreas(conn, store).catch(() => {});
+        loadAreas(c, store).catch(() => {});
       } catch (err) {
-        if (cancelled) return;
-        set(
-          'error',
-          err === ERR_INVALID_AUTH
-            ? 'The access token was rejected. Create a new long-lived token in your Home Assistant profile.'
-            : err === ERR_CANNOT_CONNECT
-              ? `Can't reach ${haUrl}. Check the address and that this device is on the same network.`
-              : String(err),
-        );
+        set('error', describeError(err, haUrl));
+        // keep trying in the background (a rejected token won't fix itself, so don't hammer it)
+        if (err !== ERR_INVALID_AUTH) retry = setTimeout(() => !cancelled && setAttempt((n) => n + 1), RETRY_MS);
       }
     })();
 
     return () => {
       cancelled = true;
+      clearTimeout(retry);
       unsubEntities?.();
       connRef.current?.close();
       connRef.current = null;
     };
-  }, [loaded, useDemo, haUrl, token, connKey, store]);
+  }, [loaded, useDemo, configured, haUrl, token, connKey, store]);
+
+  // a different server (not just a retry) starts from an empty, "loading" store
+  const serverKey = `${useDemo}|${haUrl}|${token}`;
+  const lastServer = useRef(serverKey);
+  useEffect(() => {
+    if (lastServer.current !== serverKey && !useDemo) store.reset();
+    lastServer.current = serverKey;
+  }, [serverKey, useDemo, store]);
+
+  const reconnect = useCallback(() => setAttempt((n) => n + 1), []);
 
   const callService = useCallback(
     async (domain: string, service: string, data: Record<string, unknown> = {}) => {
+      const ids = ([] as string[]).concat((data.entity_id as string | string[] | undefined) ?? []);
+      store.markPending(ids);
       if (useDemo || !connRef.current) {
+        // a short fake round-trip so the demo behaves like a real server
+        await new Promise((r) => setTimeout(r, 350));
         const { changes, later } = applyDemoService(store.getAll(), domain, service, data);
         store.patch(changes);
         if (later) setTimeout(() => store.patch(later.changes), later.delay);
@@ -153,8 +216,8 @@ export function HomeAssistantProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ store, status, error, haUrl, token, callService, getCameraStream, cameraSnapshotUrl }),
-    [store, status, error, haUrl, token, callService, getCameraStream, cameraSnapshotUrl],
+    () => ({ store, status, error, haUrl, token, reconnect, callService, getCameraStream, cameraSnapshotUrl }),
+    [store, status, error, haUrl, token, reconnect, callService, getCameraStream, cameraSnapshotUrl],
   );
   return <HaContext.Provider value={value}>{children}</HaContext.Provider>;
 }
@@ -180,6 +243,19 @@ export function useHass(): HaContextValue {
   const ctx = useContext(HaContext);
   if (!ctx) throw new Error('useHass must be used inside HomeAssistantProvider');
   return ctx;
+}
+
+/** True once entity state has arrived (from the server or the demo house). */
+export function useHaReady(): boolean {
+  const { store } = useHass();
+  return useSyncExternalStore(store.subscribe, store.isLoaded, store.isLoaded);
+}
+
+/** True while a service call on this entity is waiting for Home Assistant to report the new state. */
+export function useIsPending(id: string | undefined): boolean {
+  const { store } = useHass();
+  const get = () => store.isPending(id);
+  return useSyncExternalStore(store.subscribe, get, get);
 }
 
 /** Subscribe to one entity. Re-renders only when that entity changes. */

@@ -1,11 +1,12 @@
 import { Pressable, View } from 'react-native';
 
-import { Bubble, Button, T, useHaptic } from '@/components/controls';
+import { Bubble, Button, Spinner, T, useHaptic } from '@/components/controls';
 import { Icon } from '@/components/Icon';
 import { nameOf, relativeTime } from '@/ha/format';
-import { useEntity, useHass } from '@/ha/HomeAssistantProvider';
+import { useEntity, useHass, useIsPending } from '@/ha/HomeAssistantProvider';
+import { usePalette } from '@/state/theme';
 import { colors } from '@/theme';
-import { styles, TileShell, type WidgetProps } from './TileShell';
+import { styles, TilePlaceholder, TileShell, useTileStatus, type WidgetProps } from './TileShell';
 
 /* ---------------- Lock ---------------- */
 
@@ -13,12 +14,15 @@ export function LockTile({ config, w, h, editing }: WidgetProps) {
   const e = useEntity(config.entityId);
   const { callService } = useHass();
   const haptic = useHaptic();
+  const p = usePalette();
+  const status = useTileStatus([config.entityId]);
+  const pending = useIsPending(config.entityId);
   const name = config.title ?? nameOf(e, config.entityId);
   const state = e?.state ?? 'unavailable';
   const locked = state === 'locked';
-  const busy = state === 'locking' || state === 'unlocking';
+  const busy = state === 'locking' || state === 'unlocking' || pending;
   const battery = e?.attributes.battery_level as number | undefined;
-  const label = busy ? (state === 'locking' ? 'Locking…' : 'Unlocking…') : locked ? 'Locked' : state === 'unlocked' ? 'Unlocked' : state;
+  const label = busy ? (state === 'locking' || (pending && !locked) ? 'Locking…' : 'Unlocking…') : locked ? 'Locked' : state === 'unlocked' ? 'Unlocked' : state;
   const tint = locked ? 'rgba(52,199,89,0.9)' : 'rgba(255,159,10,0.95)';
   const run = (svc: 'lock' | 'unlock') => {
     haptic('medium');
@@ -26,6 +30,7 @@ export function LockTile({ config, w, h, editing }: WidgetProps) {
   };
   // Unlocking from a tile needs a press-and-hold so it can't happen by accident.
   const action = locked ? () => run('unlock') : () => run('lock');
+  if (status !== 'ok') return <TilePlaceholder status={status} title={config.title ?? 'lock'} entityId={config.entityId} editing={editing} w={w} h={h} />;
 
   if (w >= 2 && h >= 2) {
     return (
@@ -50,7 +55,7 @@ export function LockTile({ config, w, h, editing }: WidgetProps) {
               borderWidth: 6,
               borderColor: locked ? 'rgba(52,199,89,0.35)' : 'rgba(255,159,10,0.35)',
             }}>
-            <Icon name={locked ? 'lock' : 'unlock'} size={36} strokeWidth={1.7} />
+            {busy ? <Spinner size="large" color="#fff" /> : <Icon name={locked ? 'lock' : 'unlock'} size={36} strokeWidth={1.7} />}
           </Pressable>
         </View>
         <T v="heading" style={{ textAlign: 'center' }}>{label}</T>
@@ -62,10 +67,10 @@ export function LockTile({ config, w, h, editing }: WidgetProps) {
   return (
     <TileShell editing={editing} onLongPress={locked ? action : undefined} onPress={locked ? undefined : action}>
       <View style={styles.between}>
-        <Bubble icon={locked ? 'lock' : 'unlock'} color={tint} />
+        <Bubble icon={locked ? 'lock' : 'unlock'} color={tint} loading={busy} />
         {w >= 2 && (
           <Pressable onLongPress={locked ? action : undefined} onPress={locked ? undefined : action} delayLongPress={500} hitSlop={8}>
-            <View style={{ paddingHorizontal: 14, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.22)', justifyContent: 'center' }}>
+            <View style={{ paddingHorizontal: 14, height: 32, borderRadius: 16, backgroundColor: p.surfaceStrong, justifyContent: 'center' }}>
               <T v="label">{locked ? 'Hold to unlock' : 'Lock'}</T>
             </View>
           </Pressable>
@@ -87,10 +92,13 @@ export function CoverTile({ config, w, h, editing }: WidgetProps) {
   const e = useEntity(config.entityId);
   const { callService } = useHass();
   const haptic = useHaptic();
+  const p = usePalette();
+  const status = useTileStatus([config.entityId]);
+  const pending = useIsPending(config.entityId);
   const name = config.title ?? nameOf(e, config.entityId);
   const state = e?.state ?? 'unavailable';
   const open = state === 'open' || state === 'opening';
-  const moving = state === 'opening' || state === 'closing';
+  const moving = state === 'opening' || state === 'closing' || pending;
   const label = { open: 'Open', closed: 'Closed', opening: 'Opening…', closing: 'Closing…' }[state] ?? state;
   const since = relativeTime(e?.last_changed);
   const act = () => {
@@ -99,7 +107,8 @@ export function CoverTile({ config, w, h, editing }: WidgetProps) {
   };
   const actLabel = open ? 'Close' : 'Open';
   const isGarage = (e?.attributes.device_class as string | undefined) !== 'blind';
-  const bubble = <Bubble icon={isGarage ? 'garage' : 'sofa'} color={open ? colors.orange : 'rgba(255,255,255,0.2)'} />;
+  const bubble = <Bubble icon={isGarage ? 'garage' : 'sofa'} color={open ? colors.orange : undefined} loading={moving} />;
+  if (status !== 'ok') return <TilePlaceholder status={status} title={config.title ?? 'garage door'} entityId={config.entityId} editing={editing} w={w} h={h} />;
 
   if (w >= 2 && h >= 2) {
     const slats = open ? 2 : 5;
@@ -113,15 +122,16 @@ export function CoverTile({ config, w, h, editing }: WidgetProps) {
           </View>
         </View>
         <View style={[styles.grow, { alignItems: 'center', justifyContent: 'center' }]}>
-          <View style={{ width: '62%', maxWidth: 150, borderWidth: 2, borderBottomWidth: 0, borderColor: 'rgba(255,255,255,0.55)', borderTopLeftRadius: 8, borderTopRightRadius: 8, padding: 7, gap: 5 }}>
+          <View style={{ width: '62%', maxWidth: 150, borderWidth: 2, borderBottomWidth: 0, borderColor: p.textFaint, borderTopLeftRadius: 8, borderTopRightRadius: 8, padding: 7, gap: 5 }}>
             {Array.from({ length: slats }).map((_, i) => (
-              <View key={i} style={{ height: 10, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.35)' }} />
+              <View key={i} style={{ height: 10, borderRadius: 3, backgroundColor: p.scheme === 'light' ? 'rgba(28,28,30,0.18)' : 'rgba(255,255,255,0.35)' }} />
             ))}
           </View>
         </View>
         <Pressable onLongPress={act} delayLongPress={500} disabled={moving}>
-          <View style={{ height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center', opacity: moving ? 0.5 : 1 }}>
-            <T v="label">Hold to {actLabel.toLowerCase()}</T>
+          <View style={{ height: 40, borderRadius: 20, backgroundColor: p.surfaceStrong, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, opacity: moving ? 0.6 : 1 }}>
+            {moving && <Spinner />}
+            <T v="label">{moving ? (state === 'opening' || state === 'closing' ? label : 'Working…') : `Hold to ${actLabel.toLowerCase()}`}</T>
           </View>
         </Pressable>
       </TileShell>
@@ -132,7 +142,7 @@ export function CoverTile({ config, w, h, editing }: WidgetProps) {
     <TileShell editing={editing} onLongPress={act}>
       <View style={styles.between}>
         {bubble}
-        {w >= 2 && <Button label={actLabel} onPress={act} style={{ minHeight: 32 }} />}
+        {w >= 2 && <Button label={actLabel} onPress={act} loading={moving} style={{ minHeight: 32 }} />}
       </View>
       <View style={styles.grow} />
       <T v="body" numberOfLines={1}>{name}</T>

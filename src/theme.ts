@@ -20,14 +20,113 @@ export const colors = {
 export const radius = { tile: 24, sheet: 32, pill: 999, control: 12 };
 
 export type GlassStyle = 'clear' | 'regular' | 'frosted' | 'tinted';
+export type ColorScheme = 'dark' | 'light';
+export type ThemeMode = 'system' | ColorScheme;
 
-/** Fill/border/blur strength per glass style. */
-export const glassStyles: Record<GlassStyle, { fill: string; activeFill: string; border: string; intensity: number }> = {
-  clear: { fill: 'rgba(255,255,255,0.06)', activeFill: 'rgba(255,255,255,0.78)', border: 'rgba(255,255,255,0.22)', intensity: 18 },
-  regular: { fill: 'rgba(255,255,255,0.14)', activeFill: 'rgba(255,255,255,0.82)', border: 'rgba(255,255,255,0.28)', intensity: 40 },
-  frosted: { fill: 'rgba(255,255,255,0.22)', activeFill: 'rgba(255,255,255,0.86)', border: 'rgba(255,255,255,0.34)', intensity: 70 },
-  tinted: { fill: 'rgba(40,30,90,0.32)', activeFill: 'rgba(255,255,255,0.82)', border: 'rgba(255,255,255,0.22)', intensity: 50 },
+interface GlassTokens {
+  fill: string;
+  activeFill: string;
+  border: string;
+  intensity: number;
+}
+
+/** Everything that changes between light and dark mode. */
+export interface Palette {
+  scheme: ColorScheme;
+  text: string;
+  textDim: string;
+  textFaint: string;
+  icon: string;
+  iconDim: string;
+  /** text/icons on an "on" tile (bright glass) */
+  onActive: string;
+  onActiveDim: string;
+  /** selected chip / segment */
+  selected: string;
+  onSelected: string;
+  surface: string;
+  surfaceStrong: string;
+  surfaceSoft: string;
+  bubbleIdle: string;
+  border: string;
+  divider: string;
+  track: string;
+  input: string;
+  placeholder: string;
+  overlay: string;
+  sheetFill: string;
+  blurTint: 'dark' | 'light';
+  glass: Record<GlassStyle, GlassTokens>;
+  dashed: string;
+}
+
+export const palettes: Record<ColorScheme, Palette> = {
+  dark: {
+    scheme: 'dark',
+    text: '#ffffff',
+    textDim: 'rgba(255,255,255,0.7)',
+    textFaint: 'rgba(255,255,255,0.55)',
+    icon: '#ffffff',
+    iconDim: 'rgba(255,255,255,0.7)',
+    onActive: '#1c1c1e',
+    onActiveDim: 'rgba(28,28,30,0.6)',
+    selected: 'rgba(255,255,255,0.9)',
+    onSelected: '#1c1c1e',
+    surface: 'rgba(255,255,255,0.14)',
+    surfaceStrong: 'rgba(255,255,255,0.22)',
+    surfaceSoft: 'rgba(255,255,255,0.06)',
+    bubbleIdle: 'rgba(255,255,255,0.2)',
+    border: 'rgba(255,255,255,0.22)',
+    divider: 'rgba(255,255,255,0.12)',
+    track: 'rgba(120,120,128,0.32)',
+    input: 'rgba(0,0,0,0.22)',
+    placeholder: 'rgba(255,255,255,0.5)',
+    overlay: 'rgba(5,5,15,0.5)',
+    sheetFill: 'rgba(48,40,100,0.42)',
+    blurTint: 'dark',
+    dashed: 'rgba(255,255,255,0.22)',
+    glass: {
+      clear: { fill: 'rgba(255,255,255,0.06)', activeFill: 'rgba(255,255,255,0.78)', border: 'rgba(255,255,255,0.22)', intensity: 18 },
+      regular: { fill: 'rgba(255,255,255,0.14)', activeFill: 'rgba(255,255,255,0.82)', border: 'rgba(255,255,255,0.28)', intensity: 40 },
+      frosted: { fill: 'rgba(255,255,255,0.22)', activeFill: 'rgba(255,255,255,0.86)', border: 'rgba(255,255,255,0.34)', intensity: 70 },
+      tinted: { fill: 'rgba(40,30,90,0.32)', activeFill: 'rgba(255,255,255,0.82)', border: 'rgba(255,255,255,0.22)', intensity: 50 },
+    },
+  },
+  light: {
+    scheme: 'light',
+    text: '#1c1c1e',
+    textDim: 'rgba(28,28,30,0.62)',
+    textFaint: 'rgba(28,28,30,0.45)',
+    icon: '#1c1c1e',
+    iconDim: 'rgba(28,28,30,0.6)',
+    onActive: '#1c1c1e',
+    onActiveDim: 'rgba(28,28,30,0.6)',
+    selected: '#1c1c1e',
+    onSelected: '#ffffff',
+    surface: 'rgba(255,255,255,0.55)',
+    surfaceStrong: 'rgba(255,255,255,0.8)',
+    surfaceSoft: 'rgba(255,255,255,0.35)',
+    bubbleIdle: 'rgba(28,28,30,0.08)',
+    border: 'rgba(255,255,255,0.8)',
+    divider: 'rgba(28,28,30,0.08)',
+    track: 'rgba(120,120,128,0.2)',
+    input: 'rgba(255,255,255,0.7)',
+    placeholder: 'rgba(28,28,30,0.4)',
+    overlay: 'rgba(30,30,50,0.22)',
+    sheetFill: 'rgba(248,248,252,0.7)',
+    blurTint: 'light',
+    dashed: 'rgba(28,28,30,0.2)',
+    glass: {
+      clear: { fill: 'rgba(255,255,255,0.3)', activeFill: 'rgba(255,255,255,0.97)', border: 'rgba(255,255,255,0.7)', intensity: 20 },
+      regular: { fill: 'rgba(255,255,255,0.48)', activeFill: 'rgba(255,255,255,0.97)', border: 'rgba(255,255,255,0.8)', intensity: 45 },
+      frosted: { fill: 'rgba(255,255,255,0.64)', activeFill: 'rgba(255,255,255,0.98)', border: 'rgba(255,255,255,0.9)', intensity: 75 },
+      tinted: { fill: 'rgba(232,226,255,0.55)', activeFill: 'rgba(255,255,255,0.97)', border: 'rgba(255,255,255,0.8)', intensity: 50 },
+    },
+  },
 };
+
+/** @deprecated kept for widgets that only need the dark values on media (camera overlays). */
+export const glassStyles = palettes.dark.glass;
 
 export interface Blob {
   color: string;
