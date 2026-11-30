@@ -65,6 +65,7 @@ export function createDemoEntities(): HassEntities {
     entity('lock.front_door', 'locked', { friendly_name: 'Front Door', battery_level: 92 }),
     entity('lock.back_door', 'unlocked', { friendly_name: 'Back Door', battery_level: 78 }),
     entity('cover.garage_door', 'closed', { friendly_name: 'Garage', device_class: 'garage' }),
+    entity('zone.home', '0', { friendly_name: 'Home', latitude: 40.7128, longitude: -74.006, radius: 100, icon: 'mdi:home' }),
     entity('climate.thermostat', 'heat', { friendly_name: 'Thermostat', temperature: 68, current_temperature: 66, hvac_action: 'heating', hvac_modes: ['off', 'heat', 'cool', 'heat_cool'], min_temp: 50, max_temp: 90, temperature_unit: '°F' }),
     entity('weather.home', 'partlycloudy', { friendly_name: 'Home', temperature: 34, temperature_unit: '°F', humidity: 61, forecast_high: 39, forecast_low: 24 }),
     entity('camera.front_door', 'streaming', { friendly_name: 'Front Door', demo_scene: 'front' }),

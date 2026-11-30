@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 
+import { pickFence, syncGarageGeofence } from '@/automation/garage';
 import { useSettings } from '@/state/settings';
 import { usePalette } from '@/state/theme';
 
@@ -29,6 +30,13 @@ export function SystemEffects() {
           : null;
     (lock === null ? ScreenOrientation.unlockAsync() : ScreenOrientation.lockAsync(lock)).catch(() => {});
   }, [loaded, settings.orientation]);
+
+  // Keep the OS garage geofence in step with settings (no-op on web). Keyed on
+  // just the fields it uses so unrelated setting changes don't re-register it.
+  const fence = JSON.stringify(pickFence(settings));
+  useEffect(() => {
+    if (loaded) syncGarageGeofence(JSON.parse(fence));
+  }, [loaded, fence]);
 
   // Browsers only allow fullscreen after a user gesture: enter it on the first touch.
   useEffect(() => {

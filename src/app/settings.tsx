@@ -2,16 +2,25 @@ import Constants from 'expo-constants';
 import { File, Paths } from 'expo-file-system';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import { useState, type ReactNode } from 'react';
-import { Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import * as Location from 'expo-location';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Linking, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 
 import { PresetGradient } from '@/components/Background';
-import { Button, IconButton, Segmented, Slider, Spinner, T, Toggle } from '@/components/controls';
+import { Button, Chip, IconButton, Segmented, Slider, Spinner, T, Toggle } from '@/components/controls';
 import { Glass } from '@/components/Glass';
 import { Icon, type IconName } from '@/components/Icon';
 import { Divider } from '@/components/rows';
 import { PageTitle, Screen } from '@/components/Screen';
-import { normalizeHaAddress, testConnection, useHass } from '@/ha/HomeAssistantProvider';
+import {
+  geofenceSupported,
+  hasGeofencePermission,
+  loadGarageLog,
+  requestGeofencePermission,
+  type GarageLogEntry,
+} from '@/automation/garage';
+import { nameOf, relativeTime } from '@/ha/format';
+import { normalizeHaAddress, testConnection, useAllEntities, useHass } from '@/ha/HomeAssistantProvider';
 import { BREAKPOINTS, MAX_COLUMNS, MIN_COLUMNS, type Breakpoint } from '@/layout/engine';
 import { breakpointLabel, useLayoutMetrics } from '@/layout/useLayoutMetrics';
 import { useInputStyle } from '@/sheets/EntityPicker';
@@ -20,10 +29,11 @@ import { useSettings, type Orientation } from '@/state/settings';
 import { usePalette } from '@/state/theme';
 import { backgroundPresets, colors, type GlassStyle, type ThemeMode } from '@/theme';
 
-type SectionId = 'ha' | 'appearance' | 'display' | 'touch' | 'dashboards' | 'about';
+type SectionId = 'ha' | 'garage' | 'appearance' | 'display' | 'touch' | 'dashboards' | 'about';
 
 const SECTIONS: { id: SectionId; label: string; icon: IconName; hint: string }[] = [
   { id: 'ha', label: 'Home Assistant', icon: 'home', hint: 'Server and access token' },
+  { id: 'garage', label: 'Garage automation', icon: 'garage', hint: 'Open and close by location' },
   { id: 'appearance', label: 'Appearance', icon: 'image', hint: 'Background and glass' },
   { id: 'display', label: 'Display & app', icon: 'expand', hint: 'Fullscreen, keep awake, screensaver' },
   { id: 'touch', label: 'Touch & gestures', icon: 'zap', hint: 'Editing, haptics, swipes' },
@@ -42,17 +52,27 @@ function Card({ title, children }: { title?: string; children: ReactNode }) {
   );
 }
 
-function Row({ title, hint, right, first }: { title: string; hint?: string; right: ReactNode; first?: boolean }) {
+function Row({ title, hint, right, first, stack }: { title: string; hint?: string; right: ReactNode; first?: boolean; stack?: boolean }) {
+  const text = (
+    <View style={{ flex: stack ? undefined : 1 }}>
+      <T v="body">{title}</T>
+      {hint && <T v="caption" style={{ marginTop: 2 }}>{hint}</T>}
+    </View>
+  );
   return (
     <>
       {!first && <Divider />}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 60, paddingVertical: 10 }}>
-        <View style={{ flex: 1 }}>
-          <T v="body">{title}</T>
-          {hint && <T v="caption" style={{ marginTop: 2 }}>{hint}</T>}
+      {stack ? (
+        <View style={{ gap: 10, paddingVertical: 12 }}>
+          {text}
+          {right}
         </View>
-        {right}
-      </View>
+      ) : (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 60, paddingVertical: 10 }}>
+          {text}
+          {right}
+        </View>
+      )}
     </>
   );
 }
@@ -417,8 +437,200 @@ function AboutSection() {
   );
 }
 
+
+function GarageSection() {
+  const { settings, update } = useSettings();
+  const entities = useAllEntities();
+  const p = usePalette();
+  const { isPhone } = useLayoutMetrics();
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState<'perm' | 'here' | null>(null);
+  const [permitted, setPermitted] = useState<boolean | null>(null);
+  const [log, setLog] = useState<GarageLogEntry[]>([]);
+
+  const covers = Object.values(entities).filter(
+    (e) => e.entity_id.startsWith('cover.') && ['garage', 'gate', 'door', undefined].includes(e.attributes.device_class as string | undefined),
+  );
+  const zone = entities['zone.home'];
+  const home = settings.garageAutoHome;
+  const usingZone =
+    !!zone && !!home && Math.abs(home.latitude - Number(zone.attributes.latitude)) < 1e-6 && Math.abs(home.longitude - Number(zone.attributes.longitude)) < 1e-6;
+
+  useEffect(() => {
+    let alive = true;
+    hasGeofencePermission().then((ok) => alive && setPermitted(ok));
+    loadGarageLog().then((l) => alive && setLog(l));
+    return () => {
+      alive = false;
+    };
+  }, [settings.garageAutoEnabled]);
+
+  if (!geofenceSupported) {
+    return (
+      <Card>
+        <T v="body">Available in the phone app</T>
+        <T v="caption" style={{ marginTop: 6 }}>
+          Garage automation uses your phone&apos;s GPS, so set it up from Glass House on your Android phone.
+        </T>
+      </Card>
+    );
+  }
+
+  const enable = async (on: boolean) => {
+    setProblem(null);
+    if (!on) return update({ garageAutoEnabled: false });
+    setBusy('perm');
+    const err = await requestGeofencePermission();
+    setBusy(null);
+    setPermitted(!err);
+    if (err) return setProblem(err);
+    const patch: Partial<typeof settings> = { garageAutoEnabled: true };
+    if (!settings.garageAutoEntity && covers[0]) patch.garageAutoEntity = covers[0].entity_id;
+    if (!home && zone) patch.garageAutoHome = { latitude: Number(zone.attributes.latitude), longitude: Number(zone.attributes.longitude) };
+    update(patch);
+  };
+
+  const useHere = async () => {
+    setProblem(null);
+    setBusy('here');
+    try {
+      const fg = await Location.requestForegroundPermissionsAsync();
+      if (fg.status !== 'granted') throw new Error('Location permission was denied.');
+      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+      update({ garageAutoHome: { latitude: pos.coords.latitude, longitude: pos.coords.longitude } });
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : "Couldn't get your location.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const ready = settings.garageAutoEnabled && !!settings.garageAutoEntity && !!home && permitted;
+
+  return (
+    <>
+      <Card>
+        <Row
+          first
+          title="Open and close the garage by location"
+          hint="Works in the background, even when the app is closed. Needs location set to “Allow all the time”."
+          right={busy === 'perm' ? <Spinner /> : <Toggle value={settings.garageAutoEnabled} onChange={enable} />}
+        />
+        {settings.garageAutoEnabled && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6 }}>
+            <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: ready ? colors.green : colors.orange }} />
+            <T v="caption" style={{ flex: 1 }}>
+              {ready
+                ? `Watching a ${settings.garageAutoRadius} m circle around home`
+                : !permitted
+                  ? 'Background location is not allowed'
+                  : !settings.garageAutoEntity
+                    ? 'Pick a garage door below'
+                    : 'Set your home location below'}
+            </T>
+          </View>
+        )}
+        {problem && <T v="caption" style={{ marginTop: 10, color: colors.red }}>{problem}</T>}
+        {settings.garageAutoEnabled && permitted === false && (
+          <Button label="Open app settings" icon="settings" onPress={() => Linking.openSettings()} style={{ marginTop: 12, alignSelf: 'flex-start' }} />
+        )}
+      </Card>
+
+      <Card title="Garage door">
+        {covers.length === 0 ? (
+          <T v="caption">No garage doors found in Home Assistant.</T>
+        ) : (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {covers.map((c) => (
+              <Chip key={c.entity_id} icon="garage" label={nameOf(c)} active={settings.garageAutoEntity === c.entity_id} onPress={() => update({ garageAutoEntity: c.entity_id })} />
+            ))}
+          </View>
+        )}
+      </Card>
+
+      <Card title="Home location">
+        <T v="caption" style={{ marginBottom: 10 }}>
+          {home
+            ? `${usingZone ? 'Home Assistant home zone' : 'Custom location'} · ${home.latitude.toFixed(5)}, ${home.longitude.toFixed(5)}`
+            : 'Not set yet'}
+        </T>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+          {zone && (
+            <Button
+              label="Use Home Assistant home"
+              icon="home"
+              kind={usingZone ? 'white' : 'glass'}
+              onPress={() => update({ garageAutoHome: { latitude: Number(zone.attributes.latitude), longitude: Number(zone.attributes.longitude) } })}
+            />
+          )}
+          <Button label="Use my current location" icon="zap" loading={busy === 'here'} onPress={useHere} />
+        </View>
+        <Row
+          title="Trigger distance"
+          stack={isPhone}
+          hint="Bigger circles trigger earlier when driving in"
+          right={
+            <Segmented<string>
+              style={isPhone ? undefined : { width: 230 }}
+              value={String(settings.garageAutoRadius)}
+              onChange={(v) => update({ garageAutoRadius: Number(v) })}
+              options={[
+                { value: '100', label: '100 m' },
+                { value: '150', label: '150 m' },
+                { value: '250', label: '250 m' },
+                { value: '400', label: '400 m' },
+              ]}
+            />
+          }
+        />
+      </Card>
+
+      <Card title="Behavior">
+        <Row first title="Open when I arrive" right={<Toggle value={settings.garageAutoOpen} onChange={(v) => update({ garageAutoOpen: v })} />} />
+        <Row title="Close when I leave" hint="Only if it's open" right={<Toggle value={settings.garageAutoClose} onChange={(v) => update({ garageAutoClose: v })} />} />
+        <Row
+          title="Away for at least"
+          stack={isPhone}
+          hint="Arriving only opens the door after you've been gone this long, so GPS drift at home can't open it"
+          right={
+            <Segmented<string>
+              style={isPhone ? undefined : { width: 230 }}
+              value={String(settings.garageAutoMinAway)}
+              onChange={(v) => update({ garageAutoMinAway: Number(v) })}
+              options={[
+                { value: '2', label: '2m' },
+                { value: '5', label: '5m' },
+                { value: '10', label: '10m' },
+                { value: '30', label: '30m' },
+              ]}
+            />
+          }
+        />
+      </Card>
+
+      <Card title="Recent activity">
+        {log.length === 0 ? (
+          <T v="caption">Nothing yet. Arrivals and departures will show up here.</T>
+        ) : (
+          log.slice(0, 6).map((l, i) => (
+            <View key={l.at} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderTopWidth: i ? 1 : 0, borderTopColor: p.divider }}>
+              <Icon name={l.event === 'arrive' ? 'home' : 'external'} size={18} color={l.ok ? p.icon : colors.red} />
+              <View style={{ flex: 1 }}>
+                <T v="body">{l.event === 'arrive' ? 'Arrived home' : 'Left home'}</T>
+                <T v="caption">{l.result}</T>
+              </View>
+              <T v="caption">{relativeTime(new Date(l.at).toISOString())}</T>
+            </View>
+          ))
+        )}
+      </Card>
+    </>
+  );
+}
+
 const CONTENT: Record<SectionId, () => ReactNode> = {
   ha: HomeAssistantSection,
+  garage: GarageSection,
   appearance: AppearanceSection,
   display: DisplaySection,
   touch: TouchSection,

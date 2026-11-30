@@ -33,6 +33,14 @@ export interface Settings {
   haptics: boolean;
   swipeDashboards: boolean;
   largeTouchTargets: boolean;
+  // Garage geofence (phone app)
+  garageAutoEnabled: boolean;
+  garageAutoEntity: string;
+  garageAutoHome: { latitude: number; longitude: number } | null;
+  garageAutoRadius: number; // meters
+  garageAutoOpen: boolean;
+  garageAutoClose: boolean;
+  garageAutoMinAway: number; // minutes away before arriving opens the door
 }
 
 export const defaultSettings: Settings = {
@@ -57,9 +65,18 @@ export const defaultSettings: Settings = {
   haptics: true,
   swipeDashboards: true,
   largeTouchTargets: false,
+  garageAutoEnabled: false,
+  garageAutoEntity: '',
+  garageAutoHome: null,
+  garageAutoRadius: 150,
+  garageAutoOpen: true,
+  garageAutoClose: true,
+  garageAutoMinAway: 5,
 };
 
-const KEY = 'glass-home/settings/v1';
+/** unchanged since the rename so existing installs keep their settings */
+export const SETTINGS_KEY = 'glass-home/settings/v1';
+const KEY = SETTINGS_KEY;
 
 interface SettingsContextValue {
   settings: Settings;
