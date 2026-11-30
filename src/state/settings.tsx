@@ -1,0 +1,91 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+
+import type { GlassStyle } from '@/theme';
+import { loadJSON, saveJSON } from './storage';
+
+export type Orientation = 'auto' | 'landscape' | 'portrait';
+
+export interface Settings {
+  // Home Assistant
+  haUrl: string;
+  haToken: string;
+  demoMode: boolean;
+  // Appearance
+  backgroundId: string;
+  customBackgrounds: string[];
+  customBackgroundUri: string | null;
+  backgroundBlur: number; // 0–30
+  backgroundDim: number; // 0–0.8
+  glassStyle: GlassStyle;
+  reduceTransparency: boolean;
+  // Display & app
+  fullscreen: boolean;
+  keepAwake: boolean;
+  screensaverMinutes: number; // 0 = off
+  orientation: Orientation;
+  // Touch
+  longPressToEdit: boolean;
+  haptics: boolean;
+  swipeDashboards: boolean;
+  largeTouchTargets: boolean;
+}
+
+export const defaultSettings: Settings = {
+  haUrl: '',
+  haToken: '',
+  demoMode: true,
+  backgroundId: 'aurora',
+  customBackgrounds: [],
+  customBackgroundUri: null,
+  backgroundBlur: 12,
+  backgroundDim: 0.2,
+  glassStyle: 'regular',
+  reduceTransparency: false,
+  fullscreen: true,
+  keepAwake: true,
+  screensaverMinutes: 5,
+  orientation: 'auto',
+  longPressToEdit: true,
+  haptics: true,
+  swipeDashboards: true,
+  largeTouchTargets: false,
+};
+
+const KEY = 'glass-home/settings/v1';
+
+interface SettingsContextValue {
+  settings: Settings;
+  loaded: boolean;
+  update: (patch: Partial<Settings>) => void;
+}
+
+const SettingsContext = createContext<SettingsContextValue | null>(null);
+
+export function SettingsProvider({ children }: { children: ReactNode }) {
+  const [settings, setSettings] = useState<Settings>(defaultSettings);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    loadJSON(KEY, defaultSettings).then((s) => {
+      setSettings(s);
+      setLoaded(true);
+    });
+  }, []);
+
+  const update = useCallback((patch: Partial<Settings>) => {
+    setSettings((prev) => {
+      const next = { ...prev, ...patch };
+      saveJSON(KEY, next);
+      return next;
+    });
+  }, []);
+
+  const value = useMemo(() => ({ settings, loaded, update }), [settings, loaded, update]);
+  return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
+}
+
+export function useSettings(): SettingsContextValue {
+  const ctx = useContext(SettingsContext);
+  if (!ctx) throw new Error('useSettings must be used inside SettingsProvider');
+  return ctx;
+}

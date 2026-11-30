@@ -1,0 +1,103 @@
+# Glass Home
+
+A touch-first Home Assistant dashboard for Android phones, tablets and wall displays, with an Apple-style glass look. One app adapts to the screen it's on: 2 columns on a phone, 4 on a tablet in portrait, 8 on a tablet in landscape or a wall display.
+
+Built with React Native + Expo (TypeScript).
+
+| Wall / tablet landscape | Light controls (room or one bulb) | Edit mode (drag & resize) |
+| --- | --- | --- |
+| ![](docs/screenshots/wall-dashboard.jpg) | ![](docs/screenshots/light-controls.jpg) | ![](docs/screenshots/edit-drag.jpg) |
+
+| Phone | Phone light sheet | Settings |
+| --- | --- | --- |
+| ![](docs/screenshots/phone-home.jpg) | ![](docs/screenshots/phone-light-sheet.jpg) | ![](docs/screenshots/settings.jpg) |
+
+Design mockups: [Figma](https://www.figma.com/design/ZqFOnp08ueWhTBQcE58bcA)
+
+## Features
+
+- **Resizable tile grid.** 8 × ∞ on wall displays, 4 on tablets in portrait, 2 on phones. Tiles can be any size (2×4, 4×2, 3×2, …). Each screen size keeps its own arrangement; screen sizes you haven't customized follow the wall layout automatically.
+- **Touch editing.** Press and hold on empty space (or tap the pencil) to edit. Drag a tile to move it (the others reflow), drag its corner to resize, tap − to remove, or tap the tile for its settings.
+- **Size-aware widgets:**
+  - Light: on/off, brightness, presets
+  - Light list: each light with its own toggle
+  - Camera: live view and snapshots
+  - Lock: hold to unlock
+  - Garage door / cover: hold to open or close
+  - Climate: setpoint and mode
+  - Weather + clock
+  - Scenes
+  - Panel / app: opens any Home Assistant panel, add-on or URL in a popup window
+  - Generic entity
+
+  Every widget changes its internal layout to fit its footprint.
+- **Light controls for the whole room or one bulb.** The light popup has scope chips (All lights or one light) that decide what the brightness slider, color wheel, color temperature and presets affect. Every light also gets its own row with a toggle and brightness slider.
+- **Backgrounds.** Eight gradient presets or your own photos, with blur and dim, plus four glass styles and a solid "reduce transparency" mode.
+- **Display options for wall tablets.** Open fullscreen on launch (hides the Android status and navigation bars), keep the screen awake, a screensaver clock when idle, and an orientation lock.
+- **Phone navigation.** A floating glass tab bar, and popups as bottom sheets you swipe down to close. Tablets get a side rail and centered glass windows.
+- **Demo mode** with a sample house, so you can try everything before connecting a server.
+
+## Run it
+
+```bash
+npm install
+npm run web          # quick look in a browser (demo mode)
+npx expo start       # then press "a" for an Android device/emulator
+```
+
+The app uses native modules (blur, video, WebView, gesture handler), so on a real device use a **development build**. Do one of the following:
+
+- With Android Studio installed: `npx expo run:android`
+- In the cloud, no Android SDK needed: `npx eas-cli@latest build -p android --profile development`, then install the APK it links to.
+
+### Install on your phone and tablet (no Play Store)
+
+```bash
+npx eas-cli@latest login
+npm run build:apk     # EAS "preview" profile → a standalone APK
+```
+
+Open the link EAS prints on each device and install the APK (allow "install unknown apps" for your browser). The same APK works on both. Pushing a tag like `v0.1.0` also triggers this build from GitHub Actions once you add an `EXPO_TOKEN` secret.
+
+### Connect Home Assistant
+
+1. In Home Assistant: your profile → **Security** → **Long-lived access tokens** → **Create token**.
+2. In the app: **Settings → Home Assistant**. Enter your server address (e.g. `http://homeassistant.local:8123` or your Nabu Casa URL), paste the token, then tap **Connect**.
+
+Rooms come from your Home Assistant areas. The default dashboard references demo entity IDs (`light.living_room`, `camera.front_door`, …); tap a tile in edit mode to point it at your own entities, or add new widgets.
+
+Plain `http://` on your local network is allowed (cleartext traffic is enabled for Android).
+
+## Project layout
+
+```
+src/
+  app/            Expo Router screens: index (dashboard), rooms, cameras, security, settings
+  grid/           DashboardGrid: absolute-positioned tiles, drag / resize / remove
+  layout/         engine.ts (pure grid math, unit tested), breakpoints + metrics
+  widgets/        one component per widget type + registry (sizes, domains)
+  sheets/         popups: light controls, camera, HA panel (WebView), add widget, tile settings
+  ha/             Home Assistant connection (home-assistant-js-websocket), entity store, demo house
+  state/          persisted settings and dashboards (AsyncStorage)
+  shell/          navigation shell (tab bar / side rail), fullscreen + keep-awake, screensaver
+  components/     Glass surface, background, controls (slider, toggle, chips…), color wheel
+tests/            node:test unit tests for the layout engine
+```
+
+How the glass works: Android's `BlurView` can only blur what's inside a `BlurTargetView`. The background lives in a single target at the root of the app, and every glass surface (tiles, nav, popups) renders outside it and blurs it. Popups render in the same view tree (not a native modal) so they can blur it too.
+
+## Checks
+
+```bash
+npm run typecheck
+npm run lint
+npm test
+```
+
+## Roadmap
+
+- Sign in with your Home Assistant account (OAuth) as an alternative to a token
+- Android notifications with action buttons (e.g. "Close garage") via a push relay
+- Home-screen widgets (Android Glance)
+- Sync dashboards and settings through Home Assistant so every tablet matches
+- Live video on large camera tiles (HLS / WebRTC)

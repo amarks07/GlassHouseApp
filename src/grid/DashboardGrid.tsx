@@ -1,0 +1,313 @@
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Pressable, StyleSheet, View } from 'react-native';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+
+import { T, useHaptic } from '@/components/controls';
+import { Icon } from '@/components/Icon';
+import { compact, moveItem, pointToCell, resizeItem, rows, type Breakpoint, type GridItem } from '@/layout/engine';
+import { layoutFor, useDashboards, type WidgetConfig } from '@/state/dashboards';
+import { useSettings } from '@/state/settings';
+import { useSheets } from '@/sheets/context';
+import { colors } from '@/theme';
+import { WIDGETS } from '@/widgets/registry';
+
+interface Props {
+  bp: Breakpoint;
+  cols: number;
+  cell: number;
+  rowH: number;
+  gap: number;
+  editing: boolean;
+  onEnterEdit: () => void;
+  /** lock the parent ScrollView while a tile is being dragged */
+  onInteracting: (active: boolean) => void;
+}
+
+/**
+ * The dashboard grid. Tiles are absolutely positioned on a cols × ∞ grid.
+ * Edit mode: drag a tile to move it (others reflow live), drag its corner to
+ * resize, tap − to remove, tap the tile for its settings.
+ */
+export function DashboardGrid({ bp, cols, cell, rowH, gap, editing, onEnterEdit, onInteracting }: Props) {
+  const { active, setLayout, removeWidget } = useDashboards();
+  const { settings } = useSettings();
+  const sheets = useSheets();
+  const haptic = useHaptic();
+  const stored = useMemo(() => layoutFor(active, bp), [active, bp]);
+  const [preview, setPreview] = useState<GridItem[] | null>(null);
+  const previewRef = useRef<GridItem[] | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const items = preview ?? stored;
+  const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+  const pitchY = rowH + gap;
+  const totalRows = rows(items) + (editing ? 2 : 0);
+  const height = Math.max(0, totalRows * pitchY - gap);
+
+  const update = useCallback((next: GridItem[]) => {
+    previewRef.current = next;
+    setPreview(next);
+  }, []);
+
+  const begin = useCallback(
+    (id: string) => {
+      haptic('medium');
+      setActiveId(id);
+      previewRef.current = stored;
+      onInteracting(true);
+    },
+    [haptic, stored, onInteracting],
+  );
+
+  const moveTo = useCallback(
+    (id: string, x: number, y: number) => {
+      const cur = previewRef.current ?? stored;
+      const it = cur.find((i) => i.id === id);
+      if (!it || (it.x === x && it.y === y)) return;
+      haptic('select');
+      update(moveItem(cur, id, x, y, cols));
+    },
+    [stored, cols, update, haptic],
+  );
+
+  const resizeTo = useCallback(
+    (id: string, w: number, h: number) => {
+      const cur = previewRef.current ?? stored;
+      const it = cur.find((i) => i.id === id);
+      if (!it || (it.w === w && it.h === h)) return;
+      haptic('select');
+      update(resizeItem(cur, id, w, h, cols));
+    },
+    [stored, cols, update, haptic],
+  );
+
+  const end = useCallback(() => {
+    if (previewRef.current) setLayout(bp, compact(previewRef.current, cols));
+    previewRef.current = null;
+    setPreview(null);
+    setActiveId(null);
+    onInteracting(false);
+  }, [bp, cols, setLayout, onInteracting]);
+
+  return (
+    <View style={{ height }}>
+      {/* press-and-hold on empty space enters edit mode */}
+      <Pressable
+        style={StyleSheet.absoluteFill}
+        delayLongPress={550}
+        onLongPress={settings.longPressToEdit && !editing ? () => (haptic('medium'), onEnterEdit()) : undefined}
+      />
+      {editing &&
+        Array.from({ length: totalRows * cols }).map((_, i) => (
+          <View
+            key={`cell-${i}`}
+            pointerEvents="none"
+            style={[styles.cell, { width: cell, height: rowH, left: (i % cols) * (cell + gap), top: Math.floor(i / cols) * pitchY }]}
+          />
+        ))}
+      {/* Render in a stable order: re-ordering views mid-drag would cancel the gesture. */}
+      {Object.keys(active.widgets).map((id) => {
+        const item = byId.get(id);
+        const config = active.widgets[id];
+        if (!item || !config) return null;
+        return (
+          <GridTile
+            key={item.id}
+            item={item}
+            config={config}
+            cell={cell}
+            rowH={rowH}
+            gap={gap}
+            cols={cols}
+            editing={editing}
+            isActive={activeId === item.id}
+            onBegin={begin}
+            onMove={moveTo}
+            onResize={resizeTo}
+            onEnd={end}
+            onRemove={() => {
+              haptic('medium');
+              removeWidget(item.id);
+            }}
+            onSettings={() => sheets.open({ kind: 'tileSettings', widgetId: item.id })}
+          />
+        );
+      })}
+    </View>
+  );
+}
+
+interface TileProps {
+  item: GridItem;
+  config: WidgetConfig;
+  cell: number;
+  rowH: number;
+  gap: number;
+  cols: number;
+  editing: boolean;
+  isActive: boolean;
+  onBegin: (id: string) => void;
+  onMove: (id: string, x: number, y: number) => void;
+  onResize: (id: string, w: number, h: number) => void;
+  onEnd: () => void;
+  onRemove: () => void;
+  onSettings: () => void;
+}
+
+const GridTile = memo(function GridTile({
+  item,
+  config,
+  cell,
+  rowH,
+  gap,
+  cols,
+  editing,
+  isActive,
+  onBegin,
+  onMove,
+  onResize,
+  onEnd,
+  onRemove,
+  onSettings,
+}: TileProps) {
+  const px = cell + gap;
+  const py = rowH + gap;
+  const [pos] = useState(() => new Animated.ValueXY({ x: item.x * px, y: item.y * py }));
+  const [scale] = useState(() => new Animated.Value(1));
+  const dragging = useRef(false);
+  const resizing = useRef(false);
+  /** a drag/resize just ended — swallow the tap that the release would otherwise fire */
+  const justMoved = useRef(false);
+  const start = useRef({ x: 0, y: 0, w: 1, h: 1 });
+
+  // animate to the new slot whenever the layout changes (unless we're holding it)
+  useEffect(() => {
+    if (dragging.current) return;
+    Animated.spring(pos, { toValue: { x: item.x * px, y: item.y * py }, useNativeDriver: true, bounciness: 4, speed: 18 }).start();
+  }, [item.x, item.y, px, py, pos, isActive]);
+
+  useEffect(() => {
+    Animated.spring(scale, { toValue: isActive ? 1.04 : 1, useNativeDriver: true, speed: 20 }).start();
+  }, [isActive, scale]);
+
+  const drag = usePanGesture({
+    runOnJS: true,
+    enabled: editing,
+    minDistance: 4,
+    onActivate: () => {
+      if (resizing.current) return;
+      dragging.current = true;
+      justMoved.current = true;
+      start.current = { x: item.x, y: item.y, w: item.w, h: item.h };
+      onBegin(item.id);
+    },
+    onUpdate: (e) => {
+      if (!dragging.current) return;
+      const nx = start.current.x * px + e.translationX;
+      const ny = start.current.y * py + e.translationY;
+      pos.setValue({ x: nx, y: ny });
+      const c = pointToCell(nx, ny, px, py);
+      onMove(item.id, Math.min(c.x, cols - item.w), c.y);
+    },
+    onFinalize: () => {
+      if (!dragging.current) return;
+      dragging.current = false;
+      setTimeout(() => (justMoved.current = false), 350);
+      onEnd();
+    },
+  });
+
+  const resize = usePanGesture({
+    runOnJS: true,
+    enabled: editing,
+    minDistance: 2,
+    onBegin: () => {
+      resizing.current = true;
+    },
+    onActivate: () => {
+      start.current = { x: item.x, y: item.y, w: item.w, h: item.h };
+      onBegin(item.id);
+    },
+    onUpdate: (e) => {
+      const w = Math.max(1, Math.min(cols - start.current.x, Math.round((start.current.w * px + e.translationX) / px)));
+      const h = Math.max(1, Math.min(6, Math.round((start.current.h * py + e.translationY) / py)));
+      onResize(item.id, w, h);
+    },
+    onFinalize: () => {
+      const was = resizing.current;
+      resizing.current = false;
+      if (was) {
+        justMoved.current = true;
+        setTimeout(() => (justMoved.current = false), 350);
+        onEnd();
+      }
+    },
+  });
+
+  const Widget = WIDGETS[config.type]?.component;
+  const width = item.w * px - gap;
+  const height = item.h * py - gap;
+
+  return (
+    <Animated.View
+      style={[
+        styles.tile,
+        { width, height, zIndex: isActive ? 10 : 1, transform: [{ translateX: pos.x }, { translateY: pos.y }, { scale }] },
+        isActive && styles.lifted,
+      ]}>
+      {Widget ? (
+        <Widget config={config} w={item.w} h={item.h} width={width} height={height} editing={editing} />
+      ) : (
+        <View style={[StyleSheet.absoluteFill, styles.missing]}>
+          <T v="caption">Unknown widget</T>
+        </View>
+      )}
+      {editing && (
+        <>
+          <GestureDetector gesture={drag}>
+            <Pressable style={[StyleSheet.absoluteFill, styles.editOverlay]} onPress={() => !justMoved.current && onSettings()} accessibilityLabel="Tile settings">
+              <View style={styles.badge}>
+                <T v="label" style={{ fontSize: 11 }}>{`${item.w}×${item.h}`}</T>
+              </View>
+            </Pressable>
+          </GestureDetector>
+          <Pressable onPress={onRemove} hitSlop={10} style={styles.remove} accessibilityLabel="Remove tile">
+            <Icon name="minus" size={16} strokeWidth={3} />
+          </Pressable>
+          <GestureDetector gesture={resize}>
+            <View style={styles.handleHit} accessibilityLabel="Resize">
+              <View style={styles.handle} />
+            </View>
+          </GestureDetector>
+        </>
+      )}
+    </Animated.View>
+  );
+});
+
+const styles = StyleSheet.create({
+  tile: { position: 'absolute', left: 0, top: 0 },
+  lifted: { shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: 30, shadowOffset: { width: 0, height: 20 }, elevation: 18 },
+  cell: { position: 'absolute', borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.22)', borderRadius: 22 },
+  missing: { alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.3)', borderRadius: 24 },
+  editOverlay: { borderRadius: 24, alignItems: 'center' },
+  badge: { marginTop: 10, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.5)' },
+  remove: {
+    position: 'absolute',
+    left: -9,
+    top: -9,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: colors.red,
+    borderWidth: 2,
+    borderColor: 'rgba(255,255,255,0.95)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 4,
+    shadowColor: '#000',
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+  },
+  handleHit: { position: 'absolute', right: 0, bottom: 0, width: 48, height: 48, alignItems: 'flex-end', justifyContent: 'flex-end', padding: 8 },
+  handle: { width: 22, height: 22, borderRightWidth: 3.5, borderBottomWidth: 3.5, borderColor: '#fff', borderBottomRightRadius: 12 },
+});

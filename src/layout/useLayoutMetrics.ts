@@ -1,0 +1,35 @@
+import { useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { COLUMNS, type Breakpoint } from './engine';
+
+export const RAIL_WIDTH = 96;
+
+/**
+ * One app, three layouts. The breakpoint is chosen from the window width (dp):
+ *   phone  < 600   → 2 columns, bottom tab bar, bottom sheets
+ *   tablet < 1000  → 4 columns (tablet portrait), side rail, centered popups
+ *   wall  ≥ 1000   → 8 columns (tablet landscape / wall display)
+ */
+export function breakpointFor(width: number): Breakpoint {
+  if (width < 600) return 'phone';
+  if (width < 1000) return 'tablet';
+  return 'wall';
+}
+
+export function useLayoutMetrics() {
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const bp = breakpointFor(width);
+  const cols = COLUMNS[bp];
+  const rail = bp !== 'phone';
+  const contentWidth = width - (rail ? RAIL_WIDTH + insets.left : 0) - insets.right;
+  const pad = bp === 'phone' ? 16 : 24;
+  const gap = bp === 'phone' ? 12 : 14;
+  const cell = Math.floor((contentWidth - pad * 2 - gap * (cols - 1)) / cols);
+  // phones use shorter rows (compact tiles); larger screens use square cells
+  const rowH = bp === 'phone' ? Math.round(cell * 0.62) : cell;
+  return { width, height, bp, cols, rail, contentWidth, pad, gap, cell, rowH, insets, isPhone: bp === 'phone' };
+}
+
+export const breakpointLabel: Record<Breakpoint, string> = { phone: 'Phone · 2 col', tablet: 'Tablet · 4 col', wall: 'Wall · 8 col' };

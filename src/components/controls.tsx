@@ -1,0 +1,447 @@
+import * as Haptics from 'expo-haptics';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type LayoutChangeEvent,
+  type StyleProp,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native';
+import { GestureDetector, useExclusiveGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
+
+import { useSettings } from '@/state/settings';
+import { colors } from '@/theme';
+import { Icon, type IconName } from './Icon';
+
+/* ---------- haptics ---------- */
+
+export function useHaptic() {
+  const { settings } = useSettings();
+  return useCallback(
+    (kind: 'light' | 'medium' | 'select' = 'light') => {
+      if (!settings.haptics || Platform.OS === 'web') return;
+      if (kind === 'select') Haptics.selectionAsync().catch(() => {});
+      else
+        Haptics.impactAsync(kind === 'medium' ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Light).catch(
+          () => {},
+        );
+    },
+    [settings.haptics],
+  );
+}
+
+/* ---------- text ---------- */
+
+type Variant = 'hero' | 'title' | 'heading' | 'body' | 'label' | 'caption' | 'section';
+
+const variants: Record<Variant, TextStyle> = {
+  hero: { fontSize: 32, fontWeight: '700', letterSpacing: -0.6 },
+  title: { fontSize: 22, fontWeight: '700', letterSpacing: -0.3 },
+  heading: { fontSize: 17, fontWeight: '700' },
+  body: { fontSize: 15, fontWeight: '600', letterSpacing: -0.1 },
+  label: { fontSize: 13, fontWeight: '600' },
+  caption: { fontSize: 12.5, fontWeight: '500', color: colors.textDim },
+  section: { fontSize: 12, fontWeight: '700', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textFaint },
+};
+
+export function T({
+  children,
+  v = 'body',
+  dark,
+  style,
+  numberOfLines,
+}: {
+  children: ReactNode;
+  v?: Variant;
+  dark?: boolean;
+  style?: StyleProp<TextStyle>;
+  numberOfLines?: number;
+}) {
+  const base = variants[v];
+  const color = dark ? (v === 'caption' ? colors.darkDim : colors.dark) : (base.color ?? colors.text);
+  return (
+    <Text numberOfLines={numberOfLines} style={[base, { color }, style]}>
+      {children}
+    </Text>
+  );
+}
+
+/* ---------- toggle ---------- */
+
+export function Toggle({ value, onChange, scale: baseScale = 1 }: { value: boolean; onChange: (v: boolean) => void; scale?: number }) {
+  const haptic = useHaptic();
+  const { settings } = useSettings();
+  const scale = baseScale * (settings.largeTouchTargets ? 1.15 : 1);
+  const w = 50 * scale;
+  const h = 30 * scale;
+  const k = h - 4 * scale;
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityState={{ checked: value }}
+      hitSlop={10}
+      onPress={() => {
+        haptic('select');
+        onChange(!value);
+      }}
+      style={{ width: w, height: h, borderRadius: h / 2, padding: 2 * scale, backgroundColor: value ? colors.green : 'rgba(120,120,128,0.45)' }}>
+      <View
+        style={{
+          width: k,
+          height: k,
+          borderRadius: k / 2,
+          backgroundColor: '#fff',
+          marginLeft: value ? w - k - 4 * scale : 0,
+          shadowColor: '#000',
+          shadowOpacity: 0.25,
+          shadowRadius: 3,
+          shadowOffset: { width: 0, height: 2 },
+          elevation: 2,
+        }}
+      />
+    </Pressable>
+  );
+}
+
+/* ---------- slider ---------- */
+
+interface SliderProps {
+  value: number; // 0–1
+  onChange?: (v: number) => void;
+  onCommit: (v: number) => void;
+  vertical?: boolean;
+  thickness?: number;
+  /** solid color or gradient-ish pair; second color used for the far end */
+  color?: string;
+  trackStyle?: StyleProp<ViewStyle>;
+  style?: StyleProp<ViewStyle>;
+  /** big "fill" style slider (brightness bars) vs thin track + knob */
+  fill?: boolean;
+  disabled?: boolean;
+  label?: string;
+  trackColors?: string[];
+}
+
+/**
+ * Touch slider: tap anywhere to jump, or drag. Calls onChange live and onCommit
+ * when the finger lifts (and every ~250 ms while dragging, so lights follow along).
+ */
+export function Slider({
+  value,
+  onChange,
+  onCommit,
+  vertical,
+  thickness = 8,
+  color = colors.warm,
+  fill,
+  style,
+  trackStyle,
+  disabled,
+  label,
+  trackColors,
+}: SliderProps) {
+  const [len, setLen] = useState(0);
+  const [local, setLocal] = useState(value);
+  const dragging = useRef(false);
+  const lastCommit = useRef(0);
+  const haptic = useHaptic();
+
+  useEffect(() => {
+    if (!dragging.current) setLocal(value);
+  }, [value]);
+
+  const fromPos = (x: number, y: number) => {
+    if (!len) return local;
+    const v = vertical ? 1 - y / len : x / len;
+    return Math.max(0, Math.min(1, v));
+  };
+
+  const set = (v: number, commit: boolean) => {
+    setLocal(v);
+    onChange?.(v);
+    const now = Date.now();
+    if (commit || now - lastCommit.current > 250) {
+      lastCommit.current = now;
+      onCommit(v);
+    }
+  };
+
+  const pan = usePanGesture({
+    runOnJS: true,
+    enabled: !disabled,
+    minDistance: 2,
+    activeOffsetX: vertical ? undefined : [-6, 6],
+    activeOffsetY: vertical ? [-6, 6] : undefined,
+    failOffsetY: vertical ? undefined : [-14, 14],
+    failOffsetX: vertical ? [-14, 14] : undefined,
+    onActivate: (e) => {
+      dragging.current = true;
+      haptic('select');
+      set(fromPos(e.x, e.y), false);
+    },
+    onUpdate: (e) => set(fromPos(e.x, e.y), false),
+    onDeactivate: (e) => {
+      dragging.current = false;
+      set(fromPos(e.x, e.y), true);
+    },
+  });
+  const tap = useTapGesture({
+    runOnJS: true,
+    enabled: !disabled,
+    onActivate: (e) => {
+      haptic('select');
+      set(fromPos(e.x, e.y), true);
+    },
+  });
+  const gesture = useExclusiveGestures(pan, tap);
+
+  const onLayout = (e: LayoutChangeEvent) => setLen(vertical ? e.nativeEvent.layout.height : e.nativeEvent.layout.width);
+  const pct = `${Math.round(local * 100)}%` as const;
+
+  if (fill) {
+    return (
+      <GestureDetector gesture={gesture}>
+        <View
+          onLayout={onLayout}
+          style={[
+            { backgroundColor: colors.track, overflow: 'hidden', borderRadius: 18, opacity: disabled ? 0.4 : 1 },
+            vertical ? { justifyContent: 'flex-end' } : { flexDirection: 'row' },
+            style,
+          ]}>
+          <View style={[{ backgroundColor: color }, vertical ? { height: pct, width: '100%' } : { width: pct, height: '100%' }]} />
+          {label !== undefined && (
+            <View pointerEvents="none" style={vertical ? styles.vLabel : styles.hLabel}>
+              <T v="heading" style={{ fontSize: vertical ? 22 : 15 }}>
+                {label}
+              </T>
+            </View>
+          )}
+        </View>
+      </GestureDetector>
+    );
+  }
+
+  const knob = 22;
+  return (
+    <GestureDetector gesture={gesture}>
+      <View
+        onLayout={onLayout}
+        hitSlop={{ top: 14, bottom: 14 }}
+        style={[{ height: knob + 8, justifyContent: 'center', opacity: disabled ? 0.4 : 1 }, style]}>
+        <View
+          style={[
+            { height: thickness, borderRadius: thickness / 2, backgroundColor: colors.track, overflow: 'hidden', flexDirection: 'row' },
+            trackStyle,
+          ]}>
+          {trackColors && trackColors.length >= 2 ? (
+            <LinearGradient
+              colors={trackColors as [string, string, ...string[]]}
+              start={{ x: 0, y: 0.5 }}
+              end={{ x: 1, y: 0.5 }}
+              style={{ flex: 1 }}
+            />
+          ) : (
+            <View style={{ width: pct, backgroundColor: color }} />
+          )}
+        </View>
+        <View
+          pointerEvents="none"
+          style={[styles.knob, { width: knob, height: knob, borderRadius: knob / 2, left: Math.max(0, local * len - knob / 2) }]}
+        />
+      </View>
+    </GestureDetector>
+  );
+}
+
+/* ---------- chips / segmented / buttons ---------- */
+
+export function Chip({
+  label,
+  active,
+  onPress,
+  dot,
+  icon,
+}: {
+  label: string;
+  active?: boolean;
+  onPress?: () => void;
+  dot?: string;
+  icon?: IconName;
+}) {
+  const haptic = useHaptic();
+  return (
+    <Pressable
+      onPress={() => {
+        haptic('select');
+        onPress?.();
+      }}
+      style={[styles.chip, active ? styles.chipActive : styles.chipIdle]}>
+      {dot && <View style={[styles.dot, { backgroundColor: dot }]} />}
+      {icon && <Icon name={icon} size={16} color={active ? colors.dark : '#fff'} />}
+      <T v="label" dark={active}>
+        {label}
+      </T>
+    </Pressable>
+  );
+}
+
+export function Segmented<V extends string>({
+  options,
+  value,
+  onChange,
+  style,
+}: {
+  options: { value: V; label: string }[];
+  value: V;
+  onChange: (v: V) => void;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const haptic = useHaptic();
+  return (
+    <View style={[styles.seg, style]}>
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <Pressable
+            key={o.value}
+            onPress={() => {
+              haptic('select');
+              onChange(o.value);
+            }}
+            style={[styles.segItem, on && styles.segOn]}>
+            <T v="label" dark={on} numberOfLines={1}>
+              {o.label}
+            </T>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+export function IconButton({
+  icon,
+  onPress,
+  size = 44,
+  tint = 'rgba(255,255,255,0.2)',
+  color = '#fff',
+  accessibilityLabel,
+}: {
+  icon: IconName;
+  onPress?: () => void;
+  size?: number;
+  tint?: string;
+  color?: string;
+  accessibilityLabel?: string;
+}) {
+  const haptic = useHaptic();
+  return (
+    <Pressable
+      accessibilityLabel={accessibilityLabel}
+      hitSlop={8}
+      onPress={() => {
+        haptic();
+        onPress?.();
+      }}
+      style={({ pressed }) => ({
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        backgroundColor: tint,
+        alignItems: 'center',
+        justifyContent: 'center',
+        opacity: pressed ? 0.7 : 1,
+      })}>
+      <Icon name={icon} size={size * 0.45} color={color} />
+    </Pressable>
+  );
+}
+
+export function Button({
+  label,
+  onPress,
+  kind = 'glass',
+  icon,
+  style,
+}: {
+  label: string;
+  onPress?: () => void;
+  kind?: 'glass' | 'primary' | 'white' | 'warn' | 'danger';
+  icon?: IconName;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const haptic = useHaptic();
+  const bg = {
+    glass: 'rgba(255,255,255,0.22)',
+    primary: colors.blue,
+    white: 'rgba(255,255,255,0.9)',
+    warn: colors.orange,
+    danger: colors.red,
+  }[kind];
+  const dark = kind === 'white';
+  return (
+    <Pressable
+      onPress={() => {
+        haptic();
+        onPress?.();
+      }}
+      style={({ pressed }) => [styles.button, { backgroundColor: bg, opacity: pressed ? 0.75 : 1 }, style]}>
+      {icon && <Icon name={icon} size={16} color={dark ? colors.dark : '#fff'} />}
+      <T v="label" dark={dark}>
+        {label}
+      </T>
+    </Pressable>
+  );
+}
+
+/** Round icon "bubble" used on tiles. */
+export function Bubble({ icon, color, iconColor = '#fff', size = 38 }: { icon: IconName | string; color: string; iconColor?: string; size?: number }) {
+  return (
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}>
+      <Icon name={icon} size={size * 0.55} color={iconColor} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  knob: {
+    position: 'absolute',
+    backgroundColor: '#fff',
+    shadowColor: '#000',
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 3,
+  },
+  vLabel: { position: 'absolute', top: 18, left: 0, right: 0, alignItems: 'center' },
+  hLabel: { position: 'absolute', left: 14, top: 0, bottom: 0, justifyContent: 'center' },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingHorizontal: 14,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
+  },
+  chipIdle: { backgroundColor: 'rgba(255,255,255,0.14)', borderColor: 'rgba(255,255,255,0.22)' },
+  chipActive: { backgroundColor: 'rgba(255,255,255,0.9)', borderColor: 'rgba(255,255,255,0.9)' },
+  dot: { width: 12, height: 12, borderRadius: 6 },
+  seg: { flexDirection: 'row', backgroundColor: 'rgba(120,120,128,0.3)', borderRadius: 12, padding: 3 },
+  segItem: { flex: 1, minHeight: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 9, paddingHorizontal: 6 },
+  segOn: { backgroundColor: 'rgba(255,255,255,0.9)' },
+  button: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    minHeight: 40,
+    paddingHorizontal: 16,
+    borderRadius: 20,
+  },
+});

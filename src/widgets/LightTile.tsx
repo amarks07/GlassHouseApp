@@ -1,0 +1,137 @@
+import { Pressable, View } from 'react-native';
+
+import { Bubble, Slider, T, Toggle } from '@/components/controls';
+import { brightnessPct, isOn, lightColor, lightSummary, nameOf, supportsBrightness } from '@/ha/format';
+import { useEntity, useHass } from '@/ha/HomeAssistantProvider';
+import { useSheets } from '@/sheets/context';
+import { colors } from '@/theme';
+import { LIGHT_PRESETS } from './lightPresets';
+import { styles, TileShell, type WidgetProps } from './TileShell';
+
+export function LightTile({ config, w, h, editing }: WidgetProps) {
+  const e = useEntity(config.entityId);
+  const { callService } = useHass();
+  const sheets = useSheets();
+  const on = isOn(e);
+  const pct = brightnessPct(e);
+  const members = (e?.attributes.entity_id as string[] | undefined) ?? undefined;
+  const name = config.title ?? nameOf(e, config.entityId);
+  const summary = members ? `${members.length} lights · ${lightSummary(e)}` : lightSummary(e);
+  const dimmable = supportsBrightness(e);
+
+  const toggle = () => config.entityId && callService('light', 'toggle', { entity_id: config.entityId });
+  const setBrightness = (v: number) =>
+    config.entityId &&
+    (v <= 0.01
+      ? callService('light', 'turn_off', { entity_id: config.entityId })
+      : callService('light', 'turn_on', { entity_id: config.entityId, brightness_pct: Math.round(v * 100) }));
+  const openSheet = () =>
+    config.entityId &&
+    sheets.open({ kind: 'light', entityIds: members ?? [config.entityId], groupId: members ? config.entityId : undefined, title: name });
+
+  const onTap = config.tapAction === 'popup' ? openSheet : toggle;
+  const bubble = <Bubble icon={config.icon ?? 'bulb'} color={on ? lightColor(e) : 'rgba(255,255,255,0.2)'} iconColor={on ? colors.warmIcon : '#fff'} />;
+  const fillColor = on ? lightColor(e) : 'rgba(255,255,255,0.4)';
+
+  const swatches = (count: number) => (
+    <View style={{ flexDirection: 'row', gap: 8 }}>
+      {LIGHT_PRESETS.slice(0, count).map((p) => (
+        <Pressable
+          key={p.color}
+          hitSlop={6}
+          onPress={() => config.entityId && callService('light', 'turn_on', { entity_id: config.entityId, ...p.data })}
+          style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: p.color, borderWidth: 2, borderColor: 'rgba(255,255,255,0.8)' }}
+        />
+      ))}
+    </View>
+  );
+
+  const brightness = (thick: number, vertical = false, flex?: boolean) =>
+    dimmable && (
+      <Slider
+        fill
+        vertical={vertical}
+        value={pct / 100}
+        color={fillColor}
+        onCommit={setBrightness}
+        label={vertical ? `${pct}%` : undefined}
+        style={vertical ? { flex: 1, marginVertical: 10 } : { height: thick, marginBottom: 10, ...(flex ? { flex: 1 } : null) }}
+      />
+    );
+
+  let body;
+  if (w === 1 && h === 1) {
+    body = (
+      <>
+        {bubble}
+        <View style={styles.grow} />
+        <T v="body" dark={on} numberOfLines={1}>{name}</T>
+        <T v="caption" dark={on} numberOfLines={1}>{on ? `${pct}%` : 'Off'}</T>
+      </>
+    );
+  } else if (h === 1) {
+    body = (
+      <>
+        <View style={styles.between}>
+          {bubble}
+          <Toggle value={on} onChange={toggle} />
+        </View>
+        <View style={styles.grow} />
+        <T v="body" dark={on} numberOfLines={1}>{name}</T>
+        <T v="caption" dark={on} numberOfLines={1}>{summary}</T>
+      </>
+    );
+  } else if (w >= 4 && h <= 2) {
+    body = (
+      <View style={{ flex: 1, flexDirection: 'row', gap: 18 }}>
+        <View style={{ width: '36%' }}>
+          {bubble}
+          <View style={styles.grow} />
+          <T v="heading" dark={on} numberOfLines={1}>{name}</T>
+          <T v="caption" dark={on} numberOfLines={2}>{summary}</T>
+        </View>
+        <View style={{ flex: 1, justifyContent: 'center', gap: 4 }}>
+          <View style={styles.between}>
+            <T v="caption" dark={on}>Brightness {pct}%</T>
+            <Toggle value={on} onChange={toggle} scale={0.85} />
+          </View>
+          {brightness(30)}
+          {swatches(6)}
+        </View>
+      </View>
+    );
+  } else if (h >= 3 && w <= 2) {
+    body = (
+      <>
+        <View style={styles.between}>
+          {bubble}
+          <Toggle value={on} onChange={toggle} />
+        </View>
+        <T v="heading" dark={on} numberOfLines={1} style={{ marginTop: 10 }}>{name}</T>
+        <T v="caption" dark={on} numberOfLines={1}>{summary}</T>
+        {dimmable ? brightness(0, true) : <View style={styles.grow} />}
+        {swatches(w >= 2 ? 5 : 3)}
+      </>
+    );
+  } else {
+    body = (
+      <>
+        <View style={styles.between}>
+          {bubble}
+          <Toggle value={on} onChange={toggle} />
+        </View>
+        <View style={styles.grow} />
+        <T v="heading" dark={on} numberOfLines={1}>{name}</T>
+        <T v="caption" dark={on} numberOfLines={1} style={{ marginBottom: 8 }}>{summary}</T>
+        {brightness(30)}
+        {w >= 2 && swatches(w >= 3 ? 6 : 5)}
+      </>
+    );
+  }
+
+  return (
+    <TileShell active={on} editing={editing} onPress={onTap} onLongPress={openSheet} accessibilityLabel={`${name}, ${summary}`}>
+      {body}
+    </TileShell>
+  );
+}

@@ -1,0 +1,209 @@
+import { useState } from 'react';
+import { Pressable, TextInput, View } from 'react-native';
+
+import { Button, IconButton, Segmented, T } from '@/components/controls';
+import { Icon, type IconName } from '@/components/Icon';
+import { breakpointLabel, useLayoutMetrics } from '@/layout/useLayoutMetrics';
+import { layoutFor, useDashboards, type TapAction, type WidgetType } from '@/state/dashboards';
+import { colors } from '@/theme';
+import { WIDGET_LIST, WIDGETS } from '@/widgets/registry';
+import { EntityPicker, inputStyle } from './EntityPicker';
+
+const APP_COLORS = ['#3b82f6', '#e5484d', '#34c759', '#ff9f0a', '#bf5af2', '#2a2d34'];
+const APP_ICONS: IconName[] = ['cam', 'flow', 'zap', 'grid', 'tv', 'external'];
+
+function Header({ title, onClose, onBack }: { title: string; onClose: () => void; onBack?: () => void }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 }}>
+      {onBack && <IconButton icon="chevronLeft" size={38} onPress={onBack} accessibilityLabel="Back" />}
+      <T v="title" style={{ flex: 1 }}>{title}</T>
+      <IconButton icon="x" size={38} onPress={onClose} accessibilityLabel="Close" />
+    </View>
+  );
+}
+
+/* ---------------- Add widget ---------------- */
+
+export function AddWidgetSheet({ onClose }: { onClose: () => void }) {
+  const { addWidget } = useDashboards();
+  const [type, setType] = useState<WidgetType | null>(null);
+  const [ids, setIds] = useState<string[]>([]);
+  const [title, setTitle] = useState('');
+  const [path, setPath] = useState('');
+  const [color, setColor] = useState(APP_COLORS[0]);
+  const [icon, setIcon] = useState<IconName>('external');
+
+  if (!type) {
+    return (
+      <View>
+        <Header title="Add widget" onClose={onClose} />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+          {WIDGET_LIST.map((m) => (
+            <Pressable
+              key={m.type}
+              onPress={() => setType(m.type)}
+              style={{ flexBasis: '47%', flexGrow: 1, minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.12)' }}>
+              <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name={m.icon} size={19} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <T v="body">{m.label}</T>
+                <T v="caption" numberOfLines={1}>{m.description}</T>
+              </View>
+            </Pressable>
+          ))}
+        </View>
+      </View>
+    );
+  }
+
+  const meta = WIDGETS[type];
+  const isApp = meta.domains.length === 0;
+  const ready = isApp ? path.trim().length > 0 : ids.length > 0;
+  const add = () => {
+    addWidget(
+      isApp
+        ? { type, title: title.trim() || 'Panel', path: path.trim(), color, icon }
+        : meta.multi
+          ? { type, entityIds: ids, title: title.trim() || undefined }
+          : { type, entityId: ids[0], title: title.trim() || undefined },
+      meta.defaultSize,
+    );
+    onClose();
+  };
+
+  return (
+    <View style={{ gap: 14 }}>
+      <Header title={meta.label} onClose={onClose} onBack={() => setType(null)} />
+      <TextInput
+        value={title}
+        onChangeText={setTitle}
+        placeholder={isApp ? 'Title (e.g. Frigate)' : 'Title (optional)'}
+        placeholderTextColor={colors.textFaint}
+        style={inputStyle}
+      />
+      {isApp ? (
+        <>
+          <TextInput
+            value={path}
+            onChangeText={setPath}
+            placeholder="Panel path, add-on ingress path or URL (e.g. /frigate)"
+            placeholderTextColor={colors.textFaint}
+            autoCapitalize="none"
+            autoCorrect={false}
+            style={inputStyle}
+          />
+          <T v="section">Color</T>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            {APP_COLORS.map((c) => (
+              <Pressable key={c} onPress={() => setColor(c)} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: c, borderWidth: 3, borderColor: c === color ? '#fff' : 'transparent' }} />
+            ))}
+          </View>
+          <T v="section">Icon</T>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            {APP_ICONS.map((i) => (
+              <Pressable key={i} onPress={() => setIcon(i)} style={{ width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: i === icon ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.14)' }}>
+                <Icon name={i} size={20} color={i === icon ? colors.dark : '#fff'} />
+              </Pressable>
+            ))}
+          </View>
+        </>
+      ) : (
+        <>
+          <T v="section">{meta.multi ? 'Choose entities' : 'Choose an entity'}</T>
+          <EntityPicker domains={meta.domains} value={ids} onChange={setIds} multi={meta.multi} />
+        </>
+      )}
+      <Button label="Add to dashboard" kind="primary" icon="plus" onPress={ready ? add : undefined} style={{ opacity: ready ? 1 : 0.5 }} />
+    </View>
+  );
+}
+
+/* ---------------- Tile settings ---------------- */
+
+export function TileSettingsSheet({ widgetId, onClose }: { widgetId: string; onClose: () => void }) {
+  const { active, updateWidget, removeWidget, resizeWidget } = useDashboards();
+  const { bp, cols } = useLayoutMetrics();
+  const config = active.widgets[widgetId];
+  if (!config) return null;
+  const meta = WIDGETS[config.type];
+  const item = layoutFor(active, bp).find((i) => i.id === widgetId);
+  const isApp = meta.domains.length === 0;
+  const ids = meta.multi ? (config.entityIds ?? []) : config.entityId ? [config.entityId] : [];
+
+  return (
+    <View style={{ gap: 14 }}>
+      <Header title={`${meta.label} settings`} onClose={onClose} />
+      <T v="section">Title</T>
+      <TextInput
+        value={config.title ?? ''}
+        onChangeText={(t) => updateWidget(widgetId, { title: t || undefined })}
+        placeholder="Use the entity's name"
+        placeholderTextColor={colors.textFaint}
+        style={inputStyle}
+      />
+      <T v="section">Size · {breakpointLabel[bp]}</T>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {meta.sizes
+          .filter(([w]) => w <= cols)
+          .map(([w, h]) => {
+            const on = item?.w === w && item?.h === h;
+            return (
+              <Pressable
+                key={`${w}x${h}`}
+                onPress={() => resizeWidget(bp, widgetId, { w, h })}
+                style={{ minWidth: 64, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? colors.blue : 'rgba(255,255,255,0.12)' }}>
+                <T v="label">{`${w}×${h}`}</T>
+              </Pressable>
+            );
+          })}
+      </View>
+      <T v="caption">Each screen size keeps its own arrangement. You can also drag the tile&apos;s corner.</T>
+      {config.type === 'light' && (
+        <>
+          <T v="section">Tap action</T>
+          <Segmented<TapAction>
+            value={config.tapAction ?? 'toggle'}
+            onChange={(v) => updateWidget(widgetId, { tapAction: v })}
+            options={[
+              { value: 'toggle', label: 'Toggle' },
+              { value: 'popup', label: 'Open controls' },
+            ]}
+          />
+        </>
+      )}
+      {isApp ? (
+        <>
+          <T v="section">Panel path or URL</T>
+          <TextInput
+            value={config.path ?? ''}
+            onChangeText={(t) => updateWidget(widgetId, { path: t })}
+            autoCapitalize="none"
+            autoCorrect={false}
+            style={inputStyle}
+          />
+        </>
+      ) : (
+        <>
+          <T v="section">{meta.multi ? 'Entities' : 'Entity'}</T>
+          <EntityPicker
+            domains={meta.domains}
+            multi={meta.multi}
+            value={ids}
+            maxHeight={240}
+            onChange={(next) => updateWidget(widgetId, meta.multi ? { entityIds: next } : { entityId: next[0] })}
+          />
+        </>
+      )}
+      <Button
+        label="Remove from dashboard"
+        kind="danger"
+        icon="trash"
+        onPress={() => {
+          removeWidget(widgetId);
+          onClose();
+        }}
+      />
+    </View>
+  );
+}

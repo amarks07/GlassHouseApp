@@ -1,0 +1,150 @@
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Animated, BackHandler, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+
+import { Glass } from '@/components/Glass';
+import { useLayoutMetrics } from '@/layout/useLayoutMetrics';
+import { CameraSheet } from './CameraSheet';
+import { SheetsContext, type SheetSpec } from './context';
+import { LightSheet } from './LightSheet';
+import { PanelSheet } from './PanelSheet';
+import { AddWidgetSheet, TileSettingsSheet } from './WidgetSheets';
+
+/**
+ * Renders popups in-tree (not in a native Modal) so their glass can blur the
+ * shared background. Phones get a bottom sheet you swipe down to dismiss;
+ * tablets get a centered glass window.
+ */
+export function SheetHost({ children }: { children: ReactNode }) {
+  const [spec, setSpec] = useState<SheetSpec | null>(null);
+  const [visible, setVisible] = useState(false);
+  const [anim] = useState(() => new Animated.Value(0));
+  const [dragY] = useState(() => new Animated.Value(0));
+  const { isPhone, width, height, insets } = useLayoutMetrics();
+
+  const open = useCallback(
+    (s: SheetSpec) => {
+      setSpec(s);
+      setVisible(true);
+      dragY.setValue(0);
+      Animated.spring(anim, { toValue: 1, useNativeDriver: true, bounciness: 3, speed: 16 }).start();
+    },
+    [anim, dragY],
+  );
+
+  const close = useCallback(() => {
+    Animated.timing(anim, { toValue: 0, duration: 200, useNativeDriver: true }).start(() => {
+      setVisible(false);
+      setSpec(null);
+      dragY.setValue(0);
+    });
+  }, [anim, dragY]);
+
+  useEffect(() => {
+    if (!visible) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      close();
+      return true;
+    });
+    return () => sub.remove();
+  }, [visible, close]);
+
+  const swipe = usePanGesture({
+    runOnJS: true,
+    enabled: isPhone,
+    activeOffsetY: 8,
+    failOffsetX: [-20, 20],
+    onUpdate: (e) => dragY.setValue(Math.max(0, e.translationY)),
+    onDeactivate: (e) => {
+      if (e.translationY > 120 || e.velocityY > 900) close();
+      else Animated.spring(dragY, { toValue: 0, useNativeDriver: true }).start();
+    },
+  });
+
+  const api = useMemo(() => ({ open, close }), [open, close]);
+  const isPanel = spec?.kind === 'panel';
+
+  let content: ReactNode = null;
+  if (spec) {
+    switch (spec.kind) {
+      case 'light':
+        content = <LightSheet {...spec} isPhone={isPhone} width={width} onClose={close} />;
+        break;
+      case 'camera':
+        content = <CameraSheet entityId={spec.entityId} isPhone={isPhone} onClose={close} />;
+        break;
+      case 'panel':
+        content = <PanelSheet {...spec} onClose={close} />;
+        break;
+      case 'addWidget':
+        content = <AddWidgetSheet onClose={close} />;
+        break;
+      case 'tileSettings':
+        content = <TileSettingsSheet widgetId={spec.widgetId} onClose={close} />;
+        break;
+    }
+  }
+
+  const sheetWidth = isPhone ? width : Math.min(isPanel ? 1180 : spec?.kind === 'light' ? 940 : 620, width - 64);
+  const sheetMaxH = isPhone ? height - insets.top - 24 : height - 64;
+  const translateY = isPhone
+    ? Animated.add(anim.interpolate({ inputRange: [0, 1], outputRange: [height, 0] }), dragY)
+    : anim.interpolate({ inputRange: [0, 1], outputRange: [30, 0] });
+  const scale = isPhone ? 1 : anim.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] });
+
+  return (
+    <SheetsContext.Provider value={api}>
+      {children}
+      {visible && (
+        <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+          <Animated.View style={[StyleSheet.absoluteFill, { opacity: anim }]}>
+            <Pressable style={[StyleSheet.absoluteFill, styles.dim]} onPress={close} accessibilityLabel="Close" />
+          </Animated.View>
+          <View style={[StyleSheet.absoluteFill, isPhone ? styles.bottom : styles.center]} pointerEvents="box-none">
+            <Animated.View
+              style={{
+                width: sheetWidth,
+                maxHeight: sheetMaxH,
+                height: isPanel ? sheetMaxH : undefined,
+                opacity: isPhone ? 1 : anim,
+                transform: [{ translateY }, { scale }],
+              }}>
+              <Glass
+                elevated
+                radius={isPhone ? 0 : 34}
+                style={[
+                  isPanel ? { flex: 1 } : null,
+                  isPhone && { borderTopLeftRadius: 34, borderTopRightRadius: 34, borderBottomWidth: 0 },
+                ]}>
+                {isPhone && (
+                  <GestureDetector gesture={swipe}>
+                    <View style={styles.grabberZone} accessibilityLabel="Swipe down to close">
+                      <View style={styles.grabber} />
+                    </View>
+                  </GestureDetector>
+                )}
+                {isPanel ? (
+                  <View style={{ flex: 1, padding: 18, paddingTop: isPhone ? 4 : 18, paddingBottom: 18 + insets.bottom }}>{content}</View>
+                ) : (
+                  <ScrollView
+                    keyboardShouldPersistTaps="handled"
+                    contentContainerStyle={{ padding: isPhone ? 18 : 28, paddingTop: isPhone ? 4 : 28, paddingBottom: (isPhone ? 24 : 28) + insets.bottom }}>
+                    {content}
+                  </ScrollView>
+                )}
+              </Glass>
+            </Animated.View>
+          </View>
+        </View>
+      )}
+    </SheetsContext.Provider>
+  );
+}
+
+const styles = StyleSheet.create({
+  dim: { backgroundColor: 'rgba(5,5,15,0.5)' },
+  bottom: { justifyContent: 'flex-end' },
+  center: { alignItems: 'center', justifyContent: 'center' },
+  grabberZone: { height: 28, alignItems: 'center', justifyContent: 'center' },
+  grabber: { width: 44, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.5)' },
+});
