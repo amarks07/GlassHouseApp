@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import { addItem, COLUMNS, compact, findFreeSpot, reflow, removeItem, type Breakpoint, type GridItem } from '@/layout/engine';
+import { addItem, BREAKPOINTS, compact, DEFAULT_COLUMNS, findFreeSpot, reflow, removeItem, type Breakpoint, type GridItem } from '@/layout/engine';
 import { loadJSON, saveJSON } from './storage';
+import { useSettings } from './settings';
 
 export type WidgetType =
   | 'light'
@@ -105,12 +106,11 @@ function phoneSize(type: WidgetType | undefined, item: GridItem): { w: number; h
 }
 
 /** Layout for a breakpoint: stored if customized, otherwise derived from the wall layout. */
-export function layoutFor(d: Dashboard, bp: Breakpoint): GridItem[] {
-  const cols = COLUMNS[bp];
+export function layoutFor(d: Dashboard, bp: Breakpoint, cols = DEFAULT_COLUMNS): GridItem[] {
   const derived = () =>
     bp === 'phone' ? reflow(d.layouts.wall, cols, (i) => phoneSize(d.widgets[i.id]?.type, i)) : reflow(d.layouts.wall, cols);
   let items = bp === 'wall' ? d.layouts.wall : (d.layouts[bp] ?? derived());
-  items = items.filter((i) => d.widgets[i.id]);
+  items = compact(items.filter((i) => d.widgets[i.id]), cols);
   for (const id of Object.keys(d.widgets)) {
     if (!items.some((i) => i.id === id)) items = addItem(items, id, Math.min(2, cols), 1, cols);
   }
@@ -136,6 +136,8 @@ const Ctx = createContext<DashboardsContextValue | null>(null);
 
 export function DashboardsProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<Stored>(initial);
+  const { settings } = useSettings();
+  const cols = settings.columns;
 
   useEffect(() => {
     loadJSON(KEY, initial).then((s) => setState(s.dashboards?.length ? s : initial));
@@ -166,20 +168,25 @@ export function DashboardsProvider({ children }: { children: ReactNode }) {
       resetLayout: (bp) =>
         mutateActive((d) =>
           bp === 'wall'
-            ? { ...d, layouts: { wall: createDefaultDashboard().layouts.wall.filter((i) => d.widgets[i.id]) } }
+            ? {
+                ...d,
+                layouts: {
+                  wall: reflow(createDefaultDashboard().layouts.wall.filter((i) => d.widgets[i.id]), cols),
+                },
+              }
             : { ...d, layouts: { ...d.layouts, [bp]: undefined } },
         ),
       addWidget: (config, size) => {
         const id = `${config.type}_${Date.now().toString(36)}`;
         mutateActive((d) => {
           const layouts = { ...d.layouts };
-          (Object.keys(COLUMNS) as Breakpoint[]).forEach((bp) => {
+          BREAKPOINTS.forEach((bp) => {
             const cur = layouts[bp];
             if (!cur) return;
-            const cols = COLUMNS[bp];
             const ww = Math.min(size.w, cols);
-            const spot = findFreeSpot(cur, ww, size.h, cols);
-            layouts[bp] = compact([...cur, { id, ...spot, w: ww, h: size.h }], cols);
+            const current = layoutFor(d, bp, cols);
+            const spot = findFreeSpot(current, ww, size.h, cols);
+            layouts[bp] = compact([...current, { id, ...spot, w: ww, h: size.h }], cols);
           });
           return { ...d, widgets: { ...d.widgets, [id]: { ...config, id } }, layouts: layouts as Dashboard['layouts'] };
         });
@@ -192,16 +199,16 @@ export function DashboardsProvider({ children }: { children: ReactNode }) {
           const widgets = { ...d.widgets };
           delete widgets[id];
           const layouts = { ...d.layouts };
-          (Object.keys(COLUMNS) as Breakpoint[]).forEach((bp) => {
+          BREAKPOINTS.forEach((bp) => {
             const cur = layouts[bp];
-            if (cur) layouts[bp] = removeItem(cur, id, COLUMNS[bp]);
+            if (cur) layouts[bp] = removeItem(cur, id, cols);
           });
           return { ...d, widgets, layouts: layouts as Dashboard['layouts'] };
         }),
       resizeWidget: (bp, id, size) =>
         mutateActive((d) => {
-          const items = layoutFor(d, bp).map((i) => (i.id === id ? { ...i, ...size } : i));
-          return { ...d, layouts: { ...d.layouts, [bp]: compact(items, COLUMNS[bp], id) } };
+          const items = layoutFor(d, bp, cols).map((i) => (i.id === id ? { ...i, ...size } : i));
+          return { ...d, layouts: { ...d.layouts, [bp]: compact(items, cols, id) } };
         }),
       addDashboard: (name) =>
         mutate((s) => {
@@ -217,7 +224,7 @@ export function DashboardsProvider({ children }: { children: ReactNode }) {
           return { dashboards, activeId: s.activeId === id ? dashboards[0].id : s.activeId };
         }),
     }),
-    [state, active, mutate, mutateActive],
+    [state, active, cols, mutate, mutateActive],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

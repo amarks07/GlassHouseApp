@@ -127,7 +127,7 @@ export function TileSettingsSheet({ widgetId, onClose }: { widgetId: string; onC
   const config = active.widgets[widgetId];
   if (!config) return null;
   const meta = WIDGETS[config.type];
-  const item = layoutFor(active, bp).find((i) => i.id === widgetId);
+  const item = layoutFor(active, bp, cols).find((i) => i.id === widgetId);
   const isApp = meta.domains.length === 0;
   const ids = meta.multi ? (config.entityIds ?? []) : config.entityId ? [config.entityId] : [];
 

@@ -15,13 +15,13 @@ const demoScenes: Record<string, { colors: [string, string, ...string[]]; locati
   garage: { colors: ['#5a5550', '#47433f', '#2f2c29'], locations: [0, 0.6, 1] },
 };
 
-function LiveVideo({ url, style }: { url: string; style?: StyleProp<ViewStyle> }) {
+function LiveVideo({ url, style, contentFit }: { url: string; style?: StyleProp<ViewStyle>; contentFit: 'cover' | 'contain' }) {
   const player = useVideoPlayer(url, (p) => {
     p.muted = true;
     p.loop = false;
     p.play();
   });
-  return <VideoView player={player} style={style} contentFit="cover" nativeControls={false} />;
+  return <VideoView player={player} style={style} contentFit={contentFit} nativeControls={false} />;
 }
 
 /**
@@ -32,11 +32,13 @@ export function CameraFeed({
   entity,
   live,
   refreshMs = 10000,
+  contentFit = 'cover',
   style,
 }: {
   entity: HassEntity | undefined;
   live?: boolean;
   refreshMs?: number;
+  contentFit?: 'cover' | 'contain';
   style?: StyleProp<ViewStyle>;
 }) {
   const { status, cameraSnapshotUrl, getCameraStream } = useHass();
@@ -64,7 +66,7 @@ export function CameraFeed({
     return <LinearGradient colors={scene.colors} locations={scene.locations} style={[StyleSheet.absoluteFill, style]} />;
   }
 
-  if (live && stream) return <LiveVideo url={stream} style={[StyleSheet.absoluteFill, style]} />;
+  if (live && stream) return <LiveVideo url={stream} style={[StyleSheet.absoluteFill, style]} contentFit={contentFit} />;
 
   const snap = cameraSnapshotUrl(entity);
   if (!snap) {
@@ -78,7 +80,7 @@ export function CameraFeed({
     <Image
       source={{ uri: `${snap}&t=${tick}` }}
       style={[StyleSheet.absoluteFill, style as object]}
-      contentFit="cover"
+      contentFit={contentFit}
       transition={250}
       placeholderContentFit="cover"
       recyclingKey={entity.entity_id}

@@ -14,7 +14,10 @@ export interface GridItem {
 
 export type Breakpoint = 'phone' | 'tablet' | 'wall';
 
-export const COLUMNS: Record<Breakpoint, number> = { phone: 2, tablet: 4, wall: 8 };
+export const BREAKPOINTS: Breakpoint[] = ['phone', 'tablet', 'wall'];
+export const MIN_COLUMNS = 2;
+export const MAX_COLUMNS = 16;
+export const DEFAULT_COLUMNS = 8;
 
 export const MAX_TILE_ROWS = 6;
 

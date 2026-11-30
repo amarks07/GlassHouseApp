@@ -16,6 +16,10 @@ export interface WidgetProps {
   editing: boolean;
 }
 
+export function tileScale(width: number, height: number) {
+  return Math.min(2.2, Math.max(1, Math.min(width / 220, height / 130)));
+}
+
 /** Glass tile frame that handles tap / press-and-hold. Disabled while editing (the grid owns gestures then). */
 export function TileShell({
   children,

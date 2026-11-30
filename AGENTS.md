@@ -44,8 +44,8 @@ Docs: https://docs.expo.dev/eas/index.md
 
 Home Assistant dashboard app (Android phone + tablet, also runs on web). See README for features.
 
-- **Breakpoints** (`src/layout/useLayoutMetrics.ts`): phone < 600dp → 2 cols (short rows, tab bar, bottom sheets); tablet < 1000dp → 4 cols; wall ≥ 1000dp → 8 cols (side rail, centered popups).
-- **Layouts** (`src/state/dashboards.tsx`): the wall (8-col) layout is the source of truth; phone/tablet layouts are derived via `reflow()` until the user edits them, then stored per breakpoint.
+- **Breakpoints** (`src/layout/useLayoutMetrics.ts`): phone < 600dp (short rows, tab bar, bottom sheets); tablet < 1000dp; wall ≥ 1000dp (side rail, centered popups). The dashboard column count is a global 2–16 setting.
+- **Layouts** (`src/state/dashboards.tsx`): the wall layout is the source of truth; phone/tablet layouts are derived via `reflow()` until the user edits them, then stored per breakpoint.
 - **Grid math** lives in `src/layout/engine.ts` (pure, no React) and is covered by `tests/engine.test.mjs` — keep it that way.
 - **Glass**: Android `BlurView` only blurs content inside a `BlurTargetView`. The background is the single blur target (root `_layout.tsx`); all glass is rendered outside it via `<Glass>` which reads the target ref from `BlurTargetContext`. Don't render popups in a native `Modal` — they'd lose the blur. Use `SheetHost` (`useSheets().open(...)`).
 - **Gestures** use react-native-gesture-handler v3 hooks (`usePanGesture`, `useTapGesture`, `GestureDetector`) with `runOnJS: true`. Don't reorder views while a gesture is active (it cancels the gesture) — the grid renders tiles in a stable order.

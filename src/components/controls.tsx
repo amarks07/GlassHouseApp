@@ -174,7 +174,6 @@ export function Slider({
   const pan = usePanGesture({
     runOnJS: true,
     enabled: !disabled,
-    minDistance: 2,
     activeOffsetX: vertical ? undefined : [-6, 6],
     activeOffsetY: vertical ? [-6, 6] : undefined,
     failOffsetY: vertical ? undefined : [-14, 14],
@@ -367,12 +366,14 @@ export function Button({
   onPress,
   kind = 'glass',
   icon,
+  scale = 1,
   style,
 }: {
   label: string;
   onPress?: () => void;
   kind?: 'glass' | 'primary' | 'white' | 'warn' | 'danger';
   icon?: IconName;
+  scale?: number;
   style?: StyleProp<ViewStyle>;
 }) {
   const haptic = useHaptic();
@@ -390,9 +391,13 @@ export function Button({
         haptic();
         onPress?.();
       }}
-      style={({ pressed }) => [styles.button, { backgroundColor: bg, opacity: pressed ? 0.75 : 1 }, style]}>
-      {icon && <Icon name={icon} size={16} color={dark ? colors.dark : '#fff'} />}
-      <T v="label" dark={dark}>
+      style={({ pressed }) => [
+        styles.button,
+        { backgroundColor: bg, opacity: pressed ? 0.75 : 1, minHeight: 40 * scale, paddingHorizontal: 16 * scale, borderRadius: 20 * scale, gap: 8 * scale },
+        style,
+      ]}>
+      {icon && <Icon name={icon} size={16 * scale} color={dark ? colors.dark : '#fff'} />}
+      <T v="label" dark={dark} style={{ fontSize: 13 * scale }}>
         {label}
       </T>
     </Pressable>

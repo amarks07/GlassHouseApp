@@ -56,8 +56,8 @@ test('findFreeSpot / addItem place new tiles in the first gap', () => {
   noOverlap(out);
 });
 
-test('reflow to 4 and 2 columns keeps every tile, inside the grid, without overlap', () => {
-  for (const cols of [4, 2]) {
+test('reflow from 2 to 16 columns keeps every tile, inside the grid, without overlap', () => {
+  for (const cols of [2, 4, 8, 16]) {
     const out = reflow(base, cols);
     assert.equal(out.length, base.length);
     noOverlap(out);

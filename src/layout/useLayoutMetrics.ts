@@ -1,7 +1,8 @@
 import { useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { COLUMNS, type Breakpoint } from './engine';
+import type { Breakpoint } from './engine';
+import { useSettings } from '@/state/settings';
 
 export const RAIL_WIDTH = 96;
 
@@ -20,8 +21,9 @@ export function breakpointFor(width: number): Breakpoint {
 export function useLayoutMetrics() {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const { settings } = useSettings();
   const bp = breakpointFor(width);
-  const cols = COLUMNS[bp];
+  const cols = settings.columns;
   const rail = bp !== 'phone';
   const contentWidth = width - (rail ? RAIL_WIDTH + insets.left : 0) - insets.right;
   const pad = bp === 'phone' ? 16 : 24;
@@ -32,4 +34,4 @@ export function useLayoutMetrics() {
   return { width, height, bp, cols, rail, contentWidth, pad, gap, cell, rowH, insets, isPhone: bp === 'phone' };
 }
 
-export const breakpointLabel: Record<Breakpoint, string> = { phone: 'Phone · 2 col', tablet: 'Tablet · 4 col', wall: 'Wall · 8 col' };
+export const breakpointLabel: Record<Breakpoint, string> = { phone: 'Phone', tablet: 'Tablet', wall: 'Wall' };

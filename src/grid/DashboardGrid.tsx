@@ -33,7 +33,7 @@ export function DashboardGrid({ bp, cols, cell, rowH, gap, editing, onEnterEdit,
   const { settings } = useSettings();
   const sheets = useSheets();
   const haptic = useHaptic();
-  const stored = useMemo(() => layoutFor(active, bp), [active, bp]);
+  const stored = useMemo(() => layoutFor(active, bp, cols), [active, bp, cols]);
   const [preview, setPreview] = useState<GridItem[] | null>(null);
   const previewRef = useRef<GridItem[] | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);

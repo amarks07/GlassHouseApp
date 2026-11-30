@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import type { GlassStyle } from '@/theme';
+import { DEFAULT_COLUMNS, MAX_COLUMNS, MIN_COLUMNS } from '@/layout/engine';
 import { loadJSON, saveJSON } from './storage';
 
 export type Orientation = 'auto' | 'landscape' | 'portrait';
@@ -23,6 +24,7 @@ export interface Settings {
   keepAwake: boolean;
   screensaverMinutes: number; // 0 = off
   orientation: Orientation;
+  columns: number;
   // Touch
   longPressToEdit: boolean;
   haptics: boolean;
@@ -45,6 +47,7 @@ export const defaultSettings: Settings = {
   keepAwake: true,
   screensaverMinutes: 5,
   orientation: 'auto',
+  columns: DEFAULT_COLUMNS,
   longPressToEdit: true,
   haptics: true,
   swipeDashboards: true,
@@ -67,7 +70,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     loadJSON(KEY, defaultSettings).then((s) => {
-      setSettings(s);
+      const columns = Number.isFinite(s.columns) ? Math.round(s.columns) : DEFAULT_COLUMNS;
+      setSettings({ ...s, columns: Math.max(MIN_COLUMNS, Math.min(MAX_COLUMNS, columns)) });
       setLoaded(true);
     });
   }, []);

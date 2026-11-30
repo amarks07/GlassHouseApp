@@ -12,7 +12,7 @@ import { Icon, type IconName } from '@/components/Icon';
 import { Divider } from '@/components/rows';
 import { PageTitle, Screen } from '@/components/Screen';
 import { useHass } from '@/ha/HomeAssistantProvider';
-import { COLUMNS, type Breakpoint } from '@/layout/engine';
+import { BREAKPOINTS, MAX_COLUMNS, MIN_COLUMNS, type Breakpoint } from '@/layout/engine';
 import { breakpointLabel, useLayoutMetrics } from '@/layout/useLayoutMetrics';
 import { inputStyle } from '@/sheets/EntityPicker';
 import { useDashboards } from '@/state/dashboards';
@@ -293,9 +293,26 @@ function TouchSection() {
 
 function DashboardsSection() {
   const { dashboards, active, setActive, addDashboard, renameDashboard, removeDashboard, resetLayout } = useDashboards();
+  const { settings, update } = useSettings();
   const [name, setName] = useState('');
   return (
     <>
+      <Card title="Grid columns">
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+          <View style={{ width: 52 }}>
+            <T v="heading">{settings.columns}</T>
+            <T v="caption">columns</T>
+          </View>
+          <Slider
+            style={{ flex: 1 }}
+            value={(settings.columns - MIN_COLUMNS) / (MAX_COLUMNS - MIN_COLUMNS)}
+            onCommit={(v) => update({ columns: Math.round(v * (MAX_COLUMNS - MIN_COLUMNS)) + MIN_COLUMNS })}
+          />
+        </View>
+        <T v="caption" style={{ marginTop: 8 }}>
+          Applies to phone, tablet, and wall dashboards.
+        </T>
+      </Card>
       <Card title="Dashboards">
         {dashboards.map((d, i) => (
           <View key={d.id}>
@@ -329,7 +346,7 @@ function DashboardsSection() {
         <T v="caption" style={{ marginBottom: 6 }}>
           Each screen size keeps its own arrangement. Phone and tablet follow the wall layout until you edit them.
         </T>
-        {(Object.keys(COLUMNS) as Breakpoint[]).map((bp, i) => (
+        {BREAKPOINTS.map((bp: Breakpoint, i) => (
           <Row
             key={bp}
             first={i === 0}

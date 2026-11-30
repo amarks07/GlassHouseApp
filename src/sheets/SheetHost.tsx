@@ -4,7 +4,7 @@ import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 
 import { Glass } from '@/components/Glass';
 import { useLayoutMetrics } from '@/layout/useLayoutMetrics';
-import { CameraSheet } from './CameraSheet';
+import { CAMERA_ASPECT_RATIO, CameraSheet } from './CameraSheet';
 import { SheetsContext, type SheetSpec } from './context';
 import { LightSheet } from './LightSheet';
 import { PanelSheet } from './PanelSheet';
@@ -21,6 +21,9 @@ export function SheetHost({ children }: { children: ReactNode }) {
   const [anim] = useState(() => new Animated.Value(0));
   const [dragY] = useState(() => new Animated.Value(0));
   const { isPhone, width, height, insets } = useLayoutMetrics();
+  const isCamera = spec?.kind === 'camera';
+  const isPanel = spec?.kind === 'panel';
+  const isBottomSheet = isPhone && !isCamera;
 
   const open = useCallback(
     (s: SheetSpec) => {
@@ -51,7 +54,7 @@ export function SheetHost({ children }: { children: ReactNode }) {
 
   const swipe = usePanGesture({
     runOnJS: true,
-    enabled: isPhone,
+    enabled: isBottomSheet,
     activeOffsetY: 8,
     failOffsetX: [-20, 20],
     onUpdate: (e) => dragY.setValue(Math.max(0, e.translationY)),
@@ -62,7 +65,7 @@ export function SheetHost({ children }: { children: ReactNode }) {
   });
 
   const api = useMemo(() => ({ open, close }), [open, close]);
-  const isPanel = spec?.kind === 'panel';
+  const isFlexibleSheet = isPanel || isCamera;
 
   let content: ReactNode = null;
   if (spec) {
@@ -71,7 +74,7 @@ export function SheetHost({ children }: { children: ReactNode }) {
         content = <LightSheet {...spec} isPhone={isPhone} width={width} onClose={close} />;
         break;
       case 'camera':
-        content = <CameraSheet entityId={spec.entityId} isPhone={isPhone} onClose={close} />;
+        content = <CameraSheet entityId={spec.entityId} onClose={close} />;
         break;
       case 'panel':
         content = <PanelSheet {...spec} onClose={close} />;
@@ -85,12 +88,14 @@ export function SheetHost({ children }: { children: ReactNode }) {
     }
   }
 
-  const sheetWidth = isPhone ? width : Math.min(isPanel ? 1180 : spec?.kind === 'light' ? 940 : 620, width - 64);
   const sheetMaxH = isPhone ? height - insets.top - 24 : height - 64;
-  const translateY = isPhone
+  const cameraWidth = Math.min(width * 0.9, height * 0.9 * CAMERA_ASPECT_RATIO);
+  const cameraHeight = cameraWidth / CAMERA_ASPECT_RATIO;
+  const sheetWidth = isCamera ? cameraWidth : isPhone ? width : Math.min(isPanel ? 1180 : spec?.kind === 'light' ? 940 : 620, width - 64);
+  const translateY = isBottomSheet
     ? Animated.add(anim.interpolate({ inputRange: [0, 1], outputRange: [height, 0] }), dragY)
     : anim.interpolate({ inputRange: [0, 1], outputRange: [30, 0] });
-  const scale = isPhone ? 1 : anim.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] });
+  const scale = isBottomSheet ? 1 : anim.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] });
 
   return (
     <SheetsContext.Provider value={api}>
@@ -100,31 +105,33 @@ export function SheetHost({ children }: { children: ReactNode }) {
           <Animated.View style={[StyleSheet.absoluteFill, { opacity: anim }]}>
             <Pressable style={[StyleSheet.absoluteFill, styles.dim]} onPress={close} accessibilityLabel="Close" />
           </Animated.View>
-          <View style={[StyleSheet.absoluteFill, isPhone ? styles.bottom : styles.center]} pointerEvents="box-none">
+          <View style={[StyleSheet.absoluteFill, isBottomSheet ? styles.bottom : styles.center]} pointerEvents="box-none">
             <Animated.View
               style={{
                 width: sheetWidth,
-                maxHeight: sheetMaxH,
-                height: isPanel ? sheetMaxH : undefined,
-                opacity: isPhone ? 1 : anim,
+                maxWidth: isCamera ? width * 0.9 : undefined,
+                maxHeight: isCamera ? height * 0.9 : isPanel ? sheetMaxH : undefined,
+                height: isCamera ? cameraHeight : isPanel ? sheetMaxH : undefined,
+                aspectRatio: isCamera ? CAMERA_ASPECT_RATIO : undefined,
+                opacity: isBottomSheet ? 1 : anim,
                 transform: [{ translateY }, { scale }],
               }}>
               <Glass
                 elevated
-                radius={isPhone ? 0 : 34}
+                radius={isCamera ? 24 : isPhone ? 0 : 34}
                 style={[
-                  isPanel ? { flex: 1 } : null,
-                  isPhone && { borderTopLeftRadius: 34, borderTopRightRadius: 34, borderBottomWidth: 0 },
+                  isFlexibleSheet ? { flex: 1 } : null,
+                  isBottomSheet && { borderTopLeftRadius: 34, borderTopRightRadius: 34, borderBottomWidth: 0 },
                 ]}>
-                {isPhone && (
+                {isBottomSheet && (
                   <GestureDetector gesture={swipe}>
                     <View style={styles.grabberZone} accessibilityLabel="Swipe down to close">
                       <View style={styles.grabber} />
                     </View>
                   </GestureDetector>
                 )}
-                {isPanel ? (
-                  <View style={{ flex: 1, padding: 18, paddingTop: isPhone ? 4 : 18, paddingBottom: 18 + insets.bottom }}>{content}</View>
+                {isFlexibleSheet ? (
+                  <View style={{ flex: 1, padding: isCamera ? 0 : 18, paddingTop: isPhone && !isCamera ? 4 : isCamera ? 0 : 18, paddingBottom: isCamera ? 0 : 18 + insets.bottom }}>{content}</View>
                 ) : (
                   <ScrollView
                     keyboardShouldPersistTaps="handled"
@@ -143,7 +150,7 @@ export function SheetHost({ children }: { children: ReactNode }) {
 
 const styles = StyleSheet.create({
   dim: { backgroundColor: 'rgba(5,5,15,0.5)' },
-  bottom: { justifyContent: 'flex-end' },
+  bottom: { alignItems: 'center', justifyContent: 'flex-end' },
   center: { alignItems: 'center', justifyContent: 'center' },
   grabberZone: { height: 28, alignItems: 'center', justifyContent: 'center' },
   grabber: { width: 44, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.5)' },
