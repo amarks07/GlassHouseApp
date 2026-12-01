@@ -29,6 +29,7 @@ Design mockups: [Figma](https://www.figma.com/design/ZqFOnp08ueWhTBQcE58bcA)
 - **Motion that means something.** Tiles rise in one after another when the app opens or wakes, and slide in individually from the side when you swipe between tabs or dashboards. With the system's reduce-motion setting on, they simply fade in.
 - **Light and dark mode.** Choose System, Light or Dark in Settings → Appearance (or on the setup screen).
 - **Resizable tile grid.** 8 × ∞ on wall displays, 4 on tablets in portrait, 2 on phones. Tiles can be any size (2×4, 4×2, 3×2, …). Each screen size keeps its own arrangement; screen sizes you haven't customized follow the wall layout automatically.
+- **Organize it for me.** In edit mode, one tap arranges every widget into a tidy grid. Related widgets are grouped and small tiles pair up to fill gaps, and the whole arrangement sits centered on the screen, horizontally and vertically. In the preview, tap a widget to mark it high priority (it gets bigger and moves up front), hold and drag to change the order, then Save.
 - **Touch editing.** Press and hold on empty space (or tap the pencil) to edit. Press and hold a tile, then drag to move it (the others reflow; a quick swipe still scrolls), drag its corner to resize, tap − to remove, or tap the tile for its settings.
 - **Size-aware widgets:**
   - Light: on/off, brightness, presets

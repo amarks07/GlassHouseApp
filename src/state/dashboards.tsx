@@ -57,6 +57,8 @@ export interface WidgetConfig {
   buttons?: GroupButton[];
   /** external app widgets: the installed app's id */
   appId?: string;
+  /** marked high priority in "Organize it for me": shown bigger and first */
+  priority?: boolean;
   /** weather widgets: which forecast to show ('auto' picks by tile size) */
   forecast?: 'auto' | 'none' | 'hourly' | 'daily' | 'both';
 }
@@ -67,6 +69,8 @@ export interface Dashboard {
   widgets: Record<string, WidgetConfig>;
   /** wall (8 col) is the source of truth; phone/tablet are stored only once customized */
   layouts: { wall: GridItem[]; tablet?: GridItem[]; phone?: GridItem[] };
+  /** layouts made with "Organize it for me" sit centred on the screen (vertically too) */
+  centered?: Partial<Record<Breakpoint, boolean>>;
   /** column count each stored layout was arranged at (missing = 8, phone = 2), so a column change can rescale it */
   layoutCols?: Partial<Record<Breakpoint, number>>;
 }
@@ -180,7 +184,7 @@ interface DashboardsContextValue {
   dashboards: Dashboard[];
   active: Dashboard;
   setActive: (id: string) => void;
-  setLayout: (bp: Breakpoint, items: GridItem[]) => void;
+  setLayout: (bp: Breakpoint, items: GridItem[], opts?: { centered?: boolean }) => void;
   resetLayout: (bp: Breakpoint) => void;
   addWidget: (config: Omit<WidgetConfig, 'id'>, size: { w: number; h: number }) => string;
   updateWidget: (id: string, patch: Partial<WidgetConfig>) => void;
@@ -224,7 +228,11 @@ export function DashboardsProvider({ children }: { children: ReactNode }) {
       dashboards: state.dashboards,
       active,
       setActive: (id) => mutate((s) => ({ ...s, activeId: id })),
-      setLayout: (bp, items) => mutateActive((d) => withLayout(d, bp, items, colsFor(bp))),
+      setLayout: (bp, items, opts) =>
+        mutateActive((d) => {
+          const next = withLayout(d, bp, items, colsFor(bp));
+          return opts?.centered === undefined ? next : { ...next, centered: { ...d.centered, [bp]: opts.centered } };
+        }),
       resetLayout: (bp) =>
         mutateActive((d) =>
           bp === 'wall'
@@ -232,8 +240,9 @@ export function DashboardsProvider({ children }: { children: ReactNode }) {
                 ...d,
                 layouts: { wall: createDefaultDashboard().layouts.wall.filter((i) => d.widgets[i.id]) },
                 layoutCols: { wall: DEFAULT_COLUMNS },
+                centered: { ...d.centered, wall: false },
               }
-            : { ...d, layouts: { ...d.layouts, [bp]: undefined } },
+            : { ...d, layouts: { ...d.layouts, [bp]: undefined }, centered: { ...d.centered, [bp]: false } },
         ),
       addWidget: (config, size) => {
         const id = `${config.type}_${Date.now().toString(36)}`;

@@ -23,6 +23,8 @@ interface Props {
   onEnterEdit: () => void;
   /** lock the parent ScrollView while a tile is being dragged */
   onInteracting: (active: boolean) => void;
+  /** "Organize it for me" preview: show this layout; tapping a tile toggles high priority */
+  organize?: { items: GridItem[]; priority: Set<string>; onToggle: (id: string) => void; onReorder: (id: string, targetId: string) => void };
 }
 
 /**
@@ -30,7 +32,9 @@ interface Props {
  * Edit mode: drag a tile to move it (others reflow live), drag its corner to
  * resize, tap − to remove, tap the tile for its settings.
  */
-export function DashboardGrid({ bp, cols, cell, rowH, gap, editing, onEnterEdit, onInteracting }: Props) {
+export function DashboardGrid({ bp, cols, cell, rowH, gap, editing: editMode, onEnterEdit, onInteracting, organize }: Props) {
+  // while previewing an organized layout nothing can be dragged; tiles only toggle priority
+  const editing = editMode && !organize;
   const { active, setLayout, removeWidget } = useDashboards();
   const { settings } = useSettings();
   const sheets = useSheets();
@@ -40,7 +44,7 @@ export function DashboardGrid({ bp, cols, cell, rowH, gap, editing, onEnterEdit,
   const [preview, setPreview] = useState<GridItem[] | null>(null);
   const previewRef = useRef<GridItem[] | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
-  const items = preview ?? stored;
+  const items = organize?.items ?? preview ?? stored;
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
   // reading order (top-to-bottom, left-to-right) for the staggered entry animation
   const order = useMemo(() => new Map([...items].sort((a, b) => a.y - b.y || a.x - b.x).map((i, n) => [i.id, n])), [items]);
@@ -53,25 +57,41 @@ export function DashboardGrid({ bp, cols, cell, rowH, gap, editing, onEnterEdit,
     setPreview(next);
   }, []);
 
+  const lastTarget = useRef<string | null>(null);
   const begin = useCallback(
     (id: string) => {
       haptic('medium');
       setActiveId(id);
-      previewRef.current = stored;
+      previewRef.current = organize ? null : stored;
+      lastTarget.current = null;
       onInteracting(true);
     },
-    [haptic, stored, onInteracting],
+    [haptic, stored, onInteracting, organize],
   );
 
   const moveTo = useCallback(
     (id: string, x: number, y: number) => {
+      if (organize) {
+        // preview: drop onto another tile's spot to take its place; the layout re-flows live
+        // aim with the dragged tile's centre, not its corner
+        const me = organize.items.find((i) => i.id === id);
+        const cx = x + Math.floor((me?.w ?? 1) / 2);
+        const cy = y + Math.floor((me?.h ?? 1) / 2);
+        const target = organize.items.find((i) => i.id !== id && cx >= i.x && cx < i.x + i.w && cy >= i.y && cy < i.y + i.h);
+        if (target && target.id !== lastTarget.current) {
+          lastTarget.current = target.id;
+          haptic('select');
+          organize.onReorder(id, target.id);
+        }
+        return;
+      }
       const cur = previewRef.current ?? stored;
       const it = cur.find((i) => i.id === id);
       if (!it || (it.x === x && it.y === y)) return;
       haptic('select');
       update(moveItem(cur, id, x, y, cols));
     },
-    [stored, cols, update, haptic],
+    [stored, cols, update, haptic, organize],
   );
 
   const resizeTo = useCallback(
@@ -86,12 +106,12 @@ export function DashboardGrid({ bp, cols, cell, rowH, gap, editing, onEnterEdit,
   );
 
   const end = useCallback(() => {
-    if (previewRef.current) setLayout(bp, compact(previewRef.current, cols));
+    if (previewRef.current && !organize) setLayout(bp, compact(previewRef.current, cols));
     previewRef.current = null;
     setPreview(null);
     setActiveId(null);
     onInteracting(false);
-  }, [bp, cols, setLayout, onInteracting]);
+  }, [bp, cols, setLayout, onInteracting, organize]);
 
   return (
     <View style={{ height }}>
@@ -126,6 +146,9 @@ export function DashboardGrid({ bp, cols, cell, rowH, gap, editing, onEnterEdit,
             cols={cols}
             editing={editing}
             isActive={activeId === item.id}
+            organizing={!!organize}
+            isPriority={!!organize?.priority.has(item.id)}
+            onTogglePriority={organize?.onToggle}
             onBegin={begin}
             onMove={moveTo}
             onResize={resizeTo}
@@ -158,6 +181,9 @@ interface TileProps {
   onEnd: () => void;
   onRemove: () => void;
   onSettings: () => void;
+  organizing: boolean;
+  isPriority: boolean;
+  onTogglePriority?: (id: string) => void;
 }
 
 const GridTile = memo(function GridTile({
@@ -176,6 +202,9 @@ const GridTile = memo(function GridTile({
   onEnd,
   onRemove,
   onSettings,
+  organizing,
+  isPriority,
+  onTogglePriority,
 }: TileProps) {
   const px = cell + gap;
   const py = rowH + gap;
@@ -201,7 +230,7 @@ const GridTile = memo(function GridTile({
   const pressStart = useRef({ x: 0, y: 0 });
   const drag = usePanGesture({
     runOnJS: true,
-    enabled: editing,
+    enabled: editing || organizing,
     // press and hold to pick a tile up; a quick swipe fails this gesture so the page scrolls
     activateAfterLongPress: 300,
     onActivate: () => {
@@ -282,6 +311,32 @@ const GridTile = memo(function GridTile({
           </View>
         )}
       </Enter>
+      {organizing && (
+        <GestureDetector gesture={drag}>
+          <Pressable
+            onPressIn={(e) => (pressStart.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY })}
+            onPress={(e) => {
+              const moved = Math.hypot(e.nativeEvent.pageX - pressStart.current.x, e.nativeEvent.pageY - pressStart.current.y);
+              if (!justMoved.current && moved < 10) onTogglePriority?.(item.id);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={`${config.title ?? WIDGETS[config.type]?.label ?? 'Widget'}${isPriority ? ', high priority' : ''}`}
+            accessibilityHint={isPriority ? 'Double tap to make it normal size. Hold and drag to move it.' : 'Double tap to make it high priority and bigger. Hold and drag to move it.'}
+            accessibilityState={{ selected: isPriority }}
+            style={[StyleSheet.absoluteFill, styles.organizeOverlay, isPriority && { borderColor: colors.blue, borderWidth: 3 }]}>
+            {isPriority ? (
+              <View style={[styles.priorityPill, { backgroundColor: colors.blueStrong }]}>
+                <Icon name="star" size={14} color="#fff" />
+                <T v="label" media style={{ fontSize: 12 }}>High priority</T>
+              </View>
+            ) : (
+              <View style={styles.starDot}>
+                <Icon name="star" size={15} color="#fff" />
+              </View>
+            )}
+          </Pressable>
+        </GestureDetector>
+      )}
       {editing && (
         <>
           <GestureDetector gesture={drag}>
@@ -319,6 +374,9 @@ const styles = StyleSheet.create({
   cell: { position: 'absolute', borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 22 },
   missing: { alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.3)', borderRadius: 24 },
   editOverlay: { borderRadius: 24, alignItems: 'center' },
+  organizeOverlay: { borderRadius: 24, alignItems: 'flex-end', padding: 8, borderWidth: 0, borderColor: 'transparent' },
+  starDot: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.45)' },
+  priorityPill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, minHeight: 28, borderRadius: 14 },
   badge: { marginTop: 10, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.5)' },
   remove: {
     position: 'absolute',

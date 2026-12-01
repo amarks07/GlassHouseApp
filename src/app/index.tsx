@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import { GestureDetector, ScrollView, usePanGesture } from 'react-native-gesture-handler';
 
 import { Button, Chip, IconButton, T } from '@/components/controls';
@@ -9,11 +9,13 @@ import { domainOf } from '@/ha/format';
 import { useAllEntities, useHass } from '@/ha/HomeAssistantProvider';
 import { NotificationBell } from '@/alerts/NotificationBell';
 import { DashboardGrid } from '@/grid/DashboardGrid';
+import { rows } from '@/layout/engine';
+import { defaultOrder, organizeLayout, reorder } from '@/layout/organize';
+import { layoutFor , useDashboards } from '@/state/dashboards';
 import { breakpointLabel, useLayoutMetrics } from '@/layout/useLayoutMetrics';
 import { useSheets } from '@/sheets/context';
 import { TAB_BAR_HEIGHT } from '@/shell/AppShell';
 import { setTabSwipeBlocked } from '@/shell/tabSwipe';
-import { useDashboards } from '@/state/dashboards';
 import { useSettings } from '@/state/settings';
 
 function greeting() {
@@ -48,6 +50,56 @@ export default function HomeScreen() {
   const summary = useSummary();
   const [editing, setEditing] = useState(false);
   const [interacting, setInteracting] = useState(false);
+  const { updateWidget, setLayout } = useDashboards();
+  // "Organize it for me": a proposed layout plus the widgets marked high priority
+  const [organized, setOrganized] = useState<{ priority: Set<string>; order: string[] } | null>(null);
+  // the screen height in grid rows, so the organized block can fill it evenly and sit in the middle
+  const { height: screenH } = useWindowDimensions();
+  const pitchY = rowH + gap;
+  const chromeH = topInset + (isPhone ? 170 : 130) + (isPhone ? TAB_BAR_HEIGHT + 40 : 32) + insets.bottom;
+  const availableH = Math.max(pitchY * 2, screenH - chromeH);
+  const availableRows = Math.max(2, Math.floor((availableH + gap) / pitchY));
+  const organizeItems = useMemo(
+    () =>
+      organized
+        ? organizeLayout(
+            Object.values(active.widgets).map((w) => ({ id: w.id, type: w.type, priority: organized.priority.has(w.id) })),
+            cols,
+            { order: organized.order, availableRows },
+          )
+        : null,
+    [organized, active.widgets, cols, availableRows],
+  );
+  const startOrganize = () => {
+    playEntry('rise');
+    const widgets = Object.values(active.widgets).map((w) => ({ id: w.id, type: w.type, priority: !!w.priority }));
+    setOrganized({ priority: new Set(widgets.filter((w) => w.priority).map((w) => w.id)), order: defaultOrder(widgets) });
+  };
+  const togglePriority = (id: string) =>
+    setOrganized((o) => {
+      if (!o) return o;
+      const priority = new Set(o.priority);
+      const on = !priority.has(id);
+      if (on) priority.add(id);
+      else priority.delete(id);
+      // a widget that becomes high priority moves up front
+      return { priority, order: on ? [id, ...o.order.filter((x) => x !== id)] : o.order };
+    });
+  // organized layouts sit in the middle of the screen vertically as well
+  const centerVertically = !!organizeItems || (!!active.centered?.[bp] && !editing);
+  const gridRows = useMemo(() => rows(organizeItems ?? layoutFor(active, bp, cols)), [organizeItems, active, bp, cols]);
+  const centerOffset = centerVertically ? Math.max(0, (availableH - (gridRows * pitchY - gap)) / 2) : 0;
+  const reorderOrganized = (id: string, targetId: string) => setOrganized((o) => (o ? { ...o, order: reorder(o.order, id, targetId) } : o));
+  const saveOrganized = () => {
+    if (!organized || !organizeItems) return;
+    for (const w of Object.values(active.widgets)) {
+      const want = organized.priority.has(w.id);
+      if (!!w.priority !== want) updateWidget(w.id, { priority: want || undefined });
+    }
+    setLayout(bp, organizeItems, { centered: true });
+    setOrganized(null);
+    setEditing(false);
+  };
   useEffect(() => {
     setTabSwipeBlocked(editing);
     return () => setTabSwipeBlocked(false);
@@ -70,15 +122,33 @@ export default function HomeScreen() {
     },
   });
 
-  const header = editing ? (
+  const header = organized ? (
+    <Glass radius={24} style={{ padding: 14, paddingLeft: 20, marginBottom: 20 }}>
+      <View style={{ flexDirection: isPhone ? 'column' : 'row', alignItems: isPhone ? 'stretch' : 'center', gap: 12 }}>
+        <View style={{ flex: isPhone ? undefined : 1 }} accessibilityLiveRegion="polite">
+          <T v="heading">Suggested layout · {breakpointLabel[bp]}</T>
+          <T v="caption">
+            Tap a widget to make it high priority (bigger, up front); tap again to undo. Hold and drag to change the order.
+            {organized.priority.size ? ` ${organized.priority.size} high priority.` : ''}
+          </T>
+        </View>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Button label="Cancel" onPress={() => setOrganized(null)} style={isPhone ? { flex: 1 } : undefined} />
+          <Button label="Save" kind="primary" icon="check" onPress={saveOrganized} style={isPhone ? { flex: 1 } : undefined} />
+        </View>
+      </View>
+    </Glass>
+  ) : editing ? (
     <Glass radius={24} style={{ padding: 14, paddingLeft: 20, marginBottom: 20 }}>
       <View style={{ flexDirection: isPhone ? 'column' : 'row', alignItems: isPhone ? 'stretch' : 'center', gap: 12 }}>
         <View style={{ flex: isPhone ? undefined : 1 }}>
           <T v="heading">Editing layout · {breakpointLabel[bp]}</T>
           <T v="caption">Hold and drag to move · drag the corner to resize · tap a tile for its settings</T>
         </View>
+        {isPhone && <Button label="Organize it for me" icon="wand" onPress={startOrganize} />}
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Button label="Add widget" icon="plus" onPress={() => sheets.open({ kind: 'addWidget' })} style={isPhone ? { flex: 1 } : undefined} />
+          {!isPhone && <Button label="Organize it for me" icon="wand" onPress={startOrganize} />}
           <Button label="Done" kind="primary" onPress={() => setEditing(false)} style={isPhone ? { flex: 1 } : undefined} />
         </View>
       </View>
@@ -129,6 +199,7 @@ export default function HomeScreen() {
             <Button label="Add widget" icon="plus" kind="primary" onPress={() => (setEditing(true), sheets.open({ kind: 'addWidget' }))} />
           </Glass>
         ) : (
+          <View style={{ paddingTop: centerOffset }}>
           <DashboardGrid
             bp={bp}
             cols={cols}
@@ -138,7 +209,9 @@ export default function HomeScreen() {
             editing={editing}
             onEnterEdit={() => setEditing(true)}
             onInteracting={setInteracting}
+            organize={organizeItems && organized ? { items: organizeItems, priority: organized.priority, onToggle: togglePriority, onReorder: reorderOrganized } : undefined}
           />
+          </View>
         )}
       </ScrollView>
       </View>
