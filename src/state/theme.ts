@@ -1,12 +1,12 @@
 import { useColorScheme } from 'react-native';
 
 import { palettes, type Palette } from '@/theme';
-import { useSettings } from './settings';
+import { useLook } from './look';
 
 /** Current light/dark palette, from the Appearance setting (System follows the device). */
 export function usePalette(): Palette {
-  const { settings } = useSettings();
+  const look = useLook();
   const system = useColorScheme();
-  const scheme = settings.theme === 'system' ? (system === 'light' ? 'light' : 'dark') : settings.theme;
+  const scheme = look.theme === 'system' ? (system === 'light' ? 'light' : 'dark') : look.theme;
   return palettes[scheme];
 }

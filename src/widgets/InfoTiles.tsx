@@ -46,7 +46,6 @@ export function ClimateTile({ config, w, h, editing }: WidgetProps) {
       onPress={editing ? undefined : open}
       disabled={editing}
       accessibilityRole="button"
-      accessibilityLabel={`${name}, ${climateStatus(e)}, set to ${setText}`}
       accessibilityHint="Opens thermostat controls and schedules"
       style={[styles.row, { minHeight: 44 }]}>
       <Bubble icon="thermo" color={hvacColor(e?.state ?? 'heat')} loading={pending} />

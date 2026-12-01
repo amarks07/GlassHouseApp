@@ -1,11 +1,12 @@
 import { useState, type ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, TextInput, View } from 'react-native';
 
 import { describeAction, describeDays, formatTime, nextRun, parseTime, type Schedule, type ScheduleKind } from '@/automation/schedules';
 import { newScheduleId, useSchedules } from '@/automation/useSchedules';
 import { Button, IconButton, Segmented, T, Toggle } from '@/components/controls';
-import { Icon } from '@/components/Icon';
+import { Icon, type IconName } from '@/components/Icon';
 import { Presence } from '@/components/Presence';
+import { useInputStyle } from '@/sheets/EntityPicker';
 import { usePalette } from '@/state/theme';
 import { colors } from '@/theme';
 
@@ -65,6 +66,7 @@ export function DayPicker({ days, onChange }: { days: number[]; onChange: (d: nu
               accessibilityRole="checkbox"
               accessibilityLabel={DAY_NAMES[i]}
               accessibilityState={{ checked: on }}
+              aria-checked={on}
               style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? colors.blueStrong : p.surface }}>
               <T v="label" style={on ? { color: '#fff' } : undefined}>{l}</T>
             </Pressable>
@@ -94,15 +96,22 @@ export function ScheduleList({
   defaults,
   renderAction,
   unit,
+  header,
+  plans,
 }: {
   kind: ScheduleKind;
   entityId: string;
   defaults: Partial<Schedule>;
   renderAction: (draft: Schedule, set: (patch: Partial<Schedule>) => void) => ReactNode;
   unit?: string;
+  /** drawn above the list (e.g. a day timeline) */
+  header?: (list: Schedule[]) => ReactNode;
+  /** one-tap sets of schedules, e.g. a daily temperature plan */
+  plans?: { label: string; icon: IconName; make: () => Schedule[] }[];
 }) {
   const p = usePalette();
   const sched = useSchedules(kind, entityId);
+  const input = useInputStyle();
   const [draft, setDraft] = useState<Schedule | null>(null);
   const [now] = useState(() => new Date());
 
@@ -112,6 +121,13 @@ export function ScheduleList({
     return (
       <View style={{ gap: 16 }}>
         <T v="heading">{isNew ? 'New schedule' : 'Edit schedule'}</T>
+        <TextInput
+          value={draft.name ?? ''}
+          onChangeText={(name) => set({ name: name || undefined })}
+          placeholder="Label (optional), e.g. Wake up"
+          accessibilityLabel="Schedule label"
+          style={input}
+        />
         <TimeStepper value={draft.time} onChange={(time) => set({ time })} />
         <DayPicker days={draft.days} onChange={(days) => set({ days })} />
         {renderAction(draft, set)}
@@ -148,6 +164,7 @@ export function ScheduleList({
 
   return (
     <View style={{ gap: 10 }}>
+      {header?.(sched.list)}
       {sched.list.length === 0 && <T v="caption">No schedules yet.</T>}
       <Presence items={sched.list} keyOf={(s) => s.id} itemStyle={{ marginBottom: 8 }}>
         {(s) => {
@@ -158,9 +175,12 @@ export function ScheduleList({
                 onPress={() => setDraft(s)}
                 style={{ flex: 1, minHeight: 44, justifyContent: 'center' }}
                 accessibilityRole="button"
-                accessibilityLabel={`${formatTime(s.time)}, ${describeDays(s.days)}, ${describeAction(s, unit)}`}
+                accessibilityLabel={`${s.name ? `${s.name}, ` : ''}${formatTime(s.time)}, ${describeDays(s.days)}, ${describeAction(s, unit)}`}
                 accessibilityHint="Edit this schedule">
-                <T style={{ fontSize: 24, fontWeight: '300' }}>{formatTime(s.time)}</T>
+                <T style={{ fontSize: 24, fontWeight: '300' }}>
+                  {formatTime(s.time)}
+                  {s.name ? <T v="label">{`  ${s.name}`}</T> : null}
+                </T>
                 <T v="body" numberOfLines={1}>{describeAction(s, unit)}</T>
                 <T v="caption" numberOfLines={1}>
                   {describeDays(s.days)}
@@ -173,6 +193,9 @@ export function ScheduleList({
         }}
       </Presence>
       {sched.error && <T v="caption" style={{ color: colors.red }}>{sched.error}</T>}
+      {plans?.map((pl) => (
+        <Button key={pl.label} label={pl.label} icon={pl.icon} kind="primary" loading={sched.busy} onPress={() => sched.saveMany(pl.make())} />
+      ))}
       <Button
         label="Add schedule"
         icon="plus"

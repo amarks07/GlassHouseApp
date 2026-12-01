@@ -7,6 +7,7 @@ import { useLayoutMetrics } from '@/layout/useLayoutMetrics';
 import { CAMERA_ASPECT_RATIO, CameraSheet } from './CameraSheet';
 import { usePalette } from '@/state/theme';
 import { setCameraOpen, SheetsContext, type SheetSpec } from './context';
+import { RoomsEditorSheet } from './RoomsEditorSheet';
 import { ThermostatSheet } from './ThermostatSheet';
 import { LightSheet } from './LightSheet';
 import { PanelSheet } from './PanelSheet';
@@ -49,6 +50,16 @@ export function SheetHost({ children }: { children: ReactNode }) {
       dragY.setValue(0);
     });
   }, [anim, dragY]);
+
+  // keyboards (web / desktop): Escape closes the popup, like Back does on Android
+  useEffect(() => {
+    if (!visible || Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [visible, close]);
 
   useEffect(() => {
     if (!visible) return;
@@ -115,6 +126,9 @@ export function SheetHost({ children }: { children: ReactNode }) {
       case 'externalApp':
         content = <AppSheet appId={spec.appId} onClose={close} />;
         break;
+      case 'rooms':
+        content = <RoomsEditorSheet onClose={close} />;
+        break;
       case 'thermostat':
         content = <ThermostatSheet entityId={spec.entityId} widgetId={spec.widgetId} onClose={close} />;
         break;
@@ -124,7 +138,7 @@ export function SheetHost({ children }: { children: ReactNode }) {
   const sheetMaxH = isPhone ? height - insets.top - 24 : height - 64;
   const cameraWidth = Math.min(width * 0.9, height * 0.9 * CAMERA_ASPECT_RATIO);
   const cameraHeight = cameraWidth / CAMERA_ASPECT_RATIO;
-  const sheetWidth = isCamera ? cameraWidth : isPhone ? width : Math.min(isPanel ? 1180 : spec?.kind === 'light' || spec?.kind === 'thermostat' ? 940 : 620, width - 64);
+  const sheetWidth = isCamera ? cameraWidth : isPhone ? width : Math.min(isPanel ? 1180 : spec?.kind === 'light' || spec?.kind === 'thermostat' || spec?.kind === 'rooms' ? 940 : 620, width - 64);
   const translateY = isBottomSheet
     ? Animated.add(anim.interpolate({ inputRange: [0, 1], outputRange: [height, 0] }), dragY)
     : anim.interpolate({ inputRange: [0, 1], outputRange: [30, 0] });
@@ -136,14 +150,15 @@ export function SheetHost({ children }: { children: ReactNode }) {
       {visible && (
         <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
           <Animated.View style={[StyleSheet.absoluteFill, { opacity: anim }]}>
-            <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: p.overlay }]} onPress={close} accessibilityLabel="Close" />
+            <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: p.overlay }]} onPress={close} accessibilityRole="button" accessibilityLabel="Close" />
           </Animated.View>
           <View style={[StyleSheet.absoluteFill, isBottomSheet ? styles.bottom : styles.center]} pointerEvents="box-none">
             <Animated.View
               style={{
                 width: sheetWidth,
                 maxWidth: isCamera ? width * 0.9 : undefined,
-                maxHeight: isCamera ? height * 0.9 : isPanel ? sheetMaxH : undefined,
+                // tall popups scroll inside the screen instead of running off it
+                maxHeight: isCamera ? height * 0.9 : sheetMaxH,
                 height: isCamera ? cameraHeight : isPanel ? sheetMaxH : undefined,
                 aspectRatio: isCamera ? CAMERA_ASPECT_RATIO : undefined,
                 opacity: isBottomSheet ? 1 : anim,
@@ -153,7 +168,7 @@ export function SheetHost({ children }: { children: ReactNode }) {
                 elevated
                 radius={isCamera ? 24 : isPhone ? 0 : 34}
                 style={[
-                  isFlexibleSheet ? { flex: 1 } : null,
+                  isFlexibleSheet ? { flex: 1 } : { maxHeight: sheetMaxH },
                   isBottomSheet && { borderTopLeftRadius: 34, borderTopRightRadius: 34, borderBottomWidth: 0 },
                 ]}>
                 {isBottomSheet && (
@@ -168,6 +183,7 @@ export function SheetHost({ children }: { children: ReactNode }) {
                 ) : (
                   <ScrollView
                     keyboardShouldPersistTaps="handled"
+                    style={{ flexGrow: 0, flexShrink: 1 }}
                     contentContainerStyle={{ padding: isPhone ? 18 : 28, paddingTop: isPhone ? 4 : 28, paddingBottom: (isPhone ? 24 : 28) + insets.bottom }}>
                     {content}
                   </ScrollView>

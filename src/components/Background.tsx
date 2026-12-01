@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 
-import { useSettings } from '@/state/settings';
+import { useLook } from '@/state/look';
 import { usePalette } from '@/state/theme';
 import { backgroundPresets, type BackgroundPreset } from '@/theme';
 
@@ -38,7 +38,7 @@ export function PresetGradient({ preset, width, height }: { preset: BackgroundPr
 
 /** Full-screen wallpaper: a gradient preset or the user's own image, with blur and dim. */
 export function Background() {
-  const { settings } = useSettings();
+  const settings = useLook();
   const p = usePalette();
   const { width, height } = useWindowDimensions();
   // light mode washes the wallpaper out to pastel; the Dim slider adds more wash

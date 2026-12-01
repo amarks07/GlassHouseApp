@@ -10,12 +10,14 @@ import { ScrollView } from 'react-native-gesture-handler';
 
 import { PresetGradient } from '@/components/Background';
 import { Button, Chip, IconButton, Segmented, Slider, Spinner, T, Toggle } from '@/components/controls';
+import { Enter } from '@/components/Enter';
 import { Glass } from '@/components/Glass';
 import { Icon, type IconName } from '@/components/Icon';
 import { PageTitle, Screen } from '@/components/Screen';
 import { Divider } from '@/components/rows';
 import { Card, Row } from '@/components/SettingsKit';
 import { AlertsSection } from '@/settings/AlertsSection';
+import { PeopleSection } from '@/settings/PeopleSection';
 import { SlideshowSection } from '@/settings/SlideshowSection';
 import { AppsSection } from '@/settings/AppsSection';
 import {
@@ -37,12 +39,13 @@ import { useSettings, type Orientation } from '@/state/settings';
 import { usePalette } from '@/state/theme';
 import { backgroundPresets, colors, type GlassStyle, type ThemeMode } from '@/theme';
 
-type SectionId = 'ha' | 'apps' | 'alerts' | 'garage' | 'calendar' | 'tabs' | 'appearance' | 'display' | 'touch' | 'dashboards' | 'about';
+type SectionId = 'ha' | 'apps' | 'alerts' | 'people' | 'garage' | 'calendar' | 'tabs' | 'appearance' | 'display' | 'touch' | 'dashboards' | 'about';
 
 const SECTIONS: { id: SectionId; label: string; icon: IconName; hint: string }[] = [
   { id: 'ha', label: 'Home Assistant', icon: 'home', hint: 'Server and access token' },
   { id: 'apps', label: 'Apps', icon: 'puzzle', hint: 'Home Assistant panels and Glass House apps' },
   { id: 'alerts', label: 'Pop-ups & chimes', icon: 'bell', hint: 'Doorbell camera, appliance alerts, welcome chime' },
+  { id: 'people', label: 'People & themes', icon: 'users', hint: 'A different look for whoever walks up' },
   { id: 'garage', label: 'Garage automation', icon: 'garage', hint: 'Open and close by location' },
   { id: 'calendar', label: 'Calendars', icon: 'calendar', hint: 'Names, colors and who is who' },
   { id: 'tabs', label: 'Tabs', icon: 'tabs', hint: 'Choose and order the tabs' },
@@ -229,11 +232,11 @@ function AppearanceSection() {
           first
           title="Blur"
           hint={settings.customBackgroundUri ? undefined : 'Applies to photo backgrounds'}
-          right={<Slider value={settings.backgroundBlur / 30} onCommit={(v) => update({ backgroundBlur: Math.round(v * 30) })} color={p.text} style={{ width: 180 }} />}
+          right={<Slider a11yLabel="Background blur" value={settings.backgroundBlur / 30} onCommit={(v) => update({ backgroundBlur: Math.round(v * 30) })} color={p.text} style={{ width: 180 }} />}
         />
         <Row
           title="Dim"
-          right={<Slider value={settings.backgroundDim / 0.8} onCommit={(v) => update({ backgroundDim: Math.round(v * 80) / 100 })} color={p.text} style={{ width: 180 }} />}
+          right={<Slider a11yLabel="Background dim" value={settings.backgroundDim / 0.8} onCommit={(v) => update({ backgroundDim: Math.round(v * 80) / 100 })} color={p.text} style={{ width: 180 }} />}
         />
       </Card>
       <Card title="Glass">
@@ -306,6 +309,13 @@ function DisplaySection() {
               ]}
             />
           }
+        />
+      )}
+      {settings.screensaverMinutes > 0 && (
+        <Row
+          title="Wake when someone walks up"
+          hint="No tap needed. Uses the camera or sensor chosen in Pop-ups & chimes."
+          right={<Toggle value={settings.wakeOnApproach} onChange={(v) => update({ wakeOnApproach: v })} />}
         />
       )}
       {settings.screensaverMinutes > 0 && (
@@ -386,6 +396,7 @@ function DashboardsSection() {
             <T v="caption">columns</T>
           </View>
           <Slider
+            a11yLabel="Grid columns"
             style={{ flex: 1 }}
             value={(settings.columns - MIN_COLUMNS) / (MAX_COLUMNS - MIN_COLUMNS)}
             onCommit={(v) => update({ columns: Math.round(v * (MAX_COLUMNS - MIN_COLUMNS)) + MIN_COLUMNS })}
@@ -779,6 +790,7 @@ const CONTENT: Record<SectionId, () => ReactNode> = {
   ha: HomeAssistantSection,
   apps: AppsSection,
   alerts: AlertsSection,
+  people: PeopleSection,
   garage: GarageSection,
   calendar: CalendarSection,
   tabs: TabsSection,
@@ -799,10 +811,11 @@ export default function SettingsScreen() {
 
   const nav = (
     <View style={{ gap: 8 }}>
-      {SECTIONS.map((s) => {
+      {SECTIONS.map((s, i) => {
         const on = s.id === section;
         return (
-          <Pressable key={s.id} onPress={() => setSection(s.id)}>
+          <Enter key={s.id} index={i + 1}>
+          <Pressable onPress={() => setSection(s.id)} accessibilityRole="button" accessibilityState={{ selected: on }}>
             <Glass active={on} radius={18} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, minHeight: 60 }}>
               <View style={{ width: 24, height: 24, alignItems: 'center', justifyContent: 'center' }}>
                 <Icon name={s.icon} size={22} color={on ? p.onActive : p.icon} />
@@ -814,6 +827,7 @@ export default function SettingsScreen() {
               {isPhone && <Icon name="chevronRight" size={20} color={p.iconDim} />}
             </Glass>
           </Pressable>
+          </Enter>
         );
       })}
     </View>

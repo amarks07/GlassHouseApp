@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import { iconForMdi, useHaPanels } from '@/apps/haPanels';
 import { IconButton, T } from '@/components/controls';
+import { Enter } from '@/components/Enter';
 import { Glass } from '@/components/Glass';
 import { Icon } from '@/components/Icon';
 import { useHass } from '@/ha/HomeAssistantProvider';
@@ -25,6 +26,7 @@ export default function PanelScreen() {
 
   return (
     <View style={{ flex: 1, paddingTop: topInset + pad, paddingRight: pad + insets.right, paddingBottom: pad + insets.bottom, paddingLeft: pad }}>
+      <Enter index={0} style={{ flex: 1 }}>
       <Glass radius={24} style={{ flex: 1 }}>
         {status === 'demo' || !haUrl ? (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, padding: 24 }}>
@@ -43,6 +45,7 @@ export default function PanelScreen() {
           </>
         )}
       </Glass>
+      </Enter>
     </View>
   );
 }

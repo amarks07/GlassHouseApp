@@ -193,6 +193,8 @@ interface DashboardsContextValue {
   removeWidget: (id: string) => void;
   resizeWidget: (bp: Breakpoint, id: string, size: { w: number; h: number }) => void;
   addDashboard: (name: string) => void;
+  /** copy a dashboard (widgets + layouts) under a new name; returns the new id, doesn't switch to it */
+  duplicateDashboard: (id: string, name: string) => string;
   renameDashboard: (id: string, name: string) => void;
   removeDashboard: (id: string) => void;
 }
@@ -286,6 +288,16 @@ export function DashboardsProvider({ children }: { children: ReactNode }) {
           const id = `dash_${Date.now().toString(36)}`;
           return { activeId: id, dashboards: [...s.dashboards, { id, name, widgets: {}, layouts: { wall: [] } }] };
         }),
+      duplicateDashboard: (id, name) => {
+        const copyId = `dash_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+        mutate((s) => {
+          const src = s.dashboards.find((d) => d.id === id);
+          if (!src) return s;
+          const copy = { ...(JSON.parse(JSON.stringify(src)) as typeof src), id: copyId, name };
+          return { ...s, dashboards: [...s.dashboards, copy] };
+        });
+        return copyId;
+      },
       renameDashboard: (id, name) =>
         mutate((s) => ({ ...s, dashboards: s.dashboards.map((d) => (d.id === id ? { ...d, name } : d)) })),
       removeDashboard: (id) =>

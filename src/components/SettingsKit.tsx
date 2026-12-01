@@ -2,17 +2,20 @@ import { cloneElement, isValidElement, type ReactElement, type ReactNode } from 
 import { View } from 'react-native';
 
 import { T, Toggle } from './controls';
+import { Enter } from './Enter';
 import { Glass } from './Glass';
 import { Divider } from './rows';
 
 /* Building blocks shared by the Settings sections. */
 
-export function Card({ title, children }: { title?: string; children: ReactNode }) {
+export function Card({ title, children, index = 1 }: { title?: string; children: ReactNode; index?: number }) {
   return (
-    <Glass radius={26} style={{ padding: 20, marginBottom: 16 }}>
-      {title && <T v="heading" style={{ marginBottom: 12 }}>{title}</T>}
-      {children}
-    </Glass>
+    <Enter index={index} style={{ marginBottom: 16 }}>
+      <Glass radius={26} style={{ padding: 20 }}>
+        {title && <T v="heading" style={{ marginBottom: 12 }}>{title}</T>}
+        {children}
+      </Glass>
+    </Enter>
   );
 }
 

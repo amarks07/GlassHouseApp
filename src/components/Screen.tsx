@@ -4,6 +4,7 @@ import { ScrollView } from 'react-native-gesture-handler';
 
 import { useLayoutMetrics } from '@/layout/useLayoutMetrics';
 import { TAB_BAR_HEIGHT } from '@/shell/AppShell';
+import { Enter } from './Enter';
 import { T } from './controls';
 
 /** Scrolling page with safe-area padding and room for the phone tab bar. */
@@ -40,21 +41,21 @@ export function Screen({
 
 export function PageTitle({ title, subtitle, right }: { title: string; subtitle?: string; right?: ReactNode }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 20 }}>
+    <Enter index={0} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 20 }}>
       <View style={{ flex: 1 }}>
         <T v="hero">{title}</T>
         {subtitle ? <T v="caption" style={{ marginTop: 2, fontSize: 13.5 }}>{subtitle}</T> : null}
       </View>
       {right}
-    </View>
+    </Enter>
   );
 }
 
 export function SectionTitle({ children, right }: { children: string; right?: ReactNode }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 24, marginBottom: 12 }}>
+    <Enter index={1} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 24, marginBottom: 12 }}>
       <T v="title" style={{ fontSize: 20 }}>{children}</T>
       {right}
-    </View>
+    </Enter>
   );
 }

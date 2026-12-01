@@ -3,6 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { createContext, useContext, type ComponentProps, type ReactNode } from 'react';
 import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { useLook } from '@/state/look';
 import { useSettings } from '@/state/settings';
 import { usePalette } from '@/state/theme';
 
@@ -29,7 +30,8 @@ export function Glass({ children, style, radius = 24, active, elevated, pointerE
   const target = useContext(BlurTargetContext);
   const { settings } = useSettings();
   const p = usePalette();
-  const g = p.glass[settings.glassStyle];
+  const look = useLook();
+  const g = p.glass[look.glassStyle];
   const solid = settings.reduceTransparency;
   const light = p.scheme === 'light';
 

@@ -49,6 +49,7 @@ export function ModeButtons<V extends string>({
             accessibilityRole="radio"
             accessibilityLabel={o.label}
             accessibilityState={{ checked: on }}
+            aria-checked={on}
             style={({ pressed }) => ({
               flex: 1,
               minWidth: 0,

@@ -66,6 +66,7 @@ function RoomDetail({ room, onBack }: { room: Room; onBack?: () => void }) {
             }>
             Lights
           </SectionTitle>
+          <Enter index={2}>
           <Glass style={{ padding: 12 }}>
             <LightFaders
               ids={lightIds}
@@ -77,39 +78,47 @@ function RoomDetail({ room, onBack }: { room: Room; onBack?: () => void }) {
               bleed={12}
             />
           </Glass>
+          </Enter>
         </>
       )}
       {by('climate').length > 0 && (
         <>
           <SectionTitle>Climate</SectionTitle>
+          <Enter index={3}>
           <Glass style={{ paddingHorizontal: 16 }}>
             {by('climate').map((e) => <ClimateRow key={e.entity_id} entity={e} />)}
           </Glass>
+          </Enter>
         </>
       )}
       {(by('lock').length > 0 || by('cover').length > 0) && (
         <>
           <SectionTitle>Doors</SectionTitle>
+          <Enter index={4}>
           <Glass style={{ paddingHorizontal: 16 }}>
             {by('lock').map((e) => <LockRow key={e.entity_id} entity={e} />)}
             {by('cover').map((e) => <CoverRow key={e.entity_id} entity={e} />)}
           </Glass>
+          </Enter>
         </>
       )}
       {cameras.length > 0 && (
         <>
           <SectionTitle>Cameras</SectionTitle>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-            {cameras.map((c) => (
+            {cameras.map((c, i) => (
+              <Enter key={c.entity_id} index={5 + i} style={{ flexBasis: '47%', flexGrow: 1 }}>
               <Pressable
-                key={c.entity_id}
                 onPress={() => sheets.open({ kind: 'camera', entityId: c.entity_id })}
-                style={{ flexBasis: '47%', flexGrow: 1, aspectRatio: 16 / 10, borderRadius: 20, overflow: 'hidden' }}>
+                accessibilityRole="button"
+                accessibilityLabel={`${nameOf(c)} camera`}
+                style={{ aspectRatio: 16 / 10, borderRadius: 20, overflow: 'hidden' }}>
                 <CameraFeed entity={c} />
                 <FeedShade />
                 <LiveBadge />
                 <T v="body" style={{ position: 'absolute', left: 14, bottom: 12 }}>{nameOf(c)}</T>
               </Pressable>
+              </Enter>
             ))}
           </View>
         </>
@@ -139,6 +148,8 @@ function RoomCard({ room, active, onPress, grid, index = 0 }: { room: Room; acti
 
 export default function RoomsScreen() {
   const rooms = useRooms();
+  const sheets = useSheets();
+  const organize = <IconButton icon="pencil" onPress={() => sheets.open({ kind: 'rooms' })} accessibilityLabel="Organize rooms" accessibilityHint="Add rooms and move devices between them" />;
   const { isPhone } = useLayoutMetrics();
   const [selected, setSelected] = useState<string | null>(null);
   const room = rooms.find((r) => r.area_id === selected);
@@ -150,7 +161,7 @@ export default function RoomsScreen() {
           <RoomDetail room={room} onBack={() => setSelected(null)} />
         ) : (
           <>
-            <PageTitle title="Rooms" subtitle={`${rooms.length} rooms`} />
+            <PageTitle title="Rooms" subtitle={`${rooms.length} rooms`} right={organize} />
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
               {rooms.map((r, i) => <RoomCard grid index={i} key={r.area_id} room={r} onPress={() => setSelected(r.area_id)} />)}
             </View>
@@ -165,7 +176,7 @@ export default function RoomsScreen() {
     <View style={{ flex: 1, flexDirection: 'row' }}>
       <View style={{ width: 300 }}>
         <Screen>
-          <PageTitle title="Rooms" />
+          <PageTitle title="Rooms" right={organize} />
           <View style={{ gap: 10 }}>
             {rooms.map((r, i) => (
               <RoomCard index={i} key={r.area_id} room={r} active={r.area_id === current?.area_id} onPress={() => setSelected(r.area_id)} />
@@ -174,7 +185,7 @@ export default function RoomsScreen() {
         </Screen>
       </View>
       <View style={{ flex: 1 }}>
-        <Screen>{current ? <RoomDetail room={current} /> : <T v="caption">No rooms yet. Assign devices to areas in Home Assistant.</T>}</Screen>
+        <Screen>{current ? <RoomDetail room={current} /> : <T v="caption">No rooms yet. Tap the pencil to add rooms and put devices in them.</T>}</Screen>
       </View>
     </View>
   );

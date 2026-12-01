@@ -131,3 +131,69 @@ export function nextRun(s: Pick<Schedule, 'time' | 'days' | 'enabled'>, from: Da
   }
   return null;
 }
+
+export interface DaySegment {
+  /** minutes since midnight */
+  start: number;
+  end: number;
+  /** the schedule in effect (null = nothing scheduled yet; the thermostat keeps whatever it had) */
+  schedule: Schedule | null;
+}
+
+const minutesOf = (t: string) => {
+  const { h, m } = parseTime(t);
+  return h * 60 + m;
+};
+const runsOn = (s: Schedule, day: number) => s.days.length === 0 || s.days.includes(day);
+
+/**
+ * What the schedules do over one day (0 = Sunday): consecutive periods, each held by the
+ * schedule that last ran. The morning carries over whatever ran last on an earlier day.
+ */
+export function dayProfile(schedules: Schedule[], day: number): DaySegment[] {
+  const on = schedules.filter((s) => s.enabled);
+  const today = on.filter((s) => runsOn(s, day)).sort((a, b) => minutesOf(a.time) - minutesOf(b.time));
+  let carry: Schedule | null = null;
+  for (let back = 1; back <= 7 && !carry; back++) {
+    const d = (day - back + 7) % 7;
+    const prev = on.filter((s) => runsOn(s, d)).sort((a, b) => minutesOf(a.time) - minutesOf(b.time));
+    carry = prev[prev.length - 1] ?? null;
+  }
+  const out: DaySegment[] = [];
+  let cursor = 0;
+  let current = carry;
+  for (const s of today) {
+    const t = minutesOf(s.time);
+    if (t > cursor) out.push({ start: cursor, end: t, schedule: current });
+    cursor = t;
+    current = s;
+  }
+  out.push({ start: cursor, end: 24 * 60, schedule: current });
+  return out.filter((x) => x.end > x.start);
+}
+
+/**
+ * A typical day for a thermostat: comfortable when you wake and get home, saving energy while
+ * you're out and cooler at night (warmer when cooling). Returns new schedules to save.
+ */
+export function dailyPlan(base: { entityId: string; mode: string; comfort: number; days: number[]; idFor: (i: number) => string }): Schedule[] {
+  const cooling = base.mode === 'cool';
+  const away = cooling ? base.comfort + 6 : base.comfort - 6;
+  const night = cooling ? base.comfort + 3 : base.comfort - 4;
+  const steps: [string, string, number][] = [
+    ['Wake', '06:30', base.comfort],
+    ['Leave', '08:30', away],
+    ['Return', '17:30', base.comfort],
+    ['Sleep', '22:00', night],
+  ];
+  return steps.map(([name, time, temperature], i) => ({
+    id: base.idFor(i),
+    kind: 'climate',
+    entityId: base.entityId,
+    enabled: true,
+    time,
+    days: base.days,
+    name,
+    climate: { hvacMode: base.mode, temperature },
+  }));
+}

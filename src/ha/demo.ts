@@ -86,6 +86,7 @@ export function createDemoEntities(): HassEntities {
     entity('binary_sensor.porch_motion', 'off', { friendly_name: 'Porch Motion', device_class: 'motion' }),
     entity('binary_sensor.hallway_presence', 'off', { friendly_name: 'Hallway Presence', device_class: 'occupancy' }),
     entity('sensor.washer_status', 'running', { friendly_name: 'Washer', options: ['idle', 'running', 'rinsing', 'complete'] }),
+    entity('sensor.hub_last_recognized_face', 'unknown', { friendly_name: 'Hub camera last recognized face', icon: 'mdi:face-recognition' }),
     entity('sensor.indoor_temperature', '68', { friendly_name: 'Inside', unit_of_measurement: '°F', device_class: 'temperature' }),
   ];
   return Object.fromEntries(list.map((e) => [e.entity_id, e]));

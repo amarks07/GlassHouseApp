@@ -46,3 +46,27 @@ test('next run', () => {
   assert.equal(nextRun({ time: '09:00', days: [6], enabled: true }, from).getDay(), 6);
   assert.equal(nextRun({ time: '09:00', days: [], enabled: false }, from), null);
 });
+
+test('day profile carries the night over and splits the day', async () => {
+  const { dayProfile, dailyPlan } = await import('../src/automation/schedules.ts');
+  const plan = dailyPlan({ entityId: 'climate.t', mode: 'heat', comfort: 70, days: [1, 2, 3, 4, 5], idFor: (i) => `p${i}` });
+  assert.deepEqual(plan.map((s) => [s.name, s.time, s.climate.temperature]), [
+    ['Wake', '06:30', 70],
+    ['Leave', '08:30', 64],
+    ['Return', '17:30', 70],
+    ['Sleep', '22:00', 66],
+  ]);
+  const tue = dayProfile(plan, 2);
+  assert.deepEqual(tue.map((x) => [x.start, x.end, x.schedule?.name]), [
+    [0, 390, 'Sleep'],
+    [390, 510, 'Wake'],
+    [510, 1050, 'Leave'],
+    [1050, 1320, 'Return'],
+    [1320, 1440, 'Sleep'],
+  ]);
+  // Saturday: no plan that day, Friday night's Sleep holds all day
+  assert.deepEqual(dayProfile(plan, 6).map((x) => [x.start, x.end, x.schedule?.name]), [[0, 1440, 'Sleep']]);
+  assert.deepEqual(dayProfile([], 3), [{ start: 0, end: 1440, schedule: null }]);
+  const cool = dailyPlan({ entityId: 'c', mode: 'cool', comfort: 74, days: [], idFor: String });
+  assert.deepEqual(cool.map((s) => s.climate.temperature), [74, 80, 74, 77]);
+});

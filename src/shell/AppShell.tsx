@@ -11,7 +11,7 @@ import { RAIL_WIDTH, useLayoutMetrics } from '@/layout/useLayoutMetrics';
 import { useSettings, type Settings } from '@/state/settings';
 import { usePalette } from '@/state/theme';
 
-import { playEntry } from '@/components/Enter';
+import { playEntry, playExit } from '@/components/Enter';
 import { useDashboards } from '@/state/dashboards';
 
 import { ConnectionGate } from './ConnectionGate';
@@ -63,7 +63,7 @@ export function useVisibleTabs(): NavItem[] {
  * Phones: swipe sideways to move between tabs. On Home it first steps through
  * your dashboards (if dashboard swiping is on), then on to the next tab.
  */
-function TabSwipe({ tabs, current, onGo, children }: { tabs: NavItem[]; current: number; onGo: (href: string, swiped?: boolean) => void; children: ReactNode }) {
+function TabSwipe({ tabs, current, onGo, children }: { tabs: NavItem[]; current: number; onGo: (href: string, kind?: 'from-right' | 'from-left') => void; children: ReactNode }) {
   const { settings } = useSettings();
   const { dashboards, active, setActive } = useDashboards();
   const swipe = usePanGesture({
@@ -77,15 +77,14 @@ function TabSwipe({ tabs, current, onGo, children }: { tabs: NavItem[]; current:
       if (tabs[current]?.href === '/' && settings.swipeDashboards && dashboards.length > 1) {
         const di = dashboards.findIndex((d) => d.id === active.id) + dir;
         if (dashboards[di]) {
-          playEntry(kind);
-          return setActive(dashboards[di].id);
+          return playExit(kind, () => {
+            playEntry(kind);
+            setActive(dashboards[di].id);
+          });
         }
       }
       const next = tabs[current + dir];
-      if (next) {
-        playEntry(kind);
-        onGo(next.href, true);
-      }
+      if (next) onGo(next.href, kind);
     },
   });
   return (
@@ -116,11 +115,14 @@ export function AppShell() {
     .sort((a, b) => b.href.length - a.href.length)[0];
   const isActive = (href: string) => match?.href === href;
   const current = tabs.findIndex((t) => t.href === match?.href);
-  const go = (href: string, swiped = false) => {
+  // the current page animates out, then the next one animates in
+  const go = (href: string, kind: 'rise' | 'from-right' | 'from-left' = 'rise') => {
     if (isActive(href)) return;
     haptic('select');
-    if (!swiped) playEntry('rise');
-    router.navigate(href as never);
+    playExit(kind, () => {
+      playEntry(kind);
+      router.navigate(href as never);
+    });
   };
 
   const railItem = (n: (typeof tabs)[number]) => {
@@ -150,7 +152,7 @@ export function AppShell() {
               {tabs.filter((n) => n.href !== '/settings').map(railItem)}
             </ScrollView>
             {tabs.some((n) => n.href === '/settings') && (
-              <View style={{ paddingHorizontal: 8, paddingBottom: 10, paddingTop: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: p.border }}>
+              <View accessibilityRole="tablist" style={{ paddingHorizontal: 8, paddingBottom: 10, paddingTop: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: p.border }}>
                 {railItem(tabs.find((n) => n.href === '/settings')!)}
               </View>
             )}

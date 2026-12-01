@@ -3,6 +3,7 @@ import { View } from 'react-native';
 
 import { AppFrame } from '@/apps/AppFrame';
 import { T } from '@/components/controls';
+import { Enter } from '@/components/Enter';
 import { Glass } from '@/components/Glass';
 import { useLayoutMetrics } from '@/layout/useLayoutMetrics';
 import { useSettings } from '@/state/settings';
@@ -17,6 +18,7 @@ export default function AppScreen() {
 
   return (
     <View style={{ flex: 1, paddingTop: topInset + pad, paddingRight: pad + insets.right, paddingBottom: (isPhone ? 90 : pad) + insets.bottom, paddingLeft: pad, minHeight: height }}>
+      <Enter index={0} style={{ flex: 1 }}>
       <Glass radius={24} style={{ flex: 1 }}>
         {app ? (
           <AppFrame app={app} mode="tab" url={app.manifest.entry} />
@@ -27,6 +29,7 @@ export default function AppScreen() {
           </View>
         )}
       </Glass>
+      </Enter>
     </View>
   );
 }

@@ -3,7 +3,7 @@ import { useWindowDimensions, View } from 'react-native';
 import { GestureDetector, ScrollView, usePanGesture } from 'react-native-gesture-handler';
 
 import { Button, Chip, IconButton, T } from '@/components/controls';
-import { playEntry } from '@/components/Enter';
+import { Enter, playEntry, playExit } from '@/components/Enter';
 import { Glass } from '@/components/Glass';
 import { domainOf } from '@/ha/format';
 import { useAllEntities, useHass } from '@/ha/HomeAssistantProvider';
@@ -119,8 +119,11 @@ export default function HomeScreen() {
       if (Math.abs(e.translationX) < 80) return;
       const next = e.translationX < 0 ? index + 1 : index - 1;
       if (dashboards[next]) {
-        playEntry(e.translationX < 0 ? 'from-right' : 'from-left');
-        setActive(dashboards[next].id);
+        const k = e.translationX < 0 ? 'from-right' : 'from-left';
+        playExit(k, () => {
+          playEntry(k);
+          setActive(dashboards[next].id);
+        });
       }
     },
   });
@@ -167,7 +170,7 @@ export default function HomeScreen() {
       {!isPhone && dashboards.length > 1 && (
         <View style={{ flexDirection: 'row', gap: 8 }}>
           {dashboards.map((d) => (
-            <Chip key={d.id} label={d.name} active={d.id === active.id} onPress={() => (playEntry(dashboards.indexOf(d) > index ? 'from-right' : 'from-left'), setActive(d.id))} />
+            <Chip key={d.id} label={d.name} active={d.id === active.id} onPress={() => { const k = dashboards.indexOf(d) > index ? 'from-right' : 'from-left'; playExit(k, () => { playEntry(k); setActive(d.id); }); }} />
           ))}
         </View>
       )}
@@ -187,11 +190,11 @@ export default function HomeScreen() {
           paddingHorizontal: pad,
           paddingBottom: (isPhone ? TAB_BAR_HEIGHT + 30 : 32) + insets.bottom,
         }}>
-        {header}
+        <Enter index={0}>{header}</Enter>
         {isPhone && dashboards.length > 1 && !editing && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, marginBottom: 16 }}>
             {dashboards.map((d) => (
-              <Chip key={d.id} label={d.name} active={d.id === active.id} onPress={() => (playEntry(dashboards.indexOf(d) > index ? 'from-right' : 'from-left'), setActive(d.id))} />
+              <Chip key={d.id} label={d.name} active={d.id === active.id} onPress={() => { const k = dashboards.indexOf(d) > index ? 'from-right' : 'from-left'; playExit(k, () => { playEntry(k); setActive(d.id); }); }} />
             ))}
           </ScrollView>
         )}

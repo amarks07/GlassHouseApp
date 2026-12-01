@@ -92,6 +92,9 @@ export function PresenceEngine() {
   });
 
   const onPresence = useCallback(() => {
+    // walking up wakes the hub straight away — no tap needed
+    if (settings.wakeOnApproach) requestWake();
+    if (!settings.presenceChime) return;
     const now = Date.now();
     if (now - lastChime.current < settings.chimeCooldownMin * 60_000) return;
     const { notes, events: evs } = summary.current;
@@ -108,7 +111,8 @@ export function PresenceEngine() {
   }, [settings, sheets]);
 
   // Home Assistant sensor as the trigger
-  const sensor = settings.presenceChime && settings.presenceSource === 'sensor' ? settings.presenceSensor : '';
+  const watching = settings.presenceChime || settings.wakeOnApproach;
+  const sensor = watching && settings.presenceSource === 'sensor' ? settings.presenceSensor : '';
   useEffect(() => {
     if (!sensor) return;
     let prev = store.getAll()[sensor]?.state;
@@ -121,7 +125,7 @@ export function PresenceEngine() {
     });
   }, [sensor, store, onPresence]);
 
-  if (!settings.presenceChime || settings.presenceSource !== 'camera') return null;
+  if (!watching || settings.presenceSource !== 'camera') return null;
   return <CameraMotion sensitivity={settings.presenceSensitivity} onMotion={onPresence} />;
 }
 

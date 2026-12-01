@@ -15,6 +15,7 @@ import { Screensaver, useIdleScreensaver } from '@/shell/Screensaver';
 import { SystemEffects } from '@/shell/SystemEffects';
 import { AlertsEngine, PresenceEngine } from '@/alerts/engines';
 import { NotificationsFeed } from '@/alerts/seen';
+import { PersonThemeEngine } from '@/people/PersonThemeEngine';
 import { Onboarding } from '@/shell/Onboarding';
 import { SheetHost } from '@/sheets/SheetHost';
 import { DashboardsProvider } from '@/state/dashboards';
@@ -66,6 +67,7 @@ function Root() {
                 <AppShell />
                 <AlertsEngine />
                 <PresenceEngine />
+                <PersonThemeEngine asleep={asleep} />
               </SheetHost>
             </Animated.View>
             <NotificationsFeed />

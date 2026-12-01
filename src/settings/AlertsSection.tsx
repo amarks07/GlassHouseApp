@@ -202,13 +202,14 @@ export function AlertsSection() {
         )}
       </Card>
 
-      <Card title="Welcome chime">
+      <Card title="Walk-up: wake and welcome chime">
         <T v="caption" style={{ fontSize: 13.5 }}>
           {isPhone ? 'Made for a wall tablet running Glass House as the hub. ' : ''}
-          When someone walks by or up to the hub the screen wakes and chimes — whether it was asleep or not. If there are notifications or today&apos;s events nobody has looked at yet, it also shows what&apos;s waiting.
+          When someone walks up, the screen wakes by itself — no tap needed. It can also chime, and if there are notifications or today&apos;s events nobody has looked at yet, show what&apos;s waiting.
         </T>
-        <Row first title="Chime when someone walks up" right={<Toggle value={settings.presenceChime} onChange={(v) => update({ presenceChime: v })} />} />
-        {settings.presenceChime && (
+        <Row first title="Wake when someone walks up" hint="Leaves the screensaver as soon as someone is in front of the hub" right={<Toggle value={settings.wakeOnApproach} onChange={(v) => update({ wakeOnApproach: v })} />} />
+        <Row title="Chime when someone walks up" right={<Toggle value={settings.presenceChime} onChange={(v) => update({ presenceChime: v })} />} />
+        {(settings.presenceChime || settings.wakeOnApproach) && (
           <>
             <Row
               title="Notice people with"
@@ -255,6 +256,8 @@ export function AlertsSection() {
                 </View>
               </>
             )}
+            {settings.presenceChime && (
+            <>
             <Row
               title="Chime for anyone walking by"
               hint={settings.chimeOnWalkBy ? 'A greeting chime every time, even with nothing waiting' : 'Only chime when something is waiting'}
@@ -279,6 +282,8 @@ export function AlertsSection() {
                 />
               }
             />
+            </>
+            )}
           </>
         )}
       </Card>

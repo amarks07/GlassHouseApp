@@ -297,6 +297,12 @@ export function Slider({
     accessibilityLabel: a11yLabel ?? label,
     accessibilityValue: { min: 0, max: 100, now: Math.round(local * 100), text: pct },
     accessibilityState: { disabled: !!disabled },
+    // web needs the ARIA attributes spelled out
+    'aria-label': a11yLabel ?? label,
+    'aria-valuemin': 0,
+    'aria-valuemax': 100,
+    'aria-valuenow': Math.round(local * 100),
+    'aria-valuetext': pct,
     accessibilityActions: [{ name: 'increment' as const }, { name: 'decrement' as const }],
     onAccessibilityAction: (e: { nativeEvent: { actionName: string } }) => {
       if (disabled) return;
@@ -442,6 +448,7 @@ export function IconButton({
   tint,
   color,
   accessibilityLabel,
+  accessibilityHint,
 }: {
   icon: IconName;
   onPress?: () => void;
@@ -449,6 +456,7 @@ export function IconButton({
   tint?: string;
   color?: string;
   accessibilityLabel?: string;
+  accessibilityHint?: string;
 }) {
   const haptic = useHaptic();
   const p = usePalette();
@@ -459,6 +467,7 @@ export function IconButton({
   return (
     <Pressable
       accessibilityLabel={accessibilityLabel}
+      accessibilityHint={accessibilityHint}
       accessibilityRole="button"
       accessibilityState={{ disabled }}
       disabled={disabled}

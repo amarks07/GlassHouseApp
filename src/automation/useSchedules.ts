@@ -51,6 +51,21 @@ export function useSchedules(kind: ScheduleKind, entityId: string | undefined) {
     busy,
     synced: live,
     save: (s: Schedule) => run([...all.filter((x) => x.id !== s.id), s], s),
+    /** add several at once (a daily plan) */
+    saveMany: async (items: Schedule[]) => {
+      setBusy(true);
+      setError(null);
+      try {
+        for (const s of items) await sync(s);
+        update({ schedules: [...all.filter((x) => !items.some((i) => i.id === x.id)), ...items] });
+        return true;
+      } catch (e) {
+        setError(e instanceof Error ? e.message : String(e));
+        return false;
+      } finally {
+        setBusy(false);
+      }
+    },
     toggle: (s: Schedule, enabled: boolean) => run(all.map((x) => (x.id === s.id ? { ...s, enabled } : x)), { ...s, enabled }),
     remove: (s: Schedule) => run(all.filter((x) => x.id !== s.id), null, automationId(s)),
   };

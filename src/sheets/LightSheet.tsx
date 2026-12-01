@@ -117,6 +117,7 @@ export function LightSheet({
 
   const brightness = (
     <Slider
+      a11yLabel={`${title ?? 'Lights'} brightness`}
       fill
       vertical
       disabled={!canDim}
@@ -150,6 +151,7 @@ export function LightSheet({
             <T v="label">{kelvin}K</T>
           </View>
           <Slider
+            a11yLabel="Color temperature"
             value={(kelvin - minK) / (maxK - minK)}
             thickness={14}
             trackColors={[kelvinToHex(minK), kelvinToHex((minK + maxK) / 2), kelvinToHex(maxK)]}

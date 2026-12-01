@@ -55,6 +55,7 @@ export function LightTile({ config, w, h, editing }: WidgetProps) {
   const brightness = (thick: number, vertical = false, flex?: boolean) =>
     dimmable && (
       <Slider
+        a11yLabel={`${name} brightness`}
         fill
         vertical={vertical}
         value={pct / 100}

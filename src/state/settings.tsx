@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 
 import type { AlertRule } from '@/alerts/rules';
 import type { Schedule } from '@/automation/schedules';
+import type { PersonProfile } from '@/people/match';
 import type { InstalledApp } from '@/apps/manifest';
 import type { GlassStyle, ThemeMode } from '@/theme';
 import { DEFAULT_COLUMNS, MAX_COLUMNS, MIN_COLUMNS } from '@/layout/engine';
@@ -100,6 +101,13 @@ export interface Settings {
   alertRules: AlertRule[];
   /** alarm + thermostat schedules (mirrored to Home Assistant automations) */
   schedules: Schedule[];
+  // People: switch the look when Home Assistant's face recognition sees someone at the hub
+  personThemesEnabled: boolean;
+  /** sensor / image_processing entity that reports who was recognized */
+  faceEntity: string;
+  personThemes: PersonProfile[];
+  /** wake from the screensaver as soon as someone walks up (no tap needed) */
+  wakeOnApproach: boolean;
   // Presence chime (hub): chime when someone walks up and there's something unseen
   presenceChime: boolean;
   presenceSource: 'camera' | 'sensor';
@@ -161,6 +169,10 @@ export const defaultSettings: Settings = {
   cameraOrder: [],
   alertRules: [],
   schedules: [],
+  personThemesEnabled: false,
+  faceEntity: '',
+  personThemes: [],
+  wakeOnApproach: true,
   presenceChime: false,
   presenceSource: 'camera',
   presenceSensor: '',

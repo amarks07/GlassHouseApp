@@ -146,7 +146,7 @@ export function HomeAssistantProvider({ children }: { children: ReactNode }) {
         c.addEventListener('ready', () => set('connected'));
         c.addEventListener('disconnected', () => set('connecting'));
         set('connected');
-        loadAreas(c, store).catch(() => {});
+        loadAreas((m) => c.sendMessagePromise(m as never), store).catch(() => {});
       } catch (err) {
         set('error', describeError(err, haUrl));
         // keep trying in the background (a rejected token won't fix itself, so don't hammer it)
@@ -275,21 +275,26 @@ export function HomeAssistantProvider({ children }: { children: ReactNode }) {
   return <HaContext.Provider value={value}>{children}</HaContext.Provider>;
 }
 
-async function loadAreas(conn: Connection, store: EntityStore) {
+type Send = <T>(msg: Record<string, unknown>) => Promise<T>;
+
+/** Rooms come from Home Assistant's area, device and entity registries. */
+export async function loadAreas(send: Send, store: EntityStore) {
   const [areas, devices, entities] = await Promise.all([
-    conn.sendMessagePromise<Area[]>({ type: 'config/area_registry/list' }),
-    conn.sendMessagePromise<{ id: string; area_id: string | null }[]>({ type: 'config/device_registry/list' }),
-    conn.sendMessagePromise<{ entity_id: string; area_id: string | null; device_id: string | null }[]>({
-      type: 'config/entity_registry/list',
-    }),
+    send<Area[]>({ type: 'config/area_registry/list' }),
+    send<{ id: string; area_id: string | null }[]>({ type: 'config/device_registry/list' }),
+    send<{ entity_id: string; area_id: string | null; device_id: string | null }[]>({ type: 'config/entity_registry/list' }),
   ]);
   const deviceArea = new Map(devices.map((d) => [d.id, d.area_id]));
   const entityAreas: Record<string, string> = {};
+  const entityDevice: Record<string, string> = {};
+  const entityOverride: Record<string, true> = {};
   for (const e of entities) {
     const area = e.area_id ?? (e.device_id ? deviceArea.get(e.device_id) : null);
     if (area) entityAreas[e.entity_id] = area;
+    if (e.device_id) entityDevice[e.entity_id] = e.device_id;
+    if (e.area_id) entityOverride[e.entity_id] = true;
   }
-  store.setAreas(areas, entityAreas);
+  store.setAreas(areas, entityAreas, entityDevice, entityOverride);
 }
 
 export function useHass(): HaContextValue {

@@ -1,7 +1,9 @@
 import type { HassEntity } from 'home-assistant-js-websocket';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
-import { describeAction } from '@/automation/schedules';
+import { dailyPlan, dayProfile, describeAction, formatTime, type Schedule } from '@/automation/schedules';
+import { newScheduleId } from '@/automation/useSchedules';
+import { useState } from 'react';
 import { Bubble, Chip, IconButton, T, Toggle } from '@/components/controls';
 import { ModeButtons } from '@/components/ModeButtons';
 import { ScheduleList } from '@/components/ScheduleList';
@@ -14,6 +16,78 @@ import { usePalette } from '@/state/theme';
 import { climateStatus, DEFAULT_CLIMATE_CONTROLS, fanModes, fanOptions, hvacColor, hvacModes, hvacOptions, isRange, presetLabel, presetModes } from '@/widgets/climate';
 
 type Controls = NonNullable<WidgetConfig['climateControls']>;
+
+const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+function segTemp(s: Schedule | null): string {
+  const c = s?.climate;
+  if (!c) return '';
+  if (c.hvacMode === 'off') return 'Off';
+  if (c.low !== undefined && c.high !== undefined) return `${c.low}–${c.high}°`;
+  return c.temperature !== undefined ? `${c.temperature}°` : '';
+}
+
+/** One day's temperatures as a bar: each period is as wide as it lasts, warmer = more orange. */
+function DayTimeline({ schedules }: { schedules: Schedule[] }) {
+  const p = usePalette();
+  const [day, setDay] = useState(() => new Date().getDay());
+  const segs = dayProfile(schedules, day);
+  const temps = schedules.map((s) => s.climate?.temperature ?? s.climate?.low).filter((t): t is number => t !== undefined);
+  const lo = Math.min(...temps, 60);
+  const hi = Math.max(...temps, 76);
+  const color = (s: Schedule | null) => {
+    const t = s?.climate?.temperature ?? s?.climate?.low;
+    if (!s || t === undefined || s.climate?.hvacMode === 'off') return p.track;
+    const k = (t - lo) / Math.max(1, hi - lo);
+    // cool blue → warm orange
+    const r = Math.round(40 + k * 190);
+    const g = Math.round(110 + (1 - Math.abs(k - 0.5) * 2) * 40);
+    const b = Math.round(220 - k * 170);
+    return `rgb(${r},${g},${b})`;
+  };
+  if (schedules.length === 0) return null;
+  return (
+    <View style={{ gap: 8, marginBottom: 6 }}>
+      <View style={{ flexDirection: 'row', gap: 4 }} accessibilityRole="tablist" accessibilityLabel="Day to show">
+        {DAY_LETTERS.map((l, i) => (
+          <Pressable
+            key={i}
+            onPress={() => setDay(i)}
+            accessibilityRole="tab"
+            accessibilityLabel={DAY_NAMES[i]}
+            accessibilityState={{ selected: day === i }}
+            style={{ flex: 1, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: day === i ? p.selected : 'transparent' }}>
+            <T v="label" style={{ color: day === i ? p.onSelected : p.text }}>{l}</T>
+          </Pressable>
+        ))}
+      </View>
+      <View
+        style={{ flexDirection: 'row', height: 46, borderRadius: 14, overflow: 'hidden', backgroundColor: p.track }}
+        accessible
+        accessibilityLabel={`${DAY_NAMES[day]}: ${segs
+          .map((x) => `from ${formatTime(`${Math.floor(x.start / 60)}:${x.start % 60}`)} ${x.schedule ? segTemp(x.schedule) : 'no change'}`)
+          .join(', ')}`}>
+        {segs.map((x) => (
+          <View
+            key={x.start}
+            style={{ flex: x.end - x.start, backgroundColor: color(x.schedule), alignItems: 'center', justifyContent: 'center', borderRightWidth: 1, borderRightColor: 'rgba(0,0,0,0.25)' }}>
+            {x.end - x.start >= 90 && (
+              <T v="label" media numberOfLines={1} style={{ fontSize: 12, textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 3 }}>
+                {segTemp(x.schedule)}
+              </T>
+            )}
+          </View>
+        ))}
+      </View>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+        {['12a', '6a', '12p', '6p', '12a'].map((h, i) => (
+          <T key={i} v="caption" style={{ fontSize: 11 }}>{h}</T>
+        ))}
+      </View>
+    </View>
+  );
+}
 
 /** − 68° + : one setpoint with big steppers */
 export function Setpoint({ label, value, onChange, step, min, max, big }: { label: string; value: number; onChange: (v: number) => void; step: number; min: number; max: number; big?: boolean }) {
@@ -109,7 +183,27 @@ export function ThermostatSheet({ entityId, widgetId, onClose }: { entityId: str
     <View style={{ gap: 20 }}>
       <View style={{ gap: 10 }}>
         <T v="heading">Schedule</T>
+        <T v="caption">Set different temperatures through the day — each time below changes the thermostat until the next one.</T>
         <ScheduleList
+          header={(list) => <DayTimeline schedules={list} />}
+          plans={
+            hvacModes(e).some((m) => m === 'heat' || m === 'cool')
+              ? [
+                  {
+                    label: 'Add a weekday plan (wake, away, home, sleep)',
+                    icon: 'sparkles',
+                    make: () =>
+                      dailyPlan({
+                        entityId,
+                        mode: e?.state === 'cool' ? 'cool' : 'heat',
+                        comfort: range ? (e?.state === 'cool' ? high : low) : target,
+                        days: [1, 2, 3, 4, 5],
+                        idFor: () => newScheduleId(),
+                      }),
+                  },
+                ]
+              : undefined
+          }
           kind="climate"
           entityId={entityId}
           unit={unit}

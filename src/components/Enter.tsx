@@ -10,12 +10,23 @@ import { AccessibilityInfo, Animated, Easing, Platform, type StyleProp, type Vie
  */
 export type EntryKind = 'rise' | 'from-right' | 'from-left';
 
-let entry: { kind: EntryKind; seq: number } = { kind: 'rise', seq: 0 };
+let entry: { kind: EntryKind; seq: number; out?: boolean } = { kind: 'rise', seq: 0 };
 const listeners = new Set<() => void>();
 export function playEntry(kind: EntryKind) {
   entry = { kind, seq: entry.seq + 1 };
   listeners.forEach((l) => l());
 }
+
+/**
+ * Leaving a page: everything wrapped in <Enter> fades out (and slides away from the direction
+ * of travel), then `then` runs — usually the navigation, which plays the next page's entry.
+ */
+export function playExit(kind: EntryKind, then: () => void) {
+  entry = { kind, seq: entry.seq + 1, out: true };
+  listeners.forEach((l) => l());
+  setTimeout(then, reduceMotion ? 60 : EXIT_MS);
+}
+const EXIT_MS = 170;
 const subscribe = (l: () => void) => {
   listeners.add(l);
   return () => {
@@ -43,6 +54,17 @@ export function Enter({ index = 0, children, style }: { index?: number; children
 
   useEffect(() => {
     const index = order.current;
+    if (e.out) {
+      const out = Animated.timing(v, {
+        toValue: 0,
+        duration: reduceMotion ? 60 : EXIT_MS - 30,
+        delay: reduceMotion ? 0 : Math.min(index * 12, 40),
+        easing: Easing.in(Easing.quad),
+        useNativeDriver: native,
+      });
+      out.start();
+      return () => out.stop();
+    }
     v.setValue(0);
     const anim = Animated.timing(v, {
       toValue: 1,
@@ -54,14 +76,15 @@ export function Enter({ index = 0, children, style }: { index?: number; children
     });
     anim.start();
     return () => anim.stop();
-  }, [e.seq, e.kind, v]);
+  }, [e.seq, e.kind, e.out, v]);
 
-  const dx = e.kind === 'from-right' ? 70 : e.kind === 'from-left' ? -70 : 0;
+  // entering: come from the side you're travelling toward; leaving: drift out the other way
+  const dx = e.out ? (e.kind === 'from-right' ? -50 : e.kind === 'from-left' ? 50 : 0) : e.kind === 'from-right' ? 70 : e.kind === 'from-left' ? -70 : 0;
   const motion = reduceMotion
     ? []
     : [
         { translateX: v.interpolate({ inputRange: [0, 1], outputRange: [dx, 0] }) },
-        { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [e.kind === 'rise' ? 22 : 0, 0] }) },
+        { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [e.kind === 'rise' ? (e.out ? -10 : 22) : 0, 0] }) },
         { scale: v.interpolate({ inputRange: [0, 1], outputRange: [e.kind === 'rise' ? 0.96 : 0.98, 1] }) },
       ];
   return <Animated.View style={[style, { opacity: v, transform: motion }]}>{children}</Animated.View>;

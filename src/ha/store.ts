@@ -17,6 +17,10 @@ export class EntityStore {
   private listeners = new Set<Listener>();
   areas: Area[] = [];
   entityAreas: Record<string, string> = {};
+  /** entity → device (for moving a whole device between rooms) */
+  entityDevice: Record<string, string> = {};
+  /** entities whose room is set on the entity itself rather than inherited from its device */
+  entityOverride: Record<string, true> = {};
   /** true once the first full entity list has arrived */
   loaded = false;
   /** entities with a service call in flight → last_updated when the call was made */
@@ -88,9 +92,11 @@ export class EntityStore {
     }
   }
 
-  setAreas(areas: Area[], entityAreas: Record<string, string>) {
+  setAreas(areas: Area[], entityAreas: Record<string, string>, entityDevice: Record<string, string> = this.entityDevice, entityOverride: Record<string, true> = this.entityOverride) {
     this.areas = areas;
     this.entityAreas = entityAreas;
+    this.entityDevice = entityDevice;
+    this.entityOverride = entityOverride;
     this.emit();
   }
 
