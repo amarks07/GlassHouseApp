@@ -54,6 +54,19 @@ Design mockups: [Figma](https://www.figma.com/design/ZqFOnp08ueWhTBQcE58bcA)
 - **Sensible defaults per device.** Tablets and desktops start as a hub (fullscreen, keep awake, screensaver after 5 minutes); phones start with the status bar visible, normal sleep and no screensaver.
 - **Demo mode** with a sample house, so you can try everything before connecting a server.
 
+## Accessibility
+
+Glass House aims for WCAG 2.2 AA in both light and dark mode:
+
+- Screen-reader labels, roles and states on every control
+- Touch targets of at least 44–48dp
+- Headings for page titles
+- Text that scales with the system font size
+- Button colors checked for contrast
+- Motion that follows the system's reduce-motion setting
+
+`design/a11y-audit.py` runs axe-core against every screen of the web build at phone and wall sizes, plus a touch-target check. Run it after UI changes.
+
 ## Run it
 
 ```bash

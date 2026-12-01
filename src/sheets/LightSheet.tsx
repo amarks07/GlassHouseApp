@@ -100,7 +100,7 @@ export function LightSheet({
         <T v="title" numberOfLines={1}>{headerName}</T>
         <T v="caption" numberOfLines={1}>{headerSub}</T>
       </View>
-      <Toggle value={anyOn} onChange={(v) => callService('light', v ? 'turn_on' : 'turn_off', { entity_id: target })} />
+      <Toggle label={headerName} value={anyOn} onChange={(v) => callService('light', v ? 'turn_on' : 'turn_off', { entity_id: target })} />
       <IconButton icon="x" size={38} onPress={onClose} accessibilityLabel="Close" />
     </View>
   );
@@ -198,7 +198,7 @@ export function LightSheet({
                 <T v="body" numberOfLines={1}>{nameOf(l, id)}</T>
                 <T v="caption" numberOfLines={1}>{lightSummary(l)}</T>
               </View>
-              <Toggle value={on} scale={0.85} onChange={(v) => callService('light', v ? 'turn_on' : 'turn_off', { entity_id: id })} />
+              <Toggle label={nameOf(l, id)} value={on} scale={0.85} onChange={(v) => callService('light', v ? 'turn_on' : 'turn_off', { entity_id: id })} />
             </View>
             {supportsBrightness(l) && (
               <Slider

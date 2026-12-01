@@ -10,6 +10,9 @@ export const colors = {
   orange: '#ff9f0a',
   red: '#ff453a',
   blue: '#0a84ff',
+  /** button fills that keep white text at WCAG AA (≥ 4.5:1) */
+  blueStrong: '#0060df',
+  redStrong: '#d70015',
   warm: '#ffcf7a',
   warmIcon: '#5a3a00',
   heat: '#ff7a45',

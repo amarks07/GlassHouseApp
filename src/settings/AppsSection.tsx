@@ -181,6 +181,7 @@ export function AppsSection() {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <Icon name={iconForMdi(panel.icon)} size={18} color={p.iconDim} />
                 <Toggle
+                  label={`Pin ${panel.title} as a tab`}
                   value={pinned(panel.urlPath)}
                   onChange={(v) =>
                     update({

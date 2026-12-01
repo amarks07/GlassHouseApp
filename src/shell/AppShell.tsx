@@ -139,6 +139,7 @@ export function AppShell() {
                     accessibilityRole="tab"
                     accessibilityLabel={n.label}
                     accessibilityState={{ selected: on }}
+                    aria-selected={on}
                     style={[styles.railItem, { height: big ? 76 : 66 }, on && { backgroundColor: activeBg }]}>
                     <Icon name={n.icon} size={big ? 26 : 23} color={on ? p.icon : p.iconDim} />
                     <T v="label" numberOfLines={1} maxFontSizeMultiplier={1.3} style={{ fontSize: 10.5, opacity: on ? 1 : 0.8, maxWidth: RAIL_WIDTH - 30 }}>{n.label}</T>
@@ -159,7 +160,8 @@ export function AppShell() {
         {page}
       </TabSwipe>
       <View pointerEvents="box-none" style={[styles.tabWrap, { bottom: Math.max(insets.bottom, 10) }]}>
-        <Glass radius={34} style={[styles.tabBar, { height: big ? 78 : TAB_BAR_HEIGHT }]}>
+        <Glass radius={34} style={{ height: big ? 78 : TAB_BAR_HEIGHT }}>
+          <View accessibilityRole="tablist" style={[styles.tabBar, { flex: 1 }]}>
           {tabs.map((n) => {
             const on = isActive(n.href);
             return (
@@ -169,12 +171,14 @@ export function AppShell() {
                 accessibilityRole="tab"
                 accessibilityLabel={n.label}
                 accessibilityState={{ selected: on }}
+                aria-selected={on}
                 style={[styles.tabItem, on && { backgroundColor: activeBg }]}>
                 <Icon name={n.icon} size={big ? 26 : 23} color={on ? p.icon : p.iconDim} />
                 <T v="label" numberOfLines={1} maxFontSizeMultiplier={1.2} style={{ fontSize: 10, opacity: on ? 1 : 0.8 }}>{n.label}</T>
               </Pressable>
             );
           })}
+          </View>
         </Glass>
       </View>
     </View>

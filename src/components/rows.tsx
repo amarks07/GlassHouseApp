@@ -28,7 +28,7 @@ export function LightRow({ entity, onPress }: { entity: HassEntity; onPress?: ()
           <T v="body" numberOfLines={1}>{nameOf(entity)}</T>
           <T v="caption" numberOfLines={1}>{lightSummary(entity)}</T>
         </View>
-        <Toggle value={on} onChange={(v) => callService('light', v ? 'turn_on' : 'turn_off', { entity_id: id })} />
+        <Toggle label={nameOf(entity)} value={on} onChange={(v) => callService('light', v ? 'turn_on' : 'turn_off', { entity_id: id })} />
       </View>
       {supportsBrightness(entity) && (
         <Slider

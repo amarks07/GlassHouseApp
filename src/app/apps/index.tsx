@@ -19,7 +19,7 @@ function Tile({ index, label, sub, icon, onPress }: { index: number; label: stri
   const { isPhone } = useLayoutMetrics();
   return (
     <Enter index={index} style={{ flexBasis: isPhone ? '47%' : 200, flexGrow: isPhone ? 1 : 0 }}>
-      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${label}, ${sub}`}>
+      <Pressable onPress={onPress} accessibilityRole="button">
         <Glass radius={24} style={{ padding: 16, minHeight: 132, gap: 10 }}>
           {icon}
           <View style={{ flex: 1 }} />

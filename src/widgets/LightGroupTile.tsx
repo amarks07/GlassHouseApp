@@ -82,7 +82,7 @@ function LightListRow({
         <T v="label" numberOfLines={1}>{nameOf(light, id)}</T>
         <T v="caption" numberOfLines={1} style={{ fontSize: 11.5 }}>{lightSummary(light)}</T>
       </View>
-      <Toggle value={on} scale={0.8} onChange={onToggle} />
+      <Toggle label={nameOf(light, id)} value={on} scale={0.8} onChange={onToggle} />
     </Pressable>
   );
 }

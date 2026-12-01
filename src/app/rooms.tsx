@@ -114,10 +114,9 @@ function RoomDetail({ room, onBack }: { room: Room; onBack?: () => void }) {
 }
 
 function RoomCard({ room, active, onPress, grid, index = 0 }: { room: Room; active?: boolean; onPress: () => void; grid?: boolean; index?: number }) {
-  const lights = room.lights.length ? `${room.lightsOn} of ${room.lights.length} lights on` : `${room.entities.length} devices`;
   return (
     <Enter index={index} style={grid ? { flexBasis: '47%', flexGrow: 1 } : undefined}>
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${room.name}, ${lights}`} accessibilityState={{ selected: !!active }}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!active }}>
       <Glass active={active} radius={22} style={{ padding: 16, minHeight: 96, gap: 6 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <T v="heading" dark={active} numberOfLines={1}>{room.name}</T>

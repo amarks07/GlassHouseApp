@@ -245,7 +245,7 @@ export function EntityTile({ config, editing, w, h }: WidgetProps) {
     <TileShell editing={editing} active={toggleable && on} onPress={toggleable ? toggle : undefined}>
       <View style={styles.between}>
         <Bubble icon={config.icon ?? (domain === 'fan' ? 'fan' : domain === 'sensor' ? 'zap' : 'grid')} color={on ? colors.warm : undefined} iconColor={on ? colors.warmIcon : undefined} loading={pending} />
-        {toggleable && <Toggle value={on} onChange={toggle} scale={0.9} />}
+        {toggleable && <Toggle label={config.title ?? nameOf(e, config.entityId)} value={on} onChange={toggle} scale={0.9} />}
       </View>
       <View style={styles.grow} />
       <T v="body" dark={toggleable && on} numberOfLines={1}>{config.title ?? nameOf(e, config.entityId)}</T>

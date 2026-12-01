@@ -497,7 +497,7 @@ function GarageSection() {
           first
           title="Open and close the garage by location"
           hint="Works in the background, even when the app is closed. Needs location set to “Allow all the time”."
-          right={busy === 'perm' ? <Spinner /> : <Toggle value={settings.garageAutoEnabled} onChange={enable} />}
+          right={busy === 'perm' ? <Spinner /> : <Toggle label="Open and close the garage by location" value={settings.garageAutoEnabled} onChange={enable} />}
         />
         {settings.garageAutoEnabled && (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6 }}>
@@ -656,7 +656,7 @@ function CalendarSection() {
                   </T>
                 </View>
                 <T v="caption">Show</T>
-                <Toggle value={!c.hidden} onChange={(v) => setPref(c.id, { hidden: !v })} />
+                <Toggle label={`Show ${c.name}`} value={!c.hidden} onChange={(v) => setPref(c.id, { hidden: !v })} />
               </View>
               <TextInput
                 value={settings.calendarPrefs[c.id]?.label ?? ''}
@@ -732,7 +732,7 @@ function TabsSection() {
           {t.href === '/settings' ? (
             <View style={{ width: 52 }} />
           ) : (
-            <Toggle value={!t.hidden} onChange={(v) => toggle(t.href, v)} />
+            <Toggle label={`Show ${t.label} tab`} value={!t.hidden} onChange={(v) => toggle(t.href, v)} />
           )}
         </View>
       ))}

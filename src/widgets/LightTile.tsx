@@ -42,8 +42,9 @@ export function LightTile({ config, w, h, editing }: WidgetProps) {
       {LIGHT_PRESETS.slice(0, count).map((preset) => (
         <Pressable
           key={preset.color}
-          hitSlop={6}
-          accessibilityLabel={preset.label}
+          hitSlop={11}
+          accessibilityRole="button"
+          accessibilityLabel={`Set to ${preset.label}`}
           onPress={() => config.entityId && callService('light', 'turn_on', { entity_id: config.entityId, ...preset.data })}
           style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: preset.color, borderWidth: 2, borderColor: 'rgba(255,255,255,0.9)' }}
         />
@@ -82,7 +83,7 @@ export function LightTile({ config, w, h, editing }: WidgetProps) {
       <>
         <View style={styles.between}>
           {bubble}
-          <Toggle value={on} onChange={toggle} loading={pending} />
+          <Toggle label={name} value={on} onChange={toggle} loading={pending} />
         </View>
         <View style={styles.grow} />
         <T v="body" dark={on} numberOfLines={1}>{name}</T>
@@ -101,7 +102,7 @@ export function LightTile({ config, w, h, editing }: WidgetProps) {
         <View style={{ flex: 1, justifyContent: 'center', gap: 4 }}>
           <View style={styles.between}>
             <T v="caption" dark={on}>Brightness {pct}%</T>
-            <Toggle value={on} onChange={toggle} scale={0.85} />
+            <Toggle label={name} value={on} onChange={toggle} scale={0.85} />
           </View>
           {brightness(30)}
           {swatches(6)}
@@ -113,7 +114,7 @@ export function LightTile({ config, w, h, editing }: WidgetProps) {
       <>
         <View style={styles.between}>
           {bubble}
-          <Toggle value={on} onChange={toggle} />
+          <Toggle label={name} value={on} onChange={toggle} />
         </View>
         <T v="heading" dark={on} numberOfLines={1} style={{ marginTop: 10 }}>{name}</T>
         <T v="caption" dark={on} numberOfLines={1}>{summary}</T>
@@ -126,7 +127,7 @@ export function LightTile({ config, w, h, editing }: WidgetProps) {
       <>
         <View style={styles.between}>
           {bubble}
-          <Toggle value={on} onChange={toggle} />
+          <Toggle label={name} value={on} onChange={toggle} />
         </View>
         <View style={styles.grow} />
         <T v="heading" dark={on} numberOfLines={1}>{name}</T>

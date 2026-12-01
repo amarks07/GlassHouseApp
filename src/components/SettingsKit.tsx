@@ -1,7 +1,7 @@
-import type { ReactNode } from 'react';
+import { cloneElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 import { View } from 'react-native';
 
-import { T } from './controls';
+import { T, Toggle } from './controls';
 import { Glass } from './Glass';
 import { Divider } from './rows';
 
@@ -16,7 +16,12 @@ export function Card({ title, children }: { title?: string; children: ReactNode 
   );
 }
 
-export function Row({ title, hint, right, first, stack }: { title: string; hint?: string; right: ReactNode; first?: boolean; stack?: boolean }) {
+export function Row({ title, hint, right: rawRight, first, stack }: { title: string; hint?: string; right: ReactNode; first?: boolean; stack?: boolean }) {
+  // a switch in a row is named by the row's title for screen readers
+  const right =
+    isValidElement(rawRight) && rawRight.type === Toggle && !(rawRight.props as { label?: string }).label
+      ? cloneElement(rawRight as ReactElement<{ label?: string }>, { label: title })
+      : rawRight;
   const text = (
     <View style={{ flex: stack ? undefined : 1 }}>
       <T v="body">{title}</T>

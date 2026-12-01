@@ -126,7 +126,7 @@ export function NewEventSheet({ date, onClose }: { date?: string; onClose: () =>
 
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <T v="body" style={{ flex: 1 }}>All day</T>
-        <Toggle value={allDay} onChange={setAllDay} />
+        <Toggle label="All day" value={allDay} onChange={setAllDay} />
       </View>
 
       <Stepper

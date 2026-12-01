@@ -178,7 +178,7 @@ export function AlertsSection() {
                   <T v="body">{r.name}</T>
                   <T v="caption">{describeRule(r, all)}</T>
                 </Pressable>
-                <Toggle value={r.enabled} onChange={(v) => update({ alertRules: rules.map((x) => (x.id === r.id ? { ...x, enabled: v } : x)) })} />
+                <Toggle label={`${r.name} enabled`} value={r.enabled} onChange={(v) => update({ alertRules: rules.map((x) => (x.id === r.id ? { ...x, enabled: v } : x)) })} />
               </View>
               <View style={{ flexDirection: 'row', gap: 8, paddingLeft: 30 }}>
                 <Button label="Test" icon="zap" onPress={() => fireAlert(r, sheets, settings)} />

@@ -130,11 +130,14 @@ export function Toggle({
   onChange,
   scale: baseScale = 1,
   loading,
+  label,
 }: {
   value: boolean;
   onChange: (v: boolean) => void;
   scale?: number;
   loading?: boolean;
+  /** what the switch controls, for screen readers (Settings rows fill this in from their title) */
+  label?: string;
 }) {
   const haptic = useHaptic();
   const { settings } = useSettings();
@@ -146,8 +149,10 @@ export function Toggle({
   return (
     <Pressable
       accessibilityRole="switch"
+      accessibilityLabel={label}
       accessibilityState={{ checked: value, busy: loading }}
-      hitSlop={10}
+      aria-checked={value}
+      hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
       onPress={() => {
         haptic('select');
         onChange(!value);
@@ -351,6 +356,10 @@ export function Chip({
   const p = usePalette();
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: !!active }}
+      aria-pressed={!!active}
+      hitSlop={{ top: 2, bottom: 2 }}
       onPress={() => {
         haptic('select');
         onPress?.();
@@ -385,6 +394,7 @@ export function Segmented<V extends string>({
             key={o.value}
             accessibilityRole="button"
             accessibilityState={{ selected: on }}
+            aria-pressed={on}
             onPress={() => {
               haptic('select');
               onChange(o.value);
@@ -417,25 +427,31 @@ export function IconButton({
 }) {
   const haptic = useHaptic();
   const p = usePalette();
+  // never smaller than 40 to look at or 48 to touch
+  const visual = Math.max(40, size);
+  const slop = Math.max(4, Math.ceil((48 - visual) / 2));
+  const disabled = !onPress;
   return (
     <Pressable
       accessibilityLabel={accessibilityLabel}
       accessibilityRole="button"
-      hitSlop={8}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      hitSlop={slop}
       onPress={() => {
         haptic();
         onPress?.();
       }}
       style={({ pressed }) => ({
-        width: size,
-        height: size,
-        borderRadius: size / 2,
+        width: visual,
+        height: visual,
+        borderRadius: visual / 2,
         backgroundColor: tint ?? p.surfaceStrong,
         alignItems: 'center',
         justifyContent: 'center',
-        opacity: pressed ? 0.7 : 1,
+        opacity: disabled ? 0.35 : pressed ? 0.7 : 1,
       })}>
-      <Icon name={icon} size={size * 0.45} color={color ?? p.icon} />
+      <Icon name={icon} size={visual * 0.45} color={color ?? p.icon} />
     </Pressable>
   );
 }
@@ -461,8 +477,9 @@ export function Button({
 }) {
   const haptic = useHaptic();
   const p = usePalette();
-  const bg = { glass: p.surfaceStrong, primary: colors.blue, white: p.selected, warn: colors.orange, danger: colors.red }[kind];
-  const fg = kind === 'glass' ? p.text : kind === 'white' ? p.onSelected : '#fff';
+  // fills chosen so the label always meets WCAG AA contrast
+  const bg = { glass: p.surfaceStrong, primary: colors.blueStrong, white: p.selected, warn: colors.orange, danger: colors.redStrong }[kind];
+  const fg = kind === 'glass' ? p.text : kind === 'white' ? p.onSelected : kind === 'warn' ? colors.dark : '#fff';
   const inactive = disabled || loading;
   return (
     <Pressable
@@ -478,9 +495,9 @@ export function Button({
         {
           backgroundColor: bg,
           opacity: inactive ? 0.45 : pressed ? 0.75 : 1,
-          minHeight: 40 * scale,
+          minHeight: 44 * scale,
           paddingHorizontal: 16 * scale,
-          borderRadius: 20 * scale,
+          borderRadius: 22 * scale,
           gap: 8 * scale,
         },
         style,
@@ -542,13 +559,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 7,
     paddingHorizontal: 14,
-    height: 36,
-    borderRadius: 18,
+    minHeight: 40,
+    borderRadius: 20,
     borderWidth: 1,
   },
   dot: { width: 12, height: 12, borderRadius: 6 },
   seg: { flexDirection: 'row', borderRadius: 12, padding: 3 },
-  segItem: { flex: 1, minHeight: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 9, paddingHorizontal: 6 },
+  segItem: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 9, paddingHorizontal: 6 },
   button: {
     flexDirection: 'row',
     alignItems: 'center',
