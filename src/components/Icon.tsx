@@ -59,6 +59,8 @@ import {
 
 import { usePalette } from '@/state/theme';
 
+import { useTileContentScale } from './tileScale';
+
 const icons = {
   bell: Bell,
   refresh: RefreshCw,
@@ -133,6 +135,7 @@ export function Icon({
   strokeWidth?: number;
 }) {
   const p = usePalette();
+  const k = useTileContentScale();
   const Cmp = icons[(name as IconName) ?? 'bulb'] ?? Lightbulb;
-  return <Cmp size={size} color={color ?? p.icon} strokeWidth={strokeWidth} />;
+  return <Cmp size={size * k} color={color ?? p.icon} strokeWidth={strokeWidth} />;
 }

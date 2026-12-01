@@ -34,10 +34,10 @@ Design mockups: [Figma](https://www.figma.com/design/ZqFOnp08ueWhTBQcE58bcA)
   - Light: on/off, brightness, presets
   - Light list: each light with its own toggle
   - Camera: live view and snapshots
-  - Lock: hold to unlock
-  - Garage door / cover: hold to open or close
+  - Lock: the lock is a round button on the right — tap to lock, hold to unlock
+  - Garage door / cover: hold to open or close; the door picture shows at every size
   - Climate: setpoint and mode
-  - Weather + clock
+  - Weather + clock, with an hourly forecast for today and/or the week (Auto, Today, Week, Both or Off; bigger tiles show more)
   - Scenes
   - Button group: your own buttons in a Scenes-style tile. Each button toggles a device, runs a scene or script, calls any service (with optional JSON data), or opens a panel, with its own label, icon and color. Unlocking and opening doors need a press-and-hold.
   - Panel / app: opens any Home Assistant panel, add-on or URL in a popup window

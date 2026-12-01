@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import { addItem, BREAKPOINTS, compact, DEFAULT_COLUMNS, findFreeSpot, PHONE_COLUMNS, reflow, removeItem, scaleLayout, scaleSize, type Breakpoint, type GridItem } from '@/layout/engine';
+import { addItem, BREAKPOINTS, compact, DEFAULT_COLUMNS, findFreeSpot, PHONE_COLUMNS, reflow, removeItem, resizeItem, scaleLayout, scaleSize, type Breakpoint, type GridItem } from '@/layout/engine';
 import { loadJSON, saveJSON } from './storage';
 import { useSettings } from './settings';
 
@@ -57,6 +57,8 @@ export interface WidgetConfig {
   buttons?: GroupButton[];
   /** external app widgets: the installed app's id */
   appId?: string;
+  /** weather widgets: which forecast to show ('auto' picks by tile size) */
+  forecast?: 'auto' | 'none' | 'hourly' | 'daily' | 'both';
 }
 
 export interface Dashboard {
@@ -265,8 +267,8 @@ export function DashboardsProvider({ children }: { children: ReactNode }) {
       resizeWidget: (bp, id, size) =>
         mutateActive((d) => {
           const c = colsFor(bp);
-          const items = layoutFor(d, bp, c).map((i) => (i.id === id ? { ...i, ...size } : i));
-          return withLayout(d, bp, compact(items, c, id), c);
+          // resolve pushes overlapped tiles down (compact alone would leave them underneath)
+          return withLayout(d, bp, resizeItem(layoutFor(d, bp, c), id, size.w, size.h, c), c);
         }),
       addDashboard: (name) =>
         mutate((s) => {

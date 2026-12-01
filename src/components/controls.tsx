@@ -14,6 +14,7 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
+import { useTileContentScale } from './tileScale';
 import { GestureDetector, useExclusiveGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 
 import { useSettings } from '@/state/settings';
@@ -74,6 +75,7 @@ export function T({
   numberOfLines?: number;
 } & Pick<TextProps, 'accessibilityRole' | 'accessibilityLiveRegion' | 'accessibilityLabel' | 'maxFontSizeMultiplier'>) {
   const p = usePalette();
+  const k = useTileContentScale();
   const dim = v === 'caption' || v === 'section';
   const color = media
     ? dim
@@ -96,10 +98,15 @@ export function T({
       maxFontSizeMultiplier={a11y.maxFontSizeMultiplier ?? (v === 'hero' ? 1.4 : 2)}
       accessibilityLiveRegion={a11y.accessibilityLiveRegion}
       accessibilityLabel={a11y.accessibilityLabel}
-      style={[variants[v], { color }, style]}>
+      style={[variants[v], { color }, style, k !== 1 && scaled(StyleSheet.flatten([variants[v], style]) ?? {}, k)]}>
       {children}
     </Text>
   );
+}
+
+/** Inside tiles: grow font size (and letter spacing) by the tile content scale. */
+function scaled(flat: TextStyle, k: number): TextStyle {
+  return { fontSize: (flat.fontSize ?? 15) * k, ...(flat.letterSpacing ? { letterSpacing: flat.letterSpacing * k } : null) };
 }
 
 /* ---------- spinners ---------- */
@@ -516,7 +523,7 @@ export function Bubble({
   icon,
   color,
   iconColor,
-  size = 38,
+  size: baseSize = 38,
   loading,
 }: {
   icon: IconName | string;
@@ -526,6 +533,8 @@ export function Bubble({
   loading?: boolean;
 }) {
   const p = usePalette();
+  const k = useTileContentScale();
+  const size = baseSize * k;
   const fg = iconColor ?? (color ? '#fff' : p.icon);
   return (
     <View
@@ -537,7 +546,7 @@ export function Bubble({
         alignItems: 'center',
         justifyContent: 'center',
       }}>
-      {loading ? <ActivityIndicator size="small" color={fg} /> : <Icon name={icon} size={size * 0.55} color={fg} />}
+      {loading ? <ActivityIndicator size="small" color={fg} /> : <Icon name={icon} size={baseSize * 0.55} color={fg} />}
     </View>
   );
 }

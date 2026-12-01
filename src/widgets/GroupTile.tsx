@@ -10,6 +10,7 @@ import type { GroupButton } from '@/state/dashboards';
 import { usePalette } from '@/state/theme';
 import { colors } from '@/theme';
 import { buttonCommand, buttonIsOn, needsHold } from './groupActions';
+import { LockButton, lockLabel } from './LockButton';
 import { TileShell, type WidgetProps } from './TileShell';
 
 /** A sensible icon for an entity when the button doesn't set one. */
@@ -42,7 +43,33 @@ export function defaultButtonIcon(b: Pick<GroupButton, 'action' | 'entityId' | '
   }
 }
 
+/** A lock in a group: name and state on the left, the lock itself as a round button on the right. */
+function GroupLockView({ button, width }: { button: GroupButton; width: string }) {
+  const entity = useEntity(button.entityId);
+  const pending = useIsPending(button.entityId);
+  const p = usePalette();
+  const [hint, setHint] = useState<string | null>(null);
+  const label = button.label?.trim() || nameOf(entity, button.entityId ?? '');
+  return (
+    <View style={{ width: width as `${number}%`, flexGrow: 1, minHeight: 44, borderRadius: 16, padding: 8, paddingLeft: 10, justifyContent: 'space-between', backgroundColor: p.surface, opacity: entity ? 1 : 0.45 }}>
+      {/* the lock button takes the icon's place, on the right */}
+      <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
+        {button.entityId && entity && <LockButton entityId={button.entityId} size={34} onHint={setHint} />}
+      </View>
+      <View>
+        <T v="label" numberOfLines={1}>{label}</T>
+        <T v="caption" numberOfLines={1}>{entity ? (hint ?? lockLabel(entity.state, pending)) : 'Not found'}</T>
+      </View>
+    </View>
+  );
+}
+
 function GroupButtonView({ button, width }: { button: GroupButton; width: string }) {
+  if (button.action === 'entity' && button.entityId?.startsWith('lock.')) return <GroupLockView button={button} width={width} />;
+  return <GroupActionButton button={button} width={width} />;
+}
+
+function GroupActionButton({ button, width }: { button: GroupButton; width: string }) {
   const entity = useEntity(button.entityId);
   const pending = useIsPending(button.entityId);
   const { callService } = useHass();

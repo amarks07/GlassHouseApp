@@ -5,7 +5,7 @@ import { Button, Chip, IconButton, Segmented, T } from '@/components/controls';
 import { Icon, type IconName } from '@/components/Icon';
 import { scaleSize } from '@/layout/engine';
 import { breakpointLabel, useLayoutMetrics } from '@/layout/useLayoutMetrics';
-import { layoutFor, useDashboards, type GroupButton, type TapAction, type WidgetType } from '@/state/dashboards';
+import { layoutFor, useDashboards, type GroupButton, type TapAction, type WidgetConfig, type WidgetType } from '@/state/dashboards';
 import { colors } from '@/theme';
 import { WIDGET_LIST, WIDGETS } from '@/widgets/registry';
 import { useSettings } from '@/state/settings';
@@ -210,6 +210,23 @@ export function TileSettingsSheet({ widgetId, onClose }: { widgetId: string; onC
           })}
       </View>
       <T v="caption">Each screen size keeps its own arrangement. You can also drag the tile&apos;s corner.</T>
+      {config.type === 'weather' && (
+        <>
+          <T v="section">Forecast</T>
+          <Segmented<NonNullable<WidgetConfig['forecast']>>
+            value={config.forecast ?? 'auto'}
+            onChange={(v) => updateWidget(widgetId, { forecast: v })}
+            options={[
+              { value: 'auto', label: 'Auto' },
+              { value: 'hourly', label: 'Today' },
+              { value: 'daily', label: 'Week' },
+              { value: 'both', label: 'Both' },
+              { value: 'none', label: 'Off' },
+            ]}
+          />
+          <T v="caption">Auto shows the next hours on 2×2, the week on wide or tall tiles, and both on big ones. Today is hourly; Week is the next 7 days. Bigger tiles show more.</T>
+        </>
+      )}
       {config.type === 'light' && (
         <>
           <T v="section">Tap action</T>

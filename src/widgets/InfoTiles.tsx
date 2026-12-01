@@ -4,6 +4,7 @@ import { Pressable, View } from 'react-native';
 import { Bubble, IconButton, Segmented, Spinner, T, Toggle, useHaptic } from '@/components/controls';
 import { Icon, type IconName } from '@/components/Icon';
 import { domainOf, nameOf, weatherLabel } from '@/ha/format';
+import { useForecast, type ForecastItem, type ForecastType } from '@/ha/forecast';
 import { useEntities, useEntity, useHass, useIsPending } from '@/ha/HomeAssistantProvider';
 import { useSheets } from '@/sheets/context';
 import { usePalette } from '@/state/theme';
@@ -79,6 +80,66 @@ function weatherIcon(state: string): IconName {
   return 'cloud';
 }
 
+type ForecastMode = 'none' | 'hourly' | 'daily' | 'both';
+
+/** 'auto' picks what fits: both on big tiles, the week on wide or tall ones, the next hours on 2×2, nothing on small ones. */
+function forecastFor(setting: WidgetProps['config']['forecast'], w: number, h: number): ForecastMode {
+  if (setting && setting !== 'auto') {
+    if (w === 1 && h === 1) return 'none';
+    if (setting === 'both' && !(w >= 4 && h >= 3) && !(w >= 2 && h >= 4)) return w >= 4 ? 'daily' : 'hourly';
+    return setting;
+  }
+  if (w >= 4 && h >= 3) return 'both';
+  if (w >= 4 || (w >= 2 && h >= 3)) return 'daily';
+  if (w >= 2 && h >= 2) return 'hourly';
+  return 'none';
+}
+
+const hourLabel = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: 'numeric' }).replace(/\s/g, '').toLowerCase();
+const dayLabel = (iso: string, i: number) => (i === 0 ? 'Today' : new Date(iso).toLocaleDateString([], { weekday: 'short' }));
+
+/** One row of forecast columns: time/day, icon, temperature (and the low for days). */
+function ForecastStrip({ items, kind, max }: { items: ForecastItem[]; kind: ForecastType; max: number }) {
+  const p = usePalette();
+  const shown = items.slice(0, max);
+  if (!shown.length) return <View style={{ height: 56, alignItems: 'center', justifyContent: 'center' }}><Spinner /></View>;
+  return (
+    <View
+      style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 4 }}
+      accessible
+      accessibilityLabel={`${kind === 'hourly' ? 'Hourly' : 'Daily'} forecast: ${shown.map((f, i) => `${kind === 'hourly' ? hourLabel(f.datetime) : dayLabel(f.datetime, i)} ${Math.round(f.temperature)} degrees, ${weatherLabel(f.condition)}`).join('; ')}`}>
+      {shown.map((f, i) => (
+        <View key={f.datetime} style={{ flex: 1, alignItems: 'center', gap: 3 }}>
+          <T v="caption" numberOfLines={1} style={{ fontWeight: '600' }}>{kind === 'hourly' ? (i === 0 ? 'Now' : hourLabel(f.datetime)) : dayLabel(f.datetime, i)}</T>
+          <Icon name={weatherIcon(f.condition)} size={20} color={p.icon} />
+          <T v="label" numberOfLines={1}>
+            {Math.round(f.temperature)}°{kind === 'daily' && f.templow !== undefined ? <T v="caption">{` ${Math.round(f.templow)}°`}</T> : null}
+          </T>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Tall, narrow tiles: the week as a list. */
+function ForecastList({ items, max }: { items: ForecastItem[]; max: number }) {
+  const p = usePalette();
+  return (
+    <View style={{ gap: 2 }}>
+      {items.slice(0, max).map((f, i) => (
+        <View key={f.datetime} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 28 }}>
+          <T v="label" style={{ width: 54 }} numberOfLines={1}>{dayLabel(f.datetime, i)}</T>
+          <Icon name={weatherIcon(f.condition)} size={18} color={p.icon} />
+          <View style={{ flex: 1 }} />
+          {f.precipitation_probability ? <T v="caption">{f.precipitation_probability}%</T> : null}
+          <T v="label">{Math.round(f.temperature)}°</T>
+          {f.templow !== undefined && <T v="caption" style={{ width: 30, textAlign: 'right' }}>{Math.round(f.templow)}°</T>}
+        </View>
+      ))}
+    </View>
+  );
+}
+
 export function WeatherTile({ config, w, h, editing }: WidgetProps) {
   const e = useEntity(config.entityId);
   const status = useTileStatus([config.entityId]);
@@ -87,59 +148,82 @@ export function WeatherTile({ config, w, h, editing }: WidgetProps) {
     const t = setInterval(() => setNow(new Date()), 15000);
     return () => clearInterval(t);
   }, []);
+  const mode = forecastFor(config.forecast, w, h);
+  const hourly = useForecast(config.entityId, mode === 'hourly' || mode === 'both' ? 'hourly' : null);
+  const daily = useForecast(config.entityId, mode === 'daily' || mode === 'both' ? 'daily' : null);
   const time = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M$/i, '');
   const date = now.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' });
   const temp = e?.attributes.temperature as number | undefined;
-  const hi = e?.attributes.forecast_high as number | undefined;
-  const lo = e?.attributes.forecast_low as number | undefined;
+  const today = daily[0];
+  const hi = (today?.temperature ?? e?.attributes.forecast_high) as number | undefined;
+  const lo = (today?.templow ?? e?.attributes.forecast_low) as number | undefined;
   const humidity = e?.attributes.humidity as number | undefined;
   const cond = e ? weatherLabel(e.state) : '';
-  const sub = hi !== undefined && lo !== undefined ? `H ${hi}° · L ${lo}°` : humidity !== undefined ? `Humidity ${humidity}%` : '';
+  const sub = hi !== undefined && lo !== undefined ? `H ${Math.round(hi)}° · L ${Math.round(lo)}°` : humidity !== undefined ? `Humidity ${humidity}%` : '';
   const p = usePalette();
+  const tempText = temp !== undefined ? `${Math.round(temp)}°` : '--';
   if (status !== 'ok') return <TilePlaceholder status={status} title={config.title ?? 'weather'} entityId={config.entityId} editing={editing} w={w} h={h} />;
 
   if (w === 1 && h === 1) {
     return (
       <TileShell editing={editing}>
-        <Icon name={weatherIcon(e?.state ?? '')} size={24} color={p.icon} />
+        <Icon name={weatherIcon(e?.state ?? '')} size={26} color={p.icon} />
         <View style={styles.grow} />
-        <T style={{ fontSize: 28, fontWeight: '300' }}>{temp !== undefined ? `${Math.round(temp)}°` : '--'}</T>
+        <T style={{ fontSize: 30, fontWeight: '300' }}>{tempText}</T>
         <T v="caption" numberOfLines={1}>{cond}</T>
       </TileShell>
     );
   }
+
+  // one row tall: clock and now on the left, a forecast strip filling the rest on wide tiles
   if (h === 1) {
+    const strip = mode === 'none' ? null : mode === 'hourly' ? { items: hourly, kind: 'hourly' as const } : { items: daily, kind: 'daily' as const };
     return (
       <TileShell editing={editing}>
-        <View style={[styles.between, { flex: 1 }]}>
-          <View>
-            <T style={{ fontSize: 40, fontWeight: '300', letterSpacing: -1.5 }}>{time}</T>
-            <T v="caption">{date}</T>
+        <View style={[styles.row, { flex: 1, gap: 14 }]}>
+          <View style={{ flex: strip ? undefined : 1 }}>
+            <T style={{ fontSize: 38, fontWeight: '300', letterSpacing: -1.5 }}>{time}</T>
+            <T v="caption" numberOfLines={1}>{date}</T>
           </View>
-          <View style={{ alignItems: 'flex-end' }}>
+          <View style={{ alignItems: strip ? 'center' : 'flex-end' }}>
             <Icon name={weatherIcon(e?.state ?? '')} size={22} color={p.icon} />
-            <T style={{ fontSize: 26, fontWeight: '300' }}>{temp !== undefined ? `${Math.round(temp)}°` : '--'}</T>
-            <T v="caption">{cond}</T>
+            <T style={{ fontSize: 26, fontWeight: '300' }}>{tempText}</T>
+            {!strip && <T v="caption">{cond}</T>}
           </View>
+          {strip && (
+            <View style={{ flex: 1 }}>
+              <ForecastStrip items={strip.items} kind={strip.kind} max={Math.max(3, (w - 2) * 2)} />
+            </View>
+          )}
         </View>
       </TileShell>
     );
   }
+
+  const narrow = w < 4;
+  const showClock = !(narrow && mode === 'both');
   return (
     <TileShell editing={editing}>
       <View style={styles.between}>
-        <T v="caption">{date}</T>
+        <T v="caption" numberOfLines={1} style={{ flex: 1 }}>{date}</T>
         <Icon name={weatherIcon(e?.state ?? '')} size={22} color={p.icon} />
       </View>
-      <T style={{ fontSize: 54, fontWeight: '200', letterSpacing: -2, marginTop: 2 }}>{time}</T>
-      <View style={styles.grow} />
-      <View style={[styles.between, { alignItems: 'flex-end' }]}>
-        <T style={{ fontSize: 34, fontWeight: '300' }}>{temp !== undefined ? `${Math.round(temp)}°` : '--'}</T>
-        <View style={{ alignItems: 'flex-end' }}>
-          <T v="body">{cond}</T>
-          <T v="caption">{sub}</T>
+      {showClock && <T style={{ fontSize: mode === 'none' ? 56 : 44, fontWeight: '200', letterSpacing: -2, marginTop: 2 }}>{time}</T>}
+      <View style={[styles.between, { alignItems: 'flex-end', marginTop: mode === 'none' ? 0 : 4 }]}>
+        <T style={{ fontSize: mode === 'none' ? 36 : 30, fontWeight: '300' }}>{tempText}</T>
+        <View style={{ alignItems: 'flex-end', flexShrink: 1 }}>
+          <T v="body" numberOfLines={1}>{cond}</T>
+          <T v="caption" numberOfLines={1}>{sub}</T>
         </View>
       </View>
+      <View style={styles.grow} />
+      {mode !== 'none' && (
+        <View style={{ gap: 12, marginTop: 10 }}>
+          {(mode === 'hourly' || mode === 'both') && <ForecastStrip items={hourly} kind="hourly" max={narrow ? 4 : Math.min(8, w * 2 - 1)} />}
+          {(mode === 'daily' || mode === 'both') &&
+            (narrow && h >= 3 ? <ForecastList items={daily} max={Math.min(7, h * 2)} /> : <ForecastStrip items={daily} kind="daily" max={narrow ? 4 : 7} />)}
+        </View>
+      )}
     </TileShell>
   );
 }

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Bubble, Spinner, T, useHaptic } from '@/components/controls';
+import { TILE_CONTENT_SCALE, TileContentScale } from '@/components/tileScale';
 import { Glass } from '@/components/Glass';
 import { useEntities, useHaReady } from '@/ha/HomeAssistantProvider';
 import type { WidgetConfig } from '@/state/dashboards';
@@ -59,7 +60,7 @@ export function TileShell({
         }
         style={({ pressed }) => [styles.press, !flush && styles.pad, { opacity: pressed && !editing ? 0.85 : 1 }]}>
         <View pointerEvents={editing ? 'none' : 'box-none'} style={{ flex: 1 }}>
-          {children}
+          <TileContentScale.Provider value={TILE_CONTENT_SCALE}>{children}</TileContentScale.Provider>
         </View>
       </Pressable>
     </Glass>
@@ -123,7 +124,7 @@ export function TilePlaceholder({
 
 export const styles = StyleSheet.create({
   press: { flex: 1 },
-  pad: { padding: 14 },
+  pad: { padding: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   grow: { flex: 1 },
