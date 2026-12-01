@@ -10,6 +10,19 @@ import type { GlassStyle, ThemeMode } from '@/theme';
 import { DEFAULT_COLUMNS, MAX_COLUMNS, MIN_COLUMNS } from '@/layout/engine';
 import { loadJSON, saveJSON } from './storage';
 
+export interface AerialSettings {
+  /** how often to check Apple's catalog for new videos */
+  refreshDays: 7 | 30;
+  quality: '1080' | '4k';
+  showLabels: boolean;
+  /** keep watched videos on the device so they don't stream again */
+  cacheVideos: boolean;
+  /** optional mirror of entries.json (or a resources .tar), e.g. on your NAS */
+  feedUrl: string;
+}
+
+export const defaultAerial: AerialSettings = { refreshDays: 7, quality: '1080', showLabels: true, cacheVideos: true, feedUrl: '' };
+
 export type SlideshowSource = 'device' | 'ha' | 'nas';
 
 export interface SlideshowSettings {
@@ -69,7 +82,8 @@ export interface Settings {
   keepAwake: boolean;
   screensaverMinutes: number; // 0 = off
   /** clock = shaded wallpaper with the time; photos = your own pictures as a slideshow */
-  screensaverStyle: 'clock' | 'photos';
+  screensaverStyle: 'clock' | 'photos' | 'aerial';
+  aerial: AerialSettings;
   /** animated precipitation behind the screensaver: off, match the current weather, or one effect */
   weatherFx: 'off' | 'auto' | 'rain' | 'snow' | 'storm';
   slideshow: SlideshowSettings;
@@ -155,6 +169,7 @@ export const defaultSettings: Settings = {
   screensaverStyle: 'clock',
   weatherFx: 'auto',
   slideshow: defaultSlideshow,
+  aerial: defaultAerial,
   orientation: 'auto',
   columns: DEFAULT_COLUMNS,
   longPressToEdit: true,
@@ -238,6 +253,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         ...s,
         columns: Math.max(MIN_COLUMNS, Math.min(MAX_COLUMNS, columns)),
         slideshow: { ...defaultSlideshow, ...s.slideshow },
+        aerial: { ...defaultAerial, ...s.aerial },
       });
       setLoaded(true);
     });

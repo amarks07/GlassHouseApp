@@ -21,6 +21,7 @@ import { AlertsSection } from '@/settings/AlertsSection';
 import { PeopleSection } from '@/settings/PeopleSection';
 import { ClimateSection } from '@/settings/ClimateSection';
 import { SlideshowSection } from '@/settings/SlideshowSection';
+import { AerialSection } from '@/settings/AerialSection';
 import { AppsSection } from '@/settings/AppsSection';
 import {
   geofenceSupported,
@@ -284,7 +285,7 @@ function DisplaySection() {
       />
       <Row
         title="Screensaver when idle"
-        hint={settings.screensaverStyle === 'photos' ? 'Shows your photos as a slideshow' : 'Dims to a clock and weather'}
+        hint={settings.screensaverStyle === 'photos' ? 'Shows your photos as a slideshow' : settings.screensaverStyle === 'aerial' ? 'Plays Apple-style Aerial videos' : 'Dims to a clock and weather'}
         right={
           <Segmented<string>
             style={{ width: 230 }}
@@ -303,13 +304,14 @@ function DisplaySection() {
         <Row
           title="Screensaver style"
           right={
-            <Segmented<'clock' | 'photos'>
-              style={{ width: 200 }}
+            <Segmented<'clock' | 'photos' | 'aerial'>
+              style={{ width: 280 }}
               value={settings.screensaverStyle}
               onChange={(v) => update({ screensaverStyle: v })}
               options={[
                 { value: 'clock', label: 'Clock' },
                 { value: 'photos', label: 'Photos' },
+                { value: 'aerial', label: 'Aerial' },
               ]}
             />
           }
@@ -382,6 +384,7 @@ function DisplaySection() {
       )}
     </Card>
     {settings.screensaverMinutes > 0 && settings.screensaverStyle === 'photos' && <SlideshowSection />}
+    {settings.screensaverMinutes > 0 && settings.screensaverStyle === 'aerial' && <AerialSection />}
     </>
   );
 }

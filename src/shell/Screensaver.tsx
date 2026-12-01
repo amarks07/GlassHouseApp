@@ -11,6 +11,8 @@ import { useAllEntities } from '@/ha/HomeAssistantProvider';
 import { useLayoutMetrics } from '@/layout/useLayoutMetrics';
 import { slideOrder } from '@/slideshow/sources';
 import { fxForCondition, WeatherFx } from './WeatherFx';
+import { AerialPlayer } from '@/aerial/AerialPlayer';
+import { useAerials } from '@/aerial/useAerials';
 import { useSlideshow, type SlideItem } from '@/slideshow/useSlideshow';
 import { useSettings, type SlideshowSettings } from '@/state/settings';
 import { colors } from '@/theme';
@@ -257,7 +259,10 @@ export function Screensaver({ visible, onWake }: { visible: boolean; onWake: () 
   const { isPhone, insets } = useLayoutMetrics();
   const show = useSlideshow(visible);
   const { settings } = useSettings();
-  const photos = show.status === 'ready';
+  const aerials = useAerials(visible && settings.screensaverStyle === 'aerial');
+  const [aerialLabel, setAerialLabel] = useState<string | null>(null);
+  const aerial = settings.screensaverStyle === 'aerial' && aerials.status === 'ready' && aerials.videos.length > 0;
+  const photos = !aerial && show.status === 'ready';
   const list = Object.values(entities);
   const weather = list.find((e) => e.entity_id.startsWith('weather.'));
   // older saved choices (clouds, sun…) no longer exist: treat them as 'match the weather'
@@ -280,14 +285,26 @@ export function Screensaver({ visible, onWake }: { visible: boolean; onWake: () 
   const date = now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
   const temp = weather ? `${Math.round(Number(weather.attributes.temperature))}°` : null;
 
-  if (photos) {
-    // Photos: the picture is the star. Time, weather and doors sit small along the bottom over a scrim.
+  if (photos || aerial) {
+    // Photos / Aerials: the picture is the star. Time, weather and doors sit small along the bottom over a scrim.
+    const showBar = aerial || show.cfg.showClock;
     return (
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: fade }]}>
-        <Slideshow items={show.items} resolve={show.resolve} cfg={show.cfg} />
+        {aerial ? (
+          <AerialPlayer videos={aerials.videos} cache={aerials.cfg.cacheVideos} onVideo={(v) => setAerialLabel(v.label)} />
+        ) : (
+          <Slideshow items={show.items} resolve={show.resolve} cfg={show.cfg} />
+        )}
         {fx && <WeatherFx kind={fx} />}
+        {aerial && aerials.cfg.showLabels && aerialLabel && (
+          <View pointerEvents="none" style={{ position: 'absolute', top: insets.top + (isPhone ? 20 : 28), left: isPhone ? 24 : 40, right: 24 }}>
+            <T media v="title" style={[styles.shadow, { opacity: 0.9 }]} accessibilityLiveRegion="polite">
+              {aerialLabel}
+            </T>
+          </View>
+        )}
         <Pressable style={StyleSheet.absoluteFill} onPress={onWake} accessibilityLabel={`Wake. ${time}, ${date}`} accessibilityRole="button">
-          {show.cfg.showClock && (
+          {showBar && (
             <>
               <LinearGradient
                 pointerEvents="none"
