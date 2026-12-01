@@ -11,7 +11,8 @@ export type SheetSpec =
   | { kind: 'event'; event: CalEvent }
   | { kind: 'alert'; title: string; message?: string; icon?: string; color?: string; autoCloseSec?: number }
   | { kind: 'notifications' }
-  | { kind: 'externalApp'; appId: string };
+  | { kind: 'externalApp'; appId: string }
+  | { kind: 'thermostat'; entityId: string; widgetId?: string };
 
 export interface SheetsApi {
   open: (spec: SheetSpec) => void;

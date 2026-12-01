@@ -62,8 +62,8 @@ export function LightFaders({
           paddingHorizontal: 8,
           borderRadius: 22,
           backgroundColor: active ? p.surfaceStrong : p.surfaceSoft,
-          borderWidth: 1.5,
-          borderColor: active ? p.text : 'transparent',
+          borderWidth: 1,
+          borderColor: active ? p.border : 'transparent',
         }}>
         <Pressable
           onPress={onSelect ? () => onSelect(id) : undefined}

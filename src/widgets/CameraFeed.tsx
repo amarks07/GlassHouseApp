@@ -115,9 +115,10 @@ export function CameraFeed({
   );
 }
 
-export function LiveBadge() {
+/** "LIVE" pill: pinned to a feed's top-left corner, or `inline` to sit in a layout. */
+export function LiveBadge({ inline }: { inline?: boolean } = {}) {
   return (
-    <View style={styles.live}>
+    <View style={[styles.live, inline && { position: 'relative', top: 0, left: 0, alignSelf: 'flex-start' }]}>
       <View style={styles.liveDot} />
       <T v="label" media style={{ fontSize: 10.5, letterSpacing: 0.8 }}>LIVE</T>
     </View>

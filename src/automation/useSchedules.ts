@@ -1,0 +1,57 @@
+import { useState } from 'react';
+
+import { useHass } from '@/ha/HomeAssistantProvider';
+import { useSettings } from '@/state/settings';
+import { automationId, toAutomation, type Schedule, type ScheduleKind } from './schedules';
+
+export const newScheduleId = () => `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+/**
+ * Schedules for one alarm panel / thermostat. Saved in the app and mirrored to Home Assistant
+ * as automations (created when enabled, removed when turned off or deleted). In demo mode they
+ * are only kept in the app.
+ */
+export function useSchedules(kind: ScheduleKind, entityId: string | undefined) {
+  const { settings, update } = useSettings();
+  const { apiSend, status } = useHass();
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const all = settings.schedules ?? [];
+  const list = all.filter((s) => s.kind === kind && s.entityId === entityId).sort((a, b) => a.time.localeCompare(b.time));
+  const live = status === 'connected';
+
+  const sync = async (s: Schedule | null, removeId?: string) => {
+    if (!live) return;
+    if (s && s.enabled) await apiSend('POST', `/api/config/automation/config/${automationId(s)}`, toAutomation(s));
+    else {
+      const id = removeId ?? (s ? automationId(s) : '');
+      // deleting an automation that isn't there is fine
+      await apiSend('DELETE', `/api/config/automation/config/${id}`).catch(() => {});
+    }
+  };
+
+  const run = async (next: Schedule[], s: Schedule | null, removeId?: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await sync(s, removeId);
+      update({ schedules: next });
+      return true;
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return {
+    list,
+    error,
+    busy,
+    synced: live,
+    save: (s: Schedule) => run([...all.filter((x) => x.id !== s.id), s], s),
+    toggle: (s: Schedule, enabled: boolean) => run(all.map((x) => (x.id === s.id ? { ...s, enabled } : x)), { ...s, enabled }),
+    remove: (s: Schedule) => run(all.filter((x) => x.id !== s.id), null, automationId(s)),
+  };
+}

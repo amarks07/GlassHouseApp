@@ -7,6 +7,7 @@ import { useLayoutMetrics } from '@/layout/useLayoutMetrics';
 import { CAMERA_ASPECT_RATIO, CameraSheet } from './CameraSheet';
 import { usePalette } from '@/state/theme';
 import { setCameraOpen, SheetsContext, type SheetSpec } from './context';
+import { ThermostatSheet } from './ThermostatSheet';
 import { LightSheet } from './LightSheet';
 import { PanelSheet } from './PanelSheet';
 import { AlertSheet, NotificationsSheet } from '@/alerts/AlertSheets';
@@ -114,13 +115,16 @@ export function SheetHost({ children }: { children: ReactNode }) {
       case 'externalApp':
         content = <AppSheet appId={spec.appId} onClose={close} />;
         break;
+      case 'thermostat':
+        content = <ThermostatSheet entityId={spec.entityId} widgetId={spec.widgetId} onClose={close} />;
+        break;
     }
   }
 
   const sheetMaxH = isPhone ? height - insets.top - 24 : height - 64;
   const cameraWidth = Math.min(width * 0.9, height * 0.9 * CAMERA_ASPECT_RATIO);
   const cameraHeight = cameraWidth / CAMERA_ASPECT_RATIO;
-  const sheetWidth = isCamera ? cameraWidth : isPhone ? width : Math.min(isPanel ? 1180 : spec?.kind === 'light' ? 940 : 620, width - 64);
+  const sheetWidth = isCamera ? cameraWidth : isPhone ? width : Math.min(isPanel ? 1180 : spec?.kind === 'light' || spec?.kind === 'thermostat' ? 940 : 620, width - 64);
   const translateY = isBottomSheet
     ? Animated.add(anim.interpolate({ inputRange: [0, 1], outputRange: [height, 0] }), dragY)
     : anim.interpolate({ inputRange: [0, 1], outputRange: [30, 0] });

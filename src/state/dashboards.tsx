@@ -58,6 +58,8 @@ export interface WidgetConfig {
   /** external app widgets: the installed app's id */
   appId?: string;
   /** marked high priority in "Organize it for me": shown bigger and first */
+  /** thermostat tile: which controls it shows (mode, fan, preset); default mode + fan */
+  climateControls?: ('mode' | 'fan' | 'preset')[];
   priority?: boolean;
   /** weather widgets: which forecast to show ('auto' picks by tile size) */
   forecast?: 'auto' | 'none' | 'hourly' | 'daily' | 'both';

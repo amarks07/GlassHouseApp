@@ -9,6 +9,8 @@ import { useEntities, useEntity, useHass, useIsPending } from '@/ha/HomeAssistan
 import { useSheets } from '@/sheets/context';
 import { usePalette } from '@/state/theme';
 import { colors } from '@/theme';
+import { ModeButtons } from '@/components/ModeButtons';
+import { climateStatus, DEFAULT_CLIMATE_CONTROLS, fanModes, fanOptions, hvacColor, hvacModes, hvacOptions, isRange, presetLabel, presetModes } from './climate';
 import { styles, TilePlaceholder, TileShell, useTileStatus, type WidgetProps } from './TileShell';
 
 /* ---------------- Climate ---------------- */
@@ -16,55 +18,106 @@ import { styles, TilePlaceholder, TileShell, useTileStatus, type WidgetProps } f
 export function ClimateTile({ config, w, h, editing }: WidgetProps) {
   const e = useEntity(config.entityId);
   const { callService } = useHass();
+  const sheets = useSheets();
   const status = useTileStatus([config.entityId]);
   const pending = useIsPending(config.entityId);
   const name = config.title ?? nameOf(e, config.entityId);
   const target = Number(e?.attributes.temperature ?? 0);
-  const current = e?.attributes.current_temperature as number | undefined;
-  const action = (e?.attributes.hvac_action as string | undefined) ?? e?.state ?? '';
+  const low = Number(e?.attributes.target_temp_low ?? 0);
+  const high = Number(e?.attributes.target_temp_high ?? 0);
   const step = (e?.attributes.target_temp_step as number | undefined) ?? 1;
-  const set = (t: number) => config.entityId && callService('climate', 'set_temperature', { entity_id: config.entityId, temperature: t });
-  const modes = ((e?.attributes.hvac_modes as string[] | undefined) ?? []).slice(0, 4);
-  const statusText = `${action ? action[0].toUpperCase() + action.slice(1) : ''}${current !== undefined ? ` · now ${current}°` : ''}`;
-  const heatColor = e?.state === 'cool' ? colors.blue : colors.heat;
+  const range = isRange(e);
+  const svc = (service: string, data: Record<string, unknown>) => config.entityId && callService('climate', service, { entity_id: config.entityId, ...data });
+  const open = () => config.entityId && sheets.open({ kind: 'thermostat', entityId: config.entityId, widgetId: config.id });
+  const controls = config.climateControls ?? DEFAULT_CLIMATE_CONTROLS;
+  const p = usePalette();
   if (status !== 'ok') return <TilePlaceholder status={status} title={config.title ?? 'thermostat'} entityId={config.entityId} editing={editing} w={w} h={h} />;
 
-  const stepper = (
+  const off = e?.state === 'off' || e?.state === 'fan_only';
+  const setText = off ? hvacOptions([e?.state ?? 'off'])[0].label : range ? `${low}–${high}°` : `${target}°`;
+  // rows of mode / fan / preset controls that fit under the setpoint
+  const rowsFit = w >= 2 ? (h >= 3 ? 3 : h === 2 ? (w >= 4 ? 2 : 1) : 0) : 0;
+  const rows = controls
+    .filter((c) => (c === 'mode' ? hvacModes(e).length : c === 'fan' ? fanModes(e).length : presetModes(e).length) > 0)
+    .slice(0, rowsFit);
+
+  const header = (
+    <Pressable
+      onPress={editing ? undefined : open}
+      disabled={editing}
+      accessibilityRole="button"
+      accessibilityLabel={`${name}, ${climateStatus(e)}, set to ${setText}`}
+      accessibilityHint="Opens thermostat controls and schedules"
+      style={[styles.row, { minHeight: 44 }]}>
+      <Bubble icon="thermo" color={hvacColor(e?.state ?? 'heat')} loading={pending} />
+      {w >= 2 && (
+        <View style={styles.grow}>
+          <T v="body" numberOfLines={1}>{name}</T>
+          <T v="caption" numberOfLines={1}>{climateStatus(e)}</T>
+        </View>
+      )}
+      {w >= 2 && <Icon name="chevronRight" size={16} color={p.textFaint} />}
+    </Pressable>
+  );
+
+  const stepper = off ? (
+    <T style={{ fontSize: 28, fontWeight: '300' }}>{setText}</T>
+  ) : range ? (
     <View style={[styles.row, { justifyContent: 'space-between' }]}>
-      <IconButton icon="minus" size={40} onPress={() => set(target - step)} accessibilityLabel="Lower temperature" />
-      <T style={{ fontSize: w === 1 ? 26 : 30, fontWeight: '300' }}>{target}°</T>
-      <IconButton icon="plus" size={40} onPress={() => set(target + step)} accessibilityLabel="Raise temperature" />
+      {(['low', 'high'] as const).map((k) => {
+        const v = k === 'low' ? low : high;
+        const set = (nv: number) => svc('set_temperature', k === 'low' ? { target_temp_low: Math.min(nv, high - step), target_temp_high: high } : { target_temp_low: low, target_temp_high: Math.max(nv, low + step) });
+        const label = k === 'low' ? 'heat-to' : 'cool-to';
+        return (
+          <View key={k} style={[styles.row, { gap: 2 }]}>
+            <IconButton icon="minus" size={36} onPress={() => set(v - step)} accessibilityLabel={`Lower ${label} temperature`} />
+            <T style={{ fontSize: 24, fontWeight: '300', minWidth: 40, textAlign: 'center', color: k === 'low' ? '#ff9f6b' : '#7cc4ff' }}>{v}°</T>
+            <IconButton icon="plus" size={36} onPress={() => set(v + step)} accessibilityLabel={`Raise ${label} temperature`} />
+          </View>
+        );
+      })}
+    </View>
+  ) : (
+    <View style={[styles.row, { justifyContent: 'space-between' }]}>
+      <IconButton icon="minus" size={40} onPress={() => svc('set_temperature', { temperature: target - step })} accessibilityLabel="Lower temperature" />
+      <T style={{ fontSize: 30, fontWeight: '300' }}>{target}°</T>
+      <IconButton icon="plus" size={40} onPress={() => svc('set_temperature', { temperature: target + step })} accessibilityLabel="Raise temperature" />
     </View>
   );
 
+  if (w === 1 && h === 1) {
+    return (
+      <TileShell editing={editing} onPress={open} accessibilityLabel={`${name}, set to ${setText}. Opens thermostat controls`}>
+        <Bubble icon="thermo" color={hvacColor(e?.state ?? 'heat')} loading={pending} />
+        <View style={styles.grow} />
+        <T style={{ fontSize: 28, fontWeight: '300' }} numberOfLines={1}>{setText}</T>
+        <T v="caption" numberOfLines={1}>{name}</T>
+      </TileShell>
+    );
+  }
+
   return (
     <TileShell editing={editing}>
-      <View style={styles.row}>
-        <Bubble icon="thermo" color={heatColor} loading={pending} />
-        {w >= 2 && (
-          <View style={styles.grow}>
-            <T v="body" numberOfLines={1}>{name}</T>
-            <T v="caption" numberOfLines={1}>{statusText}</T>
-          </View>
-        )}
-      </View>
+      {header}
       <View style={styles.grow} />
-      {w === 1 && h === 1 ? (
-        <>
-          <T style={{ fontSize: 28, fontWeight: '300' }}>{target}°</T>
-          <T v="caption" numberOfLines={1}>{name}</T>
-        </>
-      ) : (
-        stepper
-      )}
-      {h >= 2 && w >= 2 && modes.length > 0 && (
-        <Segmented
-          style={{ marginTop: 12 }}
-          value={e?.state ?? 'off'}
-          options={modes.map((m) => ({ value: m, label: m === 'heat_cool' ? 'Auto' : m[0].toUpperCase() + m.slice(1) }))}
-          onChange={(m) => config.entityId && callService('climate', 'set_hvac_mode', { entity_id: config.entityId, hvac_mode: m })}
-        />
-      )}
+      {stepper}
+      {rows.map((c) => (
+        <View key={c} style={{ marginTop: 10 }}>
+          {c === 'mode' && (
+            <ModeButtons compact label="Mode" value={e?.state} options={hvacOptions(hvacModes(e))} onChange={(m) => svc('set_hvac_mode', { hvac_mode: m })} />
+          )}
+          {c === 'fan' && (
+            <ModeButtons compact label="Fan" value={e?.attributes.fan_mode as string | undefined} options={fanOptions(fanModes(e))} onChange={(m) => svc('set_fan_mode', { fan_mode: m })} />
+          )}
+          {c === 'preset' && (
+            <Segmented
+              value={(e?.attributes.preset_mode as string | undefined) ?? 'none'}
+              options={presetModes(e).slice(0, w >= 4 ? 5 : 3).map((pr) => ({ value: pr, label: presetLabel(pr) }))}
+              onChange={(pr) => svc('set_preset_mode', { preset_mode: pr })}
+            />
+          )}
+        </View>
+      ))}
     </TileShell>
   );
 }

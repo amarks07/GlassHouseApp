@@ -8,6 +8,7 @@ import { fmtTime, relativeDay } from '@/calendar/CalendarSheets';
 import { useCalendarEvents, useCalendars, type CalendarInfo } from '@/calendar/useCalendar';
 import { Button, Chip, IconButton, Spinner, T } from '@/components/controls';
 import { Enter } from '@/components/Enter';
+import { Presence } from '@/components/Presence';
 import { Glass } from '@/components/Glass';
 import { Icon } from '@/components/Icon';
 import { PageTitle, Screen } from '@/components/Screen';
@@ -101,6 +102,8 @@ function MonthCard({
   );
 }
 
+const eventKey = (e: CalEvent) => `${e.calendarId}-${e.uid ?? e.summary}-${e.start.getTime()}`;
+
 function EventRow({ e, cal, onPress }: { e: CalEvent; cal?: CalendarInfo; onPress: () => void }) {
   const p = usePalette();
   return (
@@ -129,35 +132,39 @@ function EventRow({ e, cal, onPress }: { e: CalEvent; cal?: CalendarInfo; onPres
 function Agenda({ from, byDay, calById, onOpen, onAdd }: { from: Date; byDay: Map<string, CalEvent[]>; calById: Map<string, CalendarInfo>; onOpen: (e: CalEvent) => void; onAdd: (d: Date) => void }) {
   const p = usePalette();
   const today = startOfDay(new Date());
-  const days = Array.from({ length: AGENDA_DAYS }, (_, i) => addDays(from, i));
+  // always show the selected day; after that, only days with something on them
+  const shownDays = useMemo(
+    () =>
+      Array.from({ length: AGENDA_DAYS }, (_, i) => addDays(from, i))
+        .map((d, i) => ({ d, i, evs: byDay.get(dayKey(d)) ?? [] }))
+        .filter((x) => x.i === 0 || x.evs.length > 0),
+    [from, byDay],
+  );
   return (
-    <View style={{ gap: 12 }}>
-      {days.map((d, i) => {
-        const evs = byDay.get(dayKey(d)) ?? [];
-        // always show the selected day; after that, only days with something on them
-        if (i > 0 && evs.length === 0) return null;
-        return (
-          <Enter key={dayKey(d)} index={i + 1}>
-          <Glass radius={24} style={{ paddingHorizontal: 16, paddingVertical: 12 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: evs.length ? 2 : 0 }}>
-              <T v="heading" style={{ flex: 1, color: sameDay(d, today) ? (p.scheme === 'dark' ? '#7cc4ff' : colors.blue) : p.text }}>
-                {relativeDay(d, today)} <T v="caption" style={{ fontSize: 14 }}>{d.toLocaleDateString([], { month: 'short', day: 'numeric' })}</T>
-              </T>
-              <IconButton icon="plus" size={34} onPress={() => onAdd(d)} accessibilityLabel={`Add event on ${d.toDateString()}`} />
-            </View>
-            {evs.length === 0 ? (
-              <T v="caption" style={{ paddingVertical: 6 }}>Nothing scheduled</T>
-            ) : (
-              evs.map((e, j) => (
-                <View key={`${e.calendarId}-${e.uid ?? e.summary}-${e.start.getTime()}`} style={{ borderTopWidth: j ? 1 : 0, borderTopColor: p.divider }}>
-                  <EventRow e={e} cal={calById.get(e.calendarId)} onPress={() => onOpen(e)} />
-                </View>
-              ))
-            )}
-          </Glass>
+    <View>
+      {/* days and events animate out when a calendar filter hides them, and in when it shows them */}
+      <Presence items={shownDays} keyOf={(x) => dayKey(x.d)} itemStyle={{ paddingBottom: 12 }}>
+        {({ d, i, evs }) => (
+          <Enter index={i + 1}>
+            <Glass radius={24} style={{ paddingHorizontal: 16, paddingVertical: 12 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: evs.length ? 2 : 0 }}>
+                <T v="heading" style={{ flex: 1, color: sameDay(d, today) ? (p.scheme === 'dark' ? '#7cc4ff' : colors.blue) : p.text }}>
+                  {relativeDay(d, today)} <T v="caption" style={{ fontSize: 14 }}>{d.toLocaleDateString([], { month: 'short', day: 'numeric' })}</T>
+                </T>
+                <IconButton icon="plus" size={34} onPress={() => onAdd(d)} accessibilityLabel={`Add event on ${d.toDateString()}`} />
+              </View>
+              {evs.length === 0 && <T v="caption" style={{ paddingVertical: 6 }}>Nothing scheduled</T>}
+              <Presence items={evs} keyOf={eventKey}>
+                {(e, j) => (
+                  <View style={{ borderTopWidth: j > 0 ? 1 : 0, borderTopColor: p.divider }}>
+                    <EventRow e={e} cal={calById.get(e.calendarId)} onPress={() => onOpen(e)} />
+                  </View>
+                )}
+              </Presence>
+            </Glass>
           </Enter>
-        );
-      })}
+        )}
+      </Presence>
     </View>
   );
 }

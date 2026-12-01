@@ -205,7 +205,7 @@ export function AlertsSection() {
       <Card title="Welcome chime">
         <T v="caption" style={{ fontSize: 13.5 }}>
           {isPhone ? 'Made for a wall tablet running Glass House as the hub. ' : ''}
-          When someone walks up to the hub and there are notifications or today&apos;s events nobody has looked at yet, the screen wakes, chimes once and shows what&apos;s waiting.
+          When someone walks by or up to the hub the screen wakes and chimes — whether it was asleep or not. If there are notifications or today&apos;s events nobody has looked at yet, it also shows what&apos;s waiting.
         </T>
         <Row first title="Chime when someone walks up" right={<Toggle value={settings.presenceChime} onChange={(v) => update({ presenceChime: v })} />} />
         {settings.presenceChime && (
@@ -255,6 +255,11 @@ export function AlertsSection() {
                 </View>
               </>
             )}
+            <Row
+              title="Chime for anyone walking by"
+              hint={settings.chimeOnWalkBy ? 'A greeting chime every time, even with nothing waiting' : 'Only chime when something is waiting'}
+              right={<Toggle value={settings.chimeOnWalkBy} onChange={(v) => update({ chimeOnWalkBy: v })} />}
+            />
             <Row title="Unread notifications" right={<Toggle value={settings.chimeForNotifications} onChange={(v) => update({ chimeForNotifications: v })} />} />
             <Row title="Today's events not viewed yet" hint="Counts as viewed once the Calendar tab is opened today" right={<Toggle value={settings.chimeForEvents} onChange={(v) => update({ chimeForEvents: v })} />} />
             <Row

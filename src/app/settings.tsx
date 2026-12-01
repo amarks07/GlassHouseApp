@@ -9,7 +9,7 @@ import { Linking, Platform, Pressable, TextInput, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 
 import { PresetGradient } from '@/components/Background';
-import { Button, IconButton, Segmented, Slider, Spinner, T, Toggle } from '@/components/controls';
+import { Button, Chip, IconButton, Segmented, Slider, Spinner, T, Toggle } from '@/components/controls';
 import { Glass } from '@/components/Glass';
 import { Icon, type IconName } from '@/components/Icon';
 import { PageTitle, Screen } from '@/components/Screen';
@@ -31,7 +31,7 @@ import { normalizeHaAddress, testConnection, useAllEntities, useHass } from '@/h
 import { BREAKPOINTS, MAX_COLUMNS, MIN_COLUMNS, type Breakpoint } from '@/layout/engine';
 import { breakpointLabel, useLayoutMetrics } from '@/layout/useLayoutMetrics';
 import { useInputStyle } from '@/sheets/EntityPicker';
-import { extraTabs, orderedTabs } from '@/shell/AppShell';
+import { extraTabs, orderedTabs, useVisibleTabs } from '@/shell/AppShell';
 import { useDashboards } from '@/state/dashboards';
 import { useSettings, type Orientation } from '@/state/settings';
 import { usePalette } from '@/state/theme';
@@ -259,6 +259,7 @@ function AppearanceSection() {
 
 function DisplaySection() {
   const { settings, update } = useSettings();
+  const wakeTabs = useVisibleTabs().filter((t) => t.href !== '/settings');
   const { isPhone } = useLayoutMetrics();
   return (
     <>
@@ -304,6 +305,20 @@ function DisplaySection() {
                 { value: 'photos', label: 'Photos' },
               ]}
             />
+          }
+        />
+      )}
+      {settings.screensaverMinutes > 0 && (
+        <Row
+          stack
+          title="When the screen wakes, show"
+          hint="Pick a screen to open every time it wakes, or stay on whatever was showing"
+          right={
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }} accessibilityRole="radiogroup">
+              {[{ href: '', label: 'Where I left off' }, ...wakeTabs].map((t) => (
+                <Chip key={t.href || 'stay'} label={t.label} active={settings.wakeScreen === t.href} onPress={() => update({ wakeScreen: t.href })} />
+              ))}
+            </View>
           }
         />
       )}

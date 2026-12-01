@@ -95,11 +95,14 @@ export function PresenceEngine() {
     const now = Date.now();
     if (now - lastChime.current < settings.chimeCooldownMin * 60_000) return;
     const { notes, events: evs } = summary.current;
-    if (notes === 0 && evs === 0) return;
+    const waiting = notes > 0 || evs > 0;
+    if (!waiting && !settings.chimeOnWalkBy) return;
     if (quiet(settings)) return;
     lastChime.current = now;
     requestWake();
     playChime(settings.chimeVolume);
+    // nothing waiting: just the greeting chime (awake or asleep), no pop-up
+    if (!waiting) return;
     const parts = [notes ? `${notes} new notification${notes === 1 ? '' : 's'}` : null, evs ? `${evs} event${evs === 1 ? '' : 's'} today` : null].filter(Boolean);
     sheets.open({ kind: 'alert', title: 'Welcome back', message: `You have ${parts.join(' and ')}.`, icon: 'bell', color: colors.blue, autoCloseSec: 20 });
   }, [settings, sheets]);

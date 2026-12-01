@@ -71,7 +71,7 @@ export function createDemoEntities(): HassEntities {
     entity('calendar.alex', 'off', { friendly_name: 'alex@gmail.com', supported_features: 7 }),
     entity('calendar.sam', 'off', { friendly_name: 'sam@gmail.com', supported_features: 7 }),
     entity('zone.home', '0', { friendly_name: 'Home', latitude: 40.7128, longitude: -74.006, radius: 100, icon: 'mdi:home' }),
-    entity('climate.thermostat', 'heat', { friendly_name: 'Thermostat', temperature: 68, current_temperature: 66, hvac_action: 'heating', hvac_modes: ['off', 'heat', 'cool', 'heat_cool'], min_temp: 50, max_temp: 90, temperature_unit: '°F' }),
+    entity('climate.thermostat', 'heat', { friendly_name: 'Thermostat', temperature: 68, current_temperature: 66, hvac_action: 'heating', hvac_modes: ['off', 'heat', 'cool', 'heat_cool', 'fan_only'], fan_modes: ['auto', 'on', 'off'], fan_mode: 'auto', preset_modes: ['none', 'home', 'away', 'eco', 'sleep'], preset_mode: 'home', current_humidity: 41, target_temp_low: 66, target_temp_high: 74, min_temp: 50, max_temp: 90, target_temp_step: 1, temperature_unit: '°F' }),
     entity('weather.home', 'partlycloudy', { friendly_name: 'Home', temperature: 34, temperature_unit: '°F', humidity: 61, forecast_high: 39, forecast_low: 24 }),
     entity('camera.front_door', 'streaming', { friendly_name: 'Front Door', demo_scene: 'front' }),
     entity('camera.driveway', 'streaming', { friendly_name: 'Driveway', demo_scene: 'drive' }),
@@ -162,10 +162,19 @@ export function applyDemoService(
         break;
       }
       case 'climate.set_temperature':
-        touch(e.state, { temperature: data.temperature });
+        touch(e.state, data.target_temp_low !== undefined ? { target_temp_low: data.target_temp_low, target_temp_high: data.target_temp_high } : { temperature: data.temperature });
         break;
-      case 'climate.set_hvac_mode':
-        touch(String(data.hvac_mode));
+      case 'climate.set_hvac_mode': {
+        const m = String(data.hvac_mode);
+        const action = m === 'off' ? 'off' : m === 'cool' ? 'cooling' : m === 'fan_only' ? 'fan' : m === 'heat_cool' ? 'idle' : 'heating';
+        touch(m, { hvac_action: action });
+        break;
+      }
+      case 'climate.set_fan_mode':
+        touch(e.state, { fan_mode: data.fan_mode });
+        break;
+      case 'climate.set_preset_mode':
+        touch(e.state, { preset_mode: data.preset_mode });
         break;
       case 'scene.turn_on':
         touch(now());

@@ -47,6 +47,8 @@ interface HaContextValue {
   subscribeMessage: <T = unknown>(onMessage: (msg: T) => void, msg: Record<string, unknown>) => Promise<() => void>;
   /** authenticated GET against the REST API, e.g. "/api/calendars" */
   apiGet: <T = unknown>(path: string) => Promise<T>;
+  /** authenticated POST / DELETE against the REST API (throws in demo mode) */
+  apiSend: <T = unknown>(method: 'POST' | 'DELETE', path: string, body?: unknown) => Promise<T>;
   /** HLS URL for a camera, or null in demo mode / when unsupported. */
   getCameraStream: (entityId: string) => Promise<string | null>;
   /** Snapshot image URL (uses the camera's rotating access token). */
@@ -224,6 +226,22 @@ export function HomeAssistantProvider({ children }: { children: ReactNode }) {
     [useDemo, haUrl, token],
   );
 
+  const apiSend = useCallback(
+    async <T,>(method: 'POST' | 'DELETE', path: string, body?: unknown): Promise<T> => {
+      if (useDemo || !haUrl) throw new Error('Not connected to Home Assistant');
+      const res = await fetch(`${haUrl}${path}`, {
+        method,
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      if (res.status === 401 || res.status === 403) throw new Error('Home Assistant needs an administrator token for this.');
+      if (!res.ok) throw new Error(`Home Assistant answered ${res.status}`);
+      const text = await res.text();
+      return (text ? JSON.parse(text) : {}) as T;
+    },
+    [useDemo, haUrl, token],
+  );
+
   const getCameraStream = useCallback(
     async (entityId: string) => {
       if (useDemo || !connRef.current) return null;
@@ -251,8 +269,8 @@ export function HomeAssistantProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ store, status, error, haUrl, token, reconnect, callService, sendMessage, subscribeMessage, apiGet, getCameraStream, cameraSnapshotUrl }),
-    [store, status, error, haUrl, token, reconnect, callService, sendMessage, subscribeMessage, apiGet, getCameraStream, cameraSnapshotUrl],
+    () => ({ store, status, error, haUrl, token, reconnect, callService, sendMessage, subscribeMessage, apiGet, apiSend, getCameraStream, cameraSnapshotUrl }),
+    [store, status, error, haUrl, token, reconnect, callService, sendMessage, subscribeMessage, apiGet, apiSend, getCameraStream, cameraSnapshotUrl],
   );
   return <HaContext.Provider value={value}>{children}</HaContext.Provider>;
 }

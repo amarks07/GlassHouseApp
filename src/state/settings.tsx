@@ -2,6 +2,7 @@ import { Dimensions } from 'react-native';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import type { AlertRule } from '@/alerts/rules';
+import type { Schedule } from '@/automation/schedules';
 import type { InstalledApp } from '@/apps/manifest';
 import type { GlassStyle, ThemeMode } from '@/theme';
 import { DEFAULT_COLUMNS, MAX_COLUMNS, MIN_COLUMNS } from '@/layout/engine';
@@ -97,6 +98,8 @@ export interface Settings {
   cameraOrder: string[];
   // Pop-ups & alerts (doorbell → camera, appliance finished → alert, …)
   alertRules: AlertRule[];
+  /** alarm + thermostat schedules (mirrored to Home Assistant automations) */
+  schedules: Schedule[];
   // Presence chime (hub): chime when someone walks up and there's something unseen
   presenceChime: boolean;
   presenceSource: 'camera' | 'sensor';
@@ -104,6 +107,10 @@ export interface Settings {
   presenceSensitivity: 'low' | 'medium' | 'high';
   chimeForNotifications: boolean;
   chimeForEvents: boolean;
+  /** chime for anyone walking by, even with nothing waiting (a greeting) */
+  chimeOnWalkBy: boolean;
+  /** the tab to show when the screen wakes from the screensaver ('' = stay where it was) */
+  wakeScreen: string;
   chimeCooldownMin: number;
   chimeVolume: number; // 0–1
   quietHours: boolean;
@@ -153,12 +160,15 @@ export const defaultSettings: Settings = {
   hiddenTabs: [],
   cameraOrder: [],
   alertRules: [],
+  schedules: [],
   presenceChime: false,
   presenceSource: 'camera',
   presenceSensor: '',
   presenceSensitivity: 'medium',
   chimeForNotifications: true,
   chimeForEvents: true,
+  chimeOnWalkBy: true,
+  wakeScreen: '',
   chimeCooldownMin: 30,
   chimeVolume: 0.7,
   quietHours: true,

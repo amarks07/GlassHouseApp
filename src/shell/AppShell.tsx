@@ -123,30 +123,37 @@ export function AppShell() {
     router.navigate(href as never);
   };
 
+  const railItem = (n: (typeof tabs)[number]) => {
+    const on = isActive(n.href);
+    return (
+      <Pressable
+        key={n.href}
+        onPress={() => go(n.href)}
+        accessibilityRole="tab"
+        accessibilityLabel={n.label}
+        accessibilityState={{ selected: on }}
+        aria-selected={on}
+        style={[styles.railItem, { height: big ? 76 : 66 }, on && { backgroundColor: activeBg }]}>
+        <Icon name={n.icon} size={big ? 26 : 23} color={on ? p.icon : p.iconDim} />
+        <T v="label" numberOfLines={1} maxFontSizeMultiplier={1.3} style={{ fontSize: 10.5, opacity: on ? 1 : 0.8, maxWidth: RAIL_WIDTH - 30 }}>{n.label}</T>
+      </Pressable>
+    );
+  };
+
   if (rail) {
     return (
       <View style={{ flex: 1, flexDirection: 'row' }}>
         <View style={{ width: RAIL_WIDTH + insets.left, paddingLeft: insets.left + 12, paddingVertical: 12 + insets.top }}>
           <Glass radius={28} style={styles.rail}>
-            {/* scrolls when many panels and apps are pinned */}
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 10, paddingHorizontal: 8 }} accessibilityRole="tablist">
-              {tabs.map((n) => {
-                const on = isActive(n.href);
-                return (
-                  <Pressable
-                    key={n.href}
-                    onPress={() => go(n.href)}
-                    accessibilityRole="tab"
-                    accessibilityLabel={n.label}
-                    accessibilityState={{ selected: on }}
-                    aria-selected={on}
-                    style={[styles.railItem, { height: big ? 76 : 66 }, on && { backgroundColor: activeBg }]}>
-                    <Icon name={n.icon} size={big ? 26 : 23} color={on ? p.icon : p.iconDim} />
-                    <T v="label" numberOfLines={1} maxFontSizeMultiplier={1.3} style={{ fontSize: 10.5, opacity: on ? 1 : 0.8, maxWidth: RAIL_WIDTH - 30 }}>{n.label}</T>
-                  </Pressable>
-                );
-              })}
+            {/* the tabs sit at the top and scroll when many panels and apps are pinned; Settings is pinned to the bottom */}
+            <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingTop: 10, paddingBottom: 6, paddingHorizontal: 8 }} accessibilityRole="tablist">
+              {tabs.filter((n) => n.href !== '/settings').map(railItem)}
             </ScrollView>
+            {tabs.some((n) => n.href === '/settings') && (
+              <View style={{ paddingHorizontal: 8, paddingBottom: 10, paddingTop: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: p.border }}>
+                {railItem(tabs.find((n) => n.href === '/settings')!)}
+              </View>
+            )}
           </Glass>
         </View>
         <View style={{ flex: 1 }}>{page}</View>

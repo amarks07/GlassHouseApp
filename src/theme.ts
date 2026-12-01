@@ -84,8 +84,8 @@ export const palettes: Record<ColorScheme, Palette> = {
     track: 'rgba(120,120,128,0.32)',
     input: 'rgba(0,0,0,0.22)',
     placeholder: 'rgba(255,255,255,0.5)',
-    overlay: 'rgba(5,5,15,0.5)',
-    sheetFill: 'rgba(48,40,100,0.42)',
+    overlay: 'rgba(5,5,15,0.62)',
+    sheetFill: 'rgba(34,30,66,0.86)',
     blurTint: 'dark',
     dashed: 'rgba(255,255,255,0.22)',
     glass: {
@@ -115,8 +115,8 @@ export const palettes: Record<ColorScheme, Palette> = {
     track: 'rgba(120,120,128,0.2)',
     input: 'rgba(255,255,255,0.7)',
     placeholder: 'rgba(28,28,30,0.4)',
-    overlay: 'rgba(30,30,50,0.22)',
-    sheetFill: 'rgba(248,248,252,0.7)',
+    overlay: 'rgba(30,30,50,0.34)',
+    sheetFill: 'rgba(248,248,252,0.92)',
     blurTint: 'light',
     dashed: 'rgba(28,28,30,0.2)',
     glass: {

@@ -1,4 +1,5 @@
 import { BlurTargetView } from 'expo-blur';
+import { useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Platform, StyleSheet, View } from 'react-native';
@@ -30,12 +31,17 @@ function Root() {
   // The screensaver hides the whole interface: only the shaded background, clock and status remain.
   const [ui] = useState(() => new Animated.Value(1));
   const wasAsleep = useRef(false);
+  const router = useRouter();
   useEffect(() => {
     Animated.timing(ui, { toValue: asleep ? 0 : 1, duration: asleep ? 500 : 250, useNativeDriver: Platform.OS !== 'web' }).start();
     // coming back from the screensaver replays the tile entry animation
-    if (wasAsleep.current && !asleep) playEntry('rise');
+    if (wasAsleep.current && !asleep) {
+      // optionally jump to a chosen screen when waking (Settings → Display & app)
+      if (settings.wakeScreen) router.navigate(settings.wakeScreen as never);
+      playEntry('rise');
+    }
     wasAsleep.current = asleep;
-  }, [asleep, ui]);
+  }, [asleep, ui, router, settings.wakeScreen]);
 
   useEffect(() => {
     if (loaded) SplashScreen.hideAsync().catch(() => {});

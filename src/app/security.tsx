@@ -1,7 +1,12 @@
 import { useMemo } from 'react';
-import { View } from 'react-native';
+import { TextInput, View } from 'react-native';
 
-import { Bubble, Segmented, T } from '@/components/controls';
+import { ALARM_SERVICE, describeAction, type AlarmAction } from '@/automation/schedules';
+import { Bubble, T } from '@/components/controls';
+import { ModeButtons, type ModeOption } from '@/components/ModeButtons';
+import { ScheduleList } from '@/components/ScheduleList';
+import { useInputStyle } from '@/sheets/EntityPicker';
+import { colors } from '@/theme';
 import { Enter } from '@/components/Enter';
 import { Glass } from '@/components/Glass';
 import { CoverRow, Divider, LockRow } from '@/components/rows';
@@ -10,17 +15,19 @@ import { domainOf } from '@/ha/format';
 import { useAllEntities, useHass } from '@/ha/HomeAssistantProvider';
 import { useLayoutMetrics } from '@/layout/useLayoutMetrics';
 
-const ALARM_MODES = [
-  { value: 'disarmed', label: 'Off', service: 'alarm_disarm' },
-  { value: 'armed_home', label: 'Home', service: 'alarm_arm_home' },
-  { value: 'armed_away', label: 'Away', service: 'alarm_arm_away' },
-  { value: 'armed_night', label: 'Night', service: 'alarm_arm_night' },
+type AlarmMode = AlarmAction['mode'];
+const ALARM_MODES: ModeOption<AlarmMode>[] = [
+  { value: 'disarmed', label: 'Off', icon: 'power' },
+  { value: 'armed_home', label: 'Home', icon: 'home', color: colors.blueStrong },
+  { value: 'armed_away', label: 'Away', icon: 'lock', color: '#c45c00' },
+  { value: 'armed_night', label: 'Night', icon: 'moon', color: '#5e4ac9' },
 ];
 
 export default function SecurityScreen() {
   const entities = useAllEntities();
   const { callService } = useHass();
   const { isPhone } = useLayoutMetrics();
+  const input = useInputStyle();
   const { locks, covers, alarm } = useMemo(() => {
     const all = Object.values(entities);
     return {
@@ -51,14 +58,47 @@ export default function SecurityScreen() {
       {alarm && (
         <>
           <SectionTitle>Alarm</SectionTitle>
-          <Segmented
-            value={alarm.state}
-            onChange={(v) => {
-              const m = ALARM_MODES.find((x) => x.value === v);
-              if (m) callService('alarm_control_panel', m.service, { entity_id: alarm.entity_id });
-            }}
-            options={ALARM_MODES.map((m) => ({ value: m.value, label: m.label }))}
-          />
+          <Enter index={1}>
+            <ModeButtons<AlarmMode>
+              label="Alarm mode"
+              value={alarm.state as AlarmMode}
+              options={ALARM_MODES}
+              onChange={(v) => callService('alarm_control_panel', ALARM_SERVICE[v], { entity_id: alarm.entity_id })}
+            />
+          </Enter>
+          <SectionTitle>Alarm schedule</SectionTitle>
+          <Enter index={2}>
+            <Glass radius={24} style={{ padding: 16 }}>
+              <ScheduleList
+                kind="alarm"
+                entityId={alarm.entity_id}
+                defaults={{ time: '22:30', alarm: { mode: 'armed_night' } }}
+                renderAction={(d, set) => (
+                  <View style={{ gap: 10 }}>
+                    <T v="section">Set the alarm to</T>
+                    <ModeButtons<AlarmMode>
+                      label="Scheduled alarm mode"
+                      value={d.alarm?.mode}
+                      options={ALARM_MODES}
+                      onChange={(mode) => set({ alarm: { ...d.alarm, mode } })}
+                    />
+                    {alarm.attributes.code_format ? (
+                      <TextInput
+                        value={d.alarm?.code ?? ''}
+                        onChangeText={(code) => set({ alarm: { mode: d.alarm?.mode ?? 'armed_away', code } })}
+                        placeholder="Alarm code (needed by your panel)"
+                        secureTextEntry
+                        keyboardType="number-pad"
+                        accessibilityLabel="Alarm code"
+                        style={input}
+                      />
+                    ) : null}
+                    <T v="caption">{describeAction(d)}</T>
+                  </View>
+                )}
+              />
+            </Glass>
+          </Enter>
         </>
       )}
     </>
