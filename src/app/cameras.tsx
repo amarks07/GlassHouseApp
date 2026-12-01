@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { Button, IconButton, T } from '@/components/controls';
+import { Enter } from '@/components/Enter';
 import { PageTitle, Screen } from '@/components/Screen';
 import { useOrderedCameras } from '@/ha/cameras';
 import { nameOf } from '@/ha/format';
@@ -43,8 +44,8 @@ export default function CamerasScreen() {
         {cameras.map((id, i) => {
           const e = entities[id];
           return (
+            <Enter key={id} index={i}>
             <Pressable
-              key={id}
               disabled={ordering}
               onPress={() => sheets.open({ kind: 'camera', entityId: id })}
               accessibilityLabel={`${nameOf(e, id)} camera`}
@@ -71,6 +72,7 @@ export default function CamerasScreen() {
                 </View>
               )}
             </Pressable>
+            </Enter>
           );
         })}
       </View>

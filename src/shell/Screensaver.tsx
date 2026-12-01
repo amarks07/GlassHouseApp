@@ -173,7 +173,8 @@ export function Screensaver({ visible, onWake }: { visible: boolean; onWake: () 
 }
 
 const styles = StyleSheet.create({
-  wrap: { backgroundColor: 'rgba(0,0,0,0.9)', alignItems: 'center' },
+  // a shade over the background; the interface itself is hidden while asleep
+  wrap: { backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center' },
   doors: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, maxWidth: 760 },
   chip: {
     flexDirection: 'row',

@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { View } from 'react-native';
 
 import { Bubble, Segmented, T } from '@/components/controls';
+import { Enter } from '@/components/Enter';
 import { Glass } from '@/components/Glass';
 import { CoverRow, Divider, LockRow } from '@/components/rows';
 import { PageTitle, Screen, SectionTitle } from '@/components/Screen';
@@ -38,6 +39,7 @@ export default function SecurityScreen() {
 
   const left = (
     <>
+      <Enter index={0}>
       <Glass radius={26} style={{ padding: 20, flexDirection: 'row', alignItems: 'center', gap: 16 }}>
         <Bubble size={58} icon="shield" color={secure ? 'rgba(52,199,89,0.9)' : 'rgba(255,159,10,0.95)'} />
         <View style={{ flex: 1 }}>
@@ -45,6 +47,7 @@ export default function SecurityScreen() {
           <T v="caption" style={{ fontSize: 13.5 }}>{status}</T>
         </View>
       </Glass>
+      </Enter>
       {alarm && (
         <>
           <SectionTitle>Alarm</SectionTitle>
@@ -66,6 +69,7 @@ export default function SecurityScreen() {
       {locks.length > 0 && (
         <>
           <SectionTitle>Locks</SectionTitle>
+          <Enter index={1}>
           <Glass style={{ paddingHorizontal: 16 }}>
             {locks.map((l, i) => (
               <View key={l.entity_id}>
@@ -74,11 +78,13 @@ export default function SecurityScreen() {
               </View>
             ))}
           </Glass>
+          </Enter>
         </>
       )}
       {covers.length > 0 && (
         <>
           <SectionTitle>Garage & gates</SectionTitle>
+          <Enter index={2}>
           <Glass style={{ paddingHorizontal: 16 }}>
             {covers.map((c, i) => (
               <View key={c.entity_id}>
@@ -87,6 +93,7 @@ export default function SecurityScreen() {
               </View>
             ))}
           </Glass>
+          </Enter>
         </>
       )}
     </>

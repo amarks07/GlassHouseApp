@@ -10,6 +10,7 @@ import { RAIL_WIDTH, useLayoutMetrics } from '@/layout/useLayoutMetrics';
 import { useSettings } from '@/state/settings';
 import { usePalette } from '@/state/theme';
 
+import { playEntry } from '@/components/Enter';
 import { useDashboards } from '@/state/dashboards';
 
 import { ConnectionGate } from './ConnectionGate';
@@ -44,7 +45,7 @@ export function useVisibleTabs(): NavItem[] {
  * Phones: swipe sideways to move between tabs. On Home it first steps through
  * your dashboards (if dashboard swiping is on), then on to the next tab.
  */
-function TabSwipe({ tabs, current, onGo, children }: { tabs: NavItem[]; current: number; onGo: (href: string) => void; children: ReactNode }) {
+function TabSwipe({ tabs, current, onGo, children }: { tabs: NavItem[]; current: number; onGo: (href: string, swiped?: boolean) => void; children: ReactNode }) {
   const { settings } = useSettings();
   const { dashboards, active, setActive } = useDashboards();
   const swipe = usePanGesture({
@@ -54,12 +55,19 @@ function TabSwipe({ tabs, current, onGo, children }: { tabs: NavItem[]; current:
     onDeactivate: (e) => {
       if (isTabSwipeBlocked() || Math.abs(e.translationX) < 70) return;
       const dir = e.translationX < 0 ? 1 : -1;
+      const kind = dir > 0 ? 'from-right' : 'from-left';
       if (tabs[current]?.href === '/' && settings.swipeDashboards && dashboards.length > 1) {
         const di = dashboards.findIndex((d) => d.id === active.id) + dir;
-        if (dashboards[di]) return setActive(dashboards[di].id);
+        if (dashboards[di]) {
+          playEntry(kind);
+          return setActive(dashboards[di].id);
+        }
       }
       const next = tabs[current + dir];
-      if (next) onGo(next.href);
+      if (next) {
+        playEntry(kind);
+        onGo(next.href, true);
+      }
     },
   });
   return (
@@ -86,9 +94,10 @@ export function AppShell() {
   const tabs = useVisibleTabs();
   const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href));
   const current = tabs.findIndex((t) => isActive(t.href));
-  const go = (href: string) => {
+  const go = (href: string, swiped = false) => {
     if (isActive(href)) return;
     haptic('select');
+    if (!swiped) playEntry('rise');
     router.navigate(href as never);
   };
 

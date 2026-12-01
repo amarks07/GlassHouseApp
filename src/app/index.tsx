@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { GestureDetector, ScrollView, usePanGesture } from 'react-native-gesture-handler';
 
 import { Button, Chip, IconButton, T } from '@/components/controls';
+import { playEntry } from '@/components/Enter';
 import { Glass } from '@/components/Glass';
 import { domainOf } from '@/ha/format';
 import { useAllEntities, useHass } from '@/ha/HomeAssistantProvider';
@@ -62,7 +63,10 @@ export default function HomeScreen() {
     onDeactivate: (e) => {
       if (Math.abs(e.translationX) < 80) return;
       const next = e.translationX < 0 ? index + 1 : index - 1;
-      if (dashboards[next]) setActive(dashboards[next].id);
+      if (dashboards[next]) {
+        playEntry(e.translationX < 0 ? 'from-right' : 'from-left');
+        setActive(dashboards[next].id);
+      }
     },
   });
 
@@ -90,7 +94,7 @@ export default function HomeScreen() {
       {!isPhone && dashboards.length > 1 && (
         <View style={{ flexDirection: 'row', gap: 8 }}>
           {dashboards.map((d) => (
-            <Chip key={d.id} label={d.name} active={d.id === active.id} onPress={() => setActive(d.id)} />
+            <Chip key={d.id} label={d.name} active={d.id === active.id} onPress={() => (playEntry(dashboards.indexOf(d) > index ? 'from-right' : 'from-left'), setActive(d.id))} />
           ))}
         </View>
       )}
@@ -114,7 +118,7 @@ export default function HomeScreen() {
         {isPhone && dashboards.length > 1 && !editing && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, marginBottom: 16 }}>
             {dashboards.map((d) => (
-              <Chip key={d.id} label={d.name} active={d.id === active.id} onPress={() => setActive(d.id)} />
+              <Chip key={d.id} label={d.name} active={d.id === active.id} onPress={() => (playEntry(dashboards.indexOf(d) > index ? 'from-right' : 'from-left'), setActive(d.id))} />
             ))}
           </ScrollView>
         )}

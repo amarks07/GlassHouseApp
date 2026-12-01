@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { Bubble, IconButton, T } from '@/components/controls';
+import { Enter } from '@/components/Enter';
 import { Glass } from '@/components/Glass';
 import { ClimateRow, CoverRow, Divider, LightRow, LockRow } from '@/components/rows';
 import { PageTitle, Screen, SectionTitle } from '@/components/Screen';
@@ -112,9 +113,11 @@ function RoomDetail({ room, onBack }: { room: Room; onBack?: () => void }) {
   );
 }
 
-function RoomCard({ room, active, onPress, grid }: { room: Room; active?: boolean; onPress: () => void; grid?: boolean }) {
+function RoomCard({ room, active, onPress, grid, index = 0 }: { room: Room; active?: boolean; onPress: () => void; grid?: boolean; index?: number }) {
+  const lights = room.lights.length ? `${room.lightsOn} of ${room.lights.length} lights on` : `${room.entities.length} devices`;
   return (
-    <Pressable onPress={onPress} style={grid ? { flexBasis: '47%', flexGrow: 1 } : undefined}>
+    <Enter index={index} style={grid ? { flexBasis: '47%', flexGrow: 1 } : undefined}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${room.name}, ${lights}`} accessibilityState={{ selected: !!active }}>
       <Glass active={active} radius={22} style={{ padding: 16, minHeight: 96, gap: 6 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <T v="heading" dark={active} numberOfLines={1}>{room.name}</T>
@@ -126,6 +129,7 @@ function RoomCard({ room, active, onPress, grid }: { room: Room; active?: boolea
         </T>
       </Glass>
     </Pressable>
+    </Enter>
   );
 }
 
@@ -144,7 +148,7 @@ export default function RoomsScreen() {
           <>
             <PageTitle title="Rooms" subtitle={`${rooms.length} rooms`} />
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-              {rooms.map((r) => <RoomCard grid key={r.area_id} room={r} onPress={() => setSelected(r.area_id)} />)}
+              {rooms.map((r, i) => <RoomCard grid index={i} key={r.area_id} room={r} onPress={() => setSelected(r.area_id)} />)}
             </View>
           </>
         )}
@@ -159,8 +163,8 @@ export default function RoomsScreen() {
         <Screen>
           <PageTitle title="Rooms" />
           <View style={{ gap: 10 }}>
-            {rooms.map((r) => (
-              <RoomCard key={r.area_id} room={r} active={r.area_id === current?.area_id} onPress={() => setSelected(r.area_id)} />
+            {rooms.map((r, i) => (
+              <RoomCard index={i} key={r.area_id} room={r} active={r.area_id === current?.area_id} onPress={() => setSelected(r.area_id)} />
             ))}
           </View>
         </Screen>

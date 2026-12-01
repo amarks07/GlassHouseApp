@@ -7,6 +7,7 @@ import { addDays, dayKey, eventsByDay, monthGrid, sameDay, startOfDay, type CalE
 import { fmtTime, relativeDay } from '@/calendar/CalendarSheets';
 import { useCalendarEvents, useCalendars, type CalendarInfo } from '@/calendar/useCalendar';
 import { Button, Chip, IconButton, Spinner, T } from '@/components/controls';
+import { Enter } from '@/components/Enter';
 import { Glass } from '@/components/Glass';
 import { Icon } from '@/components/Icon';
 import { PageTitle, Screen } from '@/components/Screen';
@@ -136,7 +137,8 @@ function Agenda({ from, byDay, calById, onOpen, onAdd }: { from: Date; byDay: Ma
         // always show the selected day; after that, only days with something on them
         if (i > 0 && evs.length === 0) return null;
         return (
-          <Glass key={dayKey(d)} radius={24} style={{ paddingHorizontal: 16, paddingVertical: 12 }}>
+          <Enter key={dayKey(d)} index={i + 1}>
+          <Glass radius={24} style={{ paddingHorizontal: 16, paddingVertical: 12 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: evs.length ? 2 : 0 }}>
               <T v="heading" style={{ flex: 1, color: sameDay(d, today) ? (p.scheme === 'dark' ? '#7cc4ff' : colors.blue) : p.text }}>
                 {relativeDay(d, today)} <T v="caption" style={{ fontSize: 14 }}>{d.toLocaleDateString([], { month: 'short', day: 'numeric' })}</T>
@@ -153,6 +155,7 @@ function Agenda({ from, byDay, calById, onOpen, onAdd }: { from: Date; byDay: Ma
               ))
             )}
           </Glass>
+          </Enter>
         );
       })}
     </View>
@@ -233,6 +236,7 @@ export default function CalendarScreen() {
   }
 
   const month$ = (
+    <Enter index={0}>
     <MonthCard
       month={month}
       selected={selected}
@@ -245,6 +249,7 @@ export default function CalendarScreen() {
       onMonth={(d) => setMonth((m) => new Date(m.getFullYear(), m.getMonth() + d, 1))}
       compact={isPhone}
     />
+    </Enter>
   );
   const errorBox = errors.length > 0 && (
     <Glass radius={18} style={{ padding: 12 }}>

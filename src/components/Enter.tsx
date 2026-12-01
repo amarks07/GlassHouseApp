@@ -1,0 +1,68 @@
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { AccessibilityInfo, Animated, Easing, Platform, type StyleProp, type ViewStyle } from 'react-native';
+
+/**
+ * Entry animations for tiles and cards.
+ *  - 'rise'        app opened, woke from the screensaver, or a tab was tapped: tiles fade up, staggered
+ *  - 'from-right'  swiped to the next tab / dashboard: each tile slides in from the right on its own
+ *  - 'from-left'   swiped back: from the left
+ * Respects the system "reduce motion" setting (just a short fade).
+ */
+export type EntryKind = 'rise' | 'from-right' | 'from-left';
+
+let entry: { kind: EntryKind; seq: number } = { kind: 'rise', seq: 0 };
+const listeners = new Set<() => void>();
+export function playEntry(kind: EntryKind) {
+  entry = { kind, seq: entry.seq + 1 };
+  listeners.forEach((l) => l());
+}
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => {
+    listeners.delete(l);
+  };
+};
+const get = () => entry;
+
+let reduceMotion = false;
+AccessibilityInfo.isReduceMotionEnabled?.()
+  .then((v) => (reduceMotion = v))
+  .catch(() => {});
+AccessibilityInfo.addEventListener?.('reduceMotionChanged', (v) => (reduceMotion = v));
+
+const native = Platform.OS !== 'web';
+
+export function Enter({ index = 0, children, style }: { index?: number; children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const e = useSyncExternalStore(subscribe, get, get);
+  const [v] = useState(() => new Animated.Value(0));
+  // the stagger position is read when the animation plays, so moving a tile while editing doesn't replay it
+  const order = useRef(index);
+  useEffect(() => {
+    order.current = index;
+  }, [index]);
+
+  useEffect(() => {
+    const index = order.current;
+    v.setValue(0);
+    const anim = Animated.timing(v, {
+      toValue: 1,
+      duration: reduceMotion ? 160 : e.kind === 'rise' ? 420 : 380,
+      // stagger tiles one after another, capped so long pages don't drag
+      delay: reduceMotion ? 0 : Math.min(index * (e.kind === 'rise' ? 45 : 35), 420),
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: native,
+    });
+    anim.start();
+    return () => anim.stop();
+  }, [e.seq, e.kind, v]);
+
+  const dx = e.kind === 'from-right' ? 70 : e.kind === 'from-left' ? -70 : 0;
+  const motion = reduceMotion
+    ? []
+    : [
+        { translateX: v.interpolate({ inputRange: [0, 1], outputRange: [dx, 0] }) },
+        { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [e.kind === 'rise' ? 22 : 0, 0] }) },
+        { scale: v.interpolate({ inputRange: [0, 1], outputRange: [e.kind === 'rise' ? 0.96 : 0.98, 1] }) },
+      ];
+  return <Animated.View style={[style, { opacity: v, transform: motion }]}>{children}</Animated.View>;
+}

@@ -1,11 +1,12 @@
 import { BlurTargetView } from 'expo-blur';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect, useRef } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, Platform, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { Background } from '@/components/Background';
+import { playEntry } from '@/components/Enter';
 import { BlurTargetContext, type BlurTargetRef } from '@/components/Glass';
 import { HomeAssistantProvider } from '@/ha/HomeAssistantProvider';
 import { AppShell } from '@/shell/AppShell';
@@ -26,6 +27,15 @@ function Root() {
   const { loaded, settings } = useSettings();
   const p = usePalette();
   const { asleep, poke, wake } = useIdleScreensaver();
+  // The screensaver hides the whole interface: only the shaded background, clock and status remain.
+  const [ui] = useState(() => new Animated.Value(1));
+  const wasAsleep = useRef(false);
+  useEffect(() => {
+    Animated.timing(ui, { toValue: asleep ? 0 : 1, duration: asleep ? 500 : 250, useNativeDriver: Platform.OS !== 'web' }).start();
+    // coming back from the screensaver replays the tile entry animation
+    if (wasAsleep.current && !asleep) playEntry('rise');
+    wasAsleep.current = asleep;
+  }, [asleep, ui]);
 
   useEffect(() => {
     if (loaded) SplashScreen.hideAsync().catch(() => {});
@@ -45,11 +55,13 @@ function Root() {
       <BlurTargetContext.Provider value={target}>
         {!loaded ? null : settings.onboarded ? (
           <>
-            <SheetHost>
-              <AppShell />
-              <AlertsEngine />
-              <PresenceEngine />
-            </SheetHost>
+            <Animated.View style={{ flex: 1, opacity: ui }} pointerEvents={asleep ? 'none' : 'auto'} importantForAccessibility={asleep ? 'no-hide-descendants' : 'auto'}>
+              <SheetHost>
+                <AppShell />
+                <AlertsEngine />
+                <PresenceEngine />
+              </SheetHost>
+            </Animated.View>
             <NotificationsFeed />
             <Screensaver visible={asleep} onWake={wake} />
           </>

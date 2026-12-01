@@ -3,6 +3,7 @@ import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 
 import { T, useHaptic } from '@/components/controls';
+import { Enter } from '@/components/Enter';
 import { Icon } from '@/components/Icon';
 import { compact, moveItem, pointToCell, resizeItem, rows, type Breakpoint, type GridItem, DEFAULT_COLUMNS, maxTileRows, PHONE_COLUMNS } from '@/layout/engine';
 import { layoutFor, useDashboards, type WidgetConfig } from '@/state/dashboards';
@@ -41,6 +42,8 @@ export function DashboardGrid({ bp, cols, cell, rowH, gap, editing, onEnterEdit,
   const [activeId, setActiveId] = useState<string | null>(null);
   const items = preview ?? stored;
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+  // reading order (top-to-bottom, left-to-right) for the staggered entry animation
+  const order = useMemo(() => new Map([...items].sort((a, b) => a.y - b.y || a.x - b.x).map((i, n) => [i.id, n])), [items]);
   const pitchY = rowH + gap;
   const totalRows = rows(items) + (editing ? 2 : 0);
   const height = Math.max(0, totalRows * pitchY - gap);
@@ -115,6 +118,7 @@ export function DashboardGrid({ bp, cols, cell, rowH, gap, editing, onEnterEdit,
           <GridTile
             key={item.id}
             item={item}
+            order={order.get(item.id) ?? 0}
             config={config}
             cell={cell}
             rowH={rowH}
@@ -140,6 +144,7 @@ export function DashboardGrid({ bp, cols, cell, rowH, gap, editing, onEnterEdit,
 
 interface TileProps {
   item: GridItem;
+  order: number;
   config: WidgetConfig;
   cell: number;
   rowH: number;
@@ -157,6 +162,7 @@ interface TileProps {
 
 const GridTile = memo(function GridTile({
   item,
+  order,
   config,
   cell,
   rowH,
@@ -267,13 +273,15 @@ const GridTile = memo(function GridTile({
         { width, height, zIndex: isActive ? 10 : 1, transform: [{ translateX: pos.x }, { translateY: pos.y }, { scale }] },
         isActive && styles.lifted,
       ]}>
-      {Widget ? (
-        <Widget config={config} w={normW} h={normH} width={width} height={height} editing={editing} />
-      ) : (
-        <View style={[StyleSheet.absoluteFill, styles.missing]}>
-          <T v="caption">Unknown widget</T>
-        </View>
-      )}
+      <Enter index={order} style={StyleSheet.absoluteFill}>
+        {Widget ? (
+          <Widget config={config} w={normW} h={normH} width={width} height={height} editing={editing} />
+        ) : (
+          <View style={[StyleSheet.absoluteFill, styles.missing]}>
+            <T v="caption">Unknown widget</T>
+          </View>
+        )}
+      </Enter>
       {editing && (
         <>
           <GestureDetector gesture={drag}>
