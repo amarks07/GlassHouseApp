@@ -33,6 +33,7 @@ Design mockups: [Figma](https://www.figma.com/design/ZqFOnp08ueWhTBQcE58bcA)
   - Climate: setpoint and mode
   - Weather + clock
   - Scenes
+  - Button group: your own buttons in a Scenes-style tile. Each button toggles a device, runs a scene or script, calls any service (with optional JSON data), or opens a panel, with its own label, icon and color. Unlocking and opening doors need a press-and-hold.
   - Panel / app: opens any Home Assistant panel, add-on or URL in a popup window
   - Generic entity
 

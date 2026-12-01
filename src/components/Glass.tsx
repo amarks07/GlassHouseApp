@@ -1,4 +1,5 @@
 import { BlurView } from 'expo-blur';
+import { LinearGradient } from 'expo-linear-gradient';
 import { createContext, useContext, type ComponentProps, type ReactNode } from 'react';
 import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
@@ -45,7 +46,13 @@ export function Glass({ children, style, radius = 24, active, elevated, pointerE
   return (
     <View
       pointerEvents={pointerEvents}
-      style={[styles.base, { borderRadius: radius, borderColor: active ? 'rgba(255,255,255,0.9)' : g.border }, light && styles.lightShadow, style]}>
+      style={[
+        styles.base,
+        { borderRadius: radius, borderColor: active ? 'rgba(255,255,255,0.9)' : g.border },
+        // depth: the pane floats a little above the background
+        { boxShadow: light ? '0 8px 24px rgba(58,58,90,0.14)' : elevated ? '0 30px 60px rgba(0,0,0,0.4)' : '0 10px 30px rgba(8,8,30,0.22)' },
+        style,
+      ]}>
       {!solid && !active && (
         <BlurView
           style={[StyleSheet.absoluteFill, { borderRadius: radius, overflow: 'hidden' }]}
@@ -57,8 +64,26 @@ export function Glass({ children, style, radius = 24, active, elevated, pointerE
         />
       )}
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: fill, borderRadius: radius }]} />
-      {/* top highlight, the "lit edge" of glass */}
-      <View pointerEvents="none" style={[styles.highlight, { borderTopLeftRadius: radius, borderTopRightRadius: radius }]} />
+      {/* light falling on the top of the pane: a soft sheen that fades out by mid-height */}
+      {!solid && (
+        <LinearGradient
+          pointerEvents="none"
+          colors={[active ? 'rgba(255,255,255,0.35)' : light ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.13)', 'rgba(255,255,255,0)']}
+          locations={[0, 0.55]}
+          style={[StyleSheet.absoluteFill, { borderRadius: radius }]}
+        />
+      )}
+      {/* the lit edge: a 1px inner highlight that follows the rounded corners (Figma: inset 0 1px 0) */}
+      <View
+        pointerEvents="none"
+        style={[
+          StyleSheet.absoluteFill,
+          {
+            borderRadius: radius,
+            boxShadow: `inset 0 1px 0 ${active ? 'rgba(255,255,255,0.95)' : light ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.42)'}, inset 0 -1px 0 ${light ? 'rgba(255,255,255,0.25)' : 'rgba(255,255,255,0.06)'}`,
+          },
+        ]}
+      />
       {children}
     </View>
   );
@@ -68,14 +93,5 @@ const styles = StyleSheet.create({
   base: {
     overflow: 'hidden',
     borderWidth: StyleSheet.hairlineWidth * 2,
-  },
-  lightShadow: { shadowColor: '#3a3a5a', shadowOpacity: 0.12, shadowRadius: 18, shadowOffset: { width: 0, height: 6 } },
-  highlight: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    top: 0,
-    height: 1,
-    backgroundColor: 'rgba(255,255,255,0.35)',
   },
 });

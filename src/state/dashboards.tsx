@@ -14,9 +14,32 @@ export type WidgetType =
   | 'weather'
   | 'scenes'
   | 'app'
-  | 'entity';
+  | 'entity'
+  | 'group';
 
 export type TapAction = 'toggle' | 'popup' | 'none';
+
+/** What a button in a widget group does when tapped. */
+export type GroupButtonAction = 'entity' | 'service' | 'panel';
+
+export interface GroupButton {
+  id: string;
+  action: GroupButtonAction;
+  /** shown on the button; defaults to the entity's name */
+  label?: string;
+  /** IconName; defaults to one that fits the entity */
+  icon?: string;
+  /** fill color while the entity is on */
+  color?: string;
+  /** 'entity': the thing to toggle / run. 'service': optional target. */
+  entityId?: string;
+  /** 'service': "domain.service", e.g. "light.turn_on" */
+  service?: string;
+  /** 'service': extra service data as JSON text */
+  data?: string;
+  /** 'panel': HA panel path, add-on ingress path or URL */
+  path?: string;
+}
 
 export interface WidgetConfig {
   id: string;
@@ -29,6 +52,8 @@ export interface WidgetConfig {
   icon?: string;
   color?: string;
   tapAction?: TapAction;
+  /** widget groups: the buttons, in order */
+  buttons?: GroupButton[];
 }
 
 export interface Dashboard {
@@ -63,6 +88,17 @@ export function createDefaultDashboard(): Dashboard {
     w({ id: 'lock_back', type: 'lock', entityId: 'lock.back_door' }),
     w({ id: 'light_office', type: 'light', entityId: 'light.office' }),
     w({ id: 'cam_back', type: 'camera', entityId: 'camera.backyard' }),
+    w({
+      id: 'group_evening',
+      type: 'group',
+      title: 'Evening',
+      buttons: [
+        { id: 'g1', action: 'entity', entityId: 'light.porch', label: 'Porch', color: '#ffb340' },
+        { id: 'g2', action: 'entity', entityId: 'scene.movie', label: 'Movie' },
+        { id: 'g3', action: 'entity', entityId: 'lock.back_door', label: 'Back door' },
+        { id: 'g4', action: 'entity', entityId: 'cover.garage_door', label: 'Garage' },
+      ],
+    }),
   ];
   const wall: GridItem[] = [
     { id: 'cam_front', x: 0, y: 0, w: 4, h: 3 },
@@ -80,6 +116,7 @@ export function createDefaultDashboard(): Dashboard {
     { id: 'lock_back', x: 2, y: 5, w: 1, h: 1 },
     { id: 'light_office', x: 3, y: 5, w: 1, h: 1 },
     { id: 'cam_back', x: 4, y: 5, w: 4, h: 2 },
+    { id: 'group_evening', x: 0, y: 6, w: 4, h: 2 },
   ];
   return { id: 'home', name: 'Home', widgets: Object.fromEntries(widgets.map((x) => [x.id, x])), layouts: { wall } };
 }
@@ -92,6 +129,7 @@ function phoneSize(type: WidgetType | undefined, item: GridItem): { w: number; h
   switch (type) {
     case 'camera':
     case 'scenes':
+    case 'group':
     case 'lightGroup':
       return { w: 2, h: 2 };
     case 'weather':

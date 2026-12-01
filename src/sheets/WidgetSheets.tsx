@@ -4,11 +4,12 @@ import { Pressable, TextInput, View } from 'react-native';
 import { Button, IconButton, Segmented, T } from '@/components/controls';
 import { Icon, type IconName } from '@/components/Icon';
 import { breakpointLabel, useLayoutMetrics } from '@/layout/useLayoutMetrics';
-import { layoutFor, useDashboards, type TapAction, type WidgetType } from '@/state/dashboards';
+import { layoutFor, useDashboards, type GroupButton, type TapAction, type WidgetType } from '@/state/dashboards';
 import { colors } from '@/theme';
 import { WIDGET_LIST, WIDGETS } from '@/widgets/registry';
 import { usePalette } from '@/state/theme';
 import { EntityPicker, useInputStyle } from './EntityPicker';
+import { GroupEditor } from './GroupEditor';
 
 const APP_COLORS = ['#3b82f6', '#e5484d', '#34c759', '#ff9f0a', '#bf5af2', '#2a2d34'];
 const APP_ICONS: IconName[] = ['cam', 'flow', 'zap', 'grid', 'tv', 'external'];
@@ -35,6 +36,7 @@ export function AddWidgetSheet({ onClose }: { onClose: () => void }) {
   const [path, setPath] = useState('');
   const [color, setColor] = useState(APP_COLORS[0]);
   const [icon, setIcon] = useState<IconName>('external');
+  const [buttons, setButtons] = useState<GroupButton[]>([]);
 
   if (!type) {
     return (
@@ -61,11 +63,14 @@ export function AddWidgetSheet({ onClose }: { onClose: () => void }) {
   }
 
   const meta = WIDGETS[type];
-  const isApp = meta.domains.length === 0;
-  const ready = isApp ? path.trim().length > 0 : ids.length > 0;
+  const isCustom = !!meta.custom;
+  const isApp = meta.domains.length === 0 && !isCustom;
+  const ready = isCustom ? buttons.length > 0 : isApp ? path.trim().length > 0 : ids.length > 0;
   const add = () => {
     addWidget(
-      isApp
+      isCustom
+        ? { type, title: title.trim() || undefined, buttons }
+        : isApp
         ? { type, title: title.trim() || 'Panel', path: path.trim(), color, icon }
         : meta.multi
           ? { type, entityIds: ids, title: title.trim() || undefined }
@@ -81,11 +86,16 @@ export function AddWidgetSheet({ onClose }: { onClose: () => void }) {
       <TextInput
         value={title}
         onChangeText={setTitle}
-        placeholder={isApp ? 'Title (e.g. Frigate)' : 'Title (optional)'}
+        placeholder={isApp ? 'Title (e.g. Frigate)' : isCustom ? 'Title (optional, e.g. Evening)' : 'Title (optional)'}
         placeholderTextColor={p.placeholder}
         style={inputStyle}
       />
-      {isApp ? (
+      {isCustom ? (
+        <>
+          <T v="section">Buttons</T>
+          <GroupEditor value={buttons} onChange={setButtons} />
+        </>
+      ) : isApp ? (
         <>
           <TextInput
             value={path}
@@ -133,7 +143,9 @@ export function TileSettingsSheet({ widgetId, onClose }: { widgetId: string; onC
   if (!config) return null;
   const meta = WIDGETS[config.type];
   const item = layoutFor(active, bp, cols).find((i) => i.id === widgetId);
-  const isApp = meta.domains.length === 0;
+  const isCustom = !!meta.custom;
+  const isApp = meta.domains.length === 0 && !isCustom;
+  const groupCols = item ? (item.w >= 4 ? 4 : item.w >= 2 ? 2 : 1) : 2;
   const ids = meta.multi ? (config.entityIds ?? []) : config.entityId ? [config.entityId] : [];
 
   return (
@@ -143,7 +155,7 @@ export function TileSettingsSheet({ widgetId, onClose }: { widgetId: string; onC
       <TextInput
         value={config.title ?? ''}
         onChangeText={(t) => updateWidget(widgetId, { title: t || undefined })}
-        placeholder="Use the entity's name"
+        placeholder={isCustom ? 'No title' : "Use the entity's name"}
         placeholderTextColor={p.placeholder}
         style={inputStyle}
       />
@@ -177,7 +189,12 @@ export function TileSettingsSheet({ widgetId, onClose }: { widgetId: string; onC
           />
         </>
       )}
-      {isApp ? (
+      {isCustom ? (
+        <>
+          <T v="section">Buttons</T>
+          <GroupEditor value={config.buttons ?? []} onChange={(next) => updateWidget(widgetId, { buttons: next })} capacity={item ? groupCols * item.h : undefined} />
+        </>
+      ) : isApp ? (
         <>
           <T v="section">Panel path or URL</T>
           <TextInput
