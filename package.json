@@ -36,6 +36,7 @@
     "home-assistant-js-websocket": "^9.9.0",
     "jpeg-js": "^0.4.4",
     "lucide-react-native": "^1.84.0",
+    "qrcode-generator": "^1.4.4",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.1",

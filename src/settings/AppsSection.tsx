@@ -1,11 +1,14 @@
+import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { Platform, TextInput, View } from 'react-native';
 
+import { APPS_GUIDE_URL } from '@/apps/guide';
 import { iconForMdi, useHaPanels } from '@/apps/haPanels';
 import { parseManifest, type AppManifest, type InstalledApp } from '@/apps/manifest';
 import { AppIcon } from '@/apps/AppIcon';
 import { Button, Segmented, Spinner, T, Toggle } from '@/components/controls';
 import { Icon } from '@/components/Icon';
+import { QrCode } from '@/components/QrCode';
 import { Card, Row } from '@/components/SettingsKit';
 import { useLayoutMetrics } from '@/layout/useLayoutMetrics';
 import { useInputStyle } from '@/sheets/EntityPicker';
@@ -234,13 +237,43 @@ export function AppsSection() {
         ))}
       </Card>
 
+      <Card title="How to add an app">
+        <View style={{ flexDirection: isPhone ? 'column' : 'row', gap: 20, alignItems: isPhone ? 'stretch' : 'flex-start' }}>
+          <View style={{ flex: isPhone ? undefined : 1, gap: 10 }}>
+            <T v="caption" style={{ fontSize: 13.5 }}>For apps made for Glass House that live outside Home Assistant&apos;s sidebar (Home Assistant panels above need no setup):</T>
+            {[
+              ['Get the app’s folder', 'Download it from the developer and unzip it. It contains glasshouse-app.json.'],
+              ['Copy it into Home Assistant', 'Put it in /config/www/glass-apps/<name>/ with the Samba share, Studio Code Server or File editor add-on. Restart Home Assistant once if www is new.'],
+              ['Copy its link', 'http://<your Home Assistant>:8123/local/glass-apps/<name>/glasshouse-app.json'],
+              ['Add it below', 'Paste the link under “Add an app”, tap Check app, review what it can do, then Install.'],
+              ['Place it', 'Show it as a tab, add it to a dashboard as an App widget, or open it from the Apps tab.'],
+            ].map(([title, body], i) => (
+              <View key={title} style={{ flexDirection: 'row', gap: 12 }}>
+                <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: colors.blueStrong, alignItems: 'center', justifyContent: 'center' }}>
+                  <T v="label" style={{ color: '#fff' }} maxFontSizeMultiplier={1.3}>{String(i + 1)}</T>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <T v="body">{title}</T>
+                  <T v="caption" style={{ fontSize: 13.5 }}>{body}</T>
+                </View>
+              </View>
+            ))}
+          </View>
+          <View style={{ alignItems: 'center', gap: 10, width: isPhone ? undefined : 200 }}>
+            <QrCode value={APPS_GUIDE_URL} size={isPhone ? 150 : 176} label="QR code for the illustrated guide to adding apps" />
+            <T v="caption" style={{ textAlign: 'center' }}>Scan with your phone for the illustrated guide, with troubleshooting</T>
+            <Button label="Open the guide" icon="external" onPress={() => WebBrowser.openBrowserAsync(APPS_GUIDE_URL).catch(() => {})} />
+          </View>
+        </View>
+      </Card>
+
       <Card title="Add an app">
         <AddApp onInstall={install} />
       </Card>
 
       <Card title="Build your own">
         <T v="caption" style={{ fontSize: 13.5 }}>
-          A Glass House app is a small website plus a glasshouse-app.json manifest. Put it in Home Assistant&apos;s www folder (it&apos;s served at /local/), include glasshouse-sdk.js, and add it here with the manifest&apos;s link. The full guide is docs/EXTERNAL_APPS.md in the Glass House repository.
+          A Glass House app is a small website plus a glasshouse-app.json manifest and the glasshouse-sdk.js script. The developer guide (docs/EXTERNAL_APPS.md in the Glass House repository, linked from the illustrated guide) covers the manifest, permissions, the SDK and design rules.
         </T>
         {Platform.OS === 'web' && (
           <Button label="Install the example app" icon="sparkles" onPress={tryExample} style={{ alignSelf: 'flex-start', marginTop: 12 }} />

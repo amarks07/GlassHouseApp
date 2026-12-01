@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Add apps to Glass House</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: friendly quick-start card, calm and exact; one task per step.
+IDEA: the printed setup card that comes in the box with a smart-home device.
+PICTURE: the install path drawn as four glass tiles: folder → Home Assistant /local/ → link → Glass House.
+COLOUR and TYPE: Glass House's aurora (violet, blue, pink) behind frosted panes; Inter, four sizes.
+LAYOUT: hero with the path picture, section links, numbered steps in one column, troubleshooting rows.
+*/
+:root{color-scheme:light dark;
+  --bg:light-dark(#eef0f7,#14112e);--ink:light-dark(#17172a,#f4f3ff);--dim:light-dark(#4a4a66,#c9c6e8);
+  --pane:light-dark(rgba(255,255,255,.72),rgba(255,255,255,.09));--line:light-dark(rgba(23,23,42,.12),rgba(255,255,255,.18));
+  --accent:light-dark(#0060df,#7cc4ff);--ok:light-dark(#1f7a3a,#5fe08a);--code:light-dark(#f3f2fb,rgba(0,0,0,.35));
+  --a1:#8a5cff;--a2:#19b8ff;--a3:#ff5fa2}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;color:var(--ink);font:16px/1.6 Inter,system-ui,-apple-system,Roboto,sans-serif;overflow-x:clip;
+  background:radial-gradient(circle at 12% 8%,color-mix(in srgb,var(--a1) 38%,transparent),transparent 42%),
+    radial-gradient(circle at 92% 18%,color-mix(in srgb,var(--a2) 32%,transparent),transparent 40%),
+    radial-gradient(circle at 70% 96%,color-mix(in srgb,var(--a3) 26%,transparent),transparent 45%),var(--bg);background-attachment:fixed}
+.wrap{max-width:860px;margin:0 auto;padding:clamp(24px,5vw,56px) max(5vw,16px) 64px}
+.pane{background:var(--pane);border:1px solid var(--line);border-radius:26px;padding:clamp(18px,3vw,28px);
+  backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 10px 30px rgba(8,8,30,.12)}
+h1{font-size:clamp(32px,6vw,46px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+h2{font-size:24px;line-height:1.2;margin:0 0 6px;letter-spacing:-.01em}
+h3{font-size:17px;margin:0 0 4px}
+p{margin:0 0 12px;max-width:68ch}.dim{color:var(--dim)}
+a{color:var(--accent);text-underline-offset:3px}
+.path{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:22px 0 4px;position:relative}
+.node{position:relative;padding:14px 12px;border-radius:20px;background:var(--pane);border:1px solid var(--line);text-align:center}
+.node svg{width:40px;height:40px;display:block;margin:2px auto 8px}
+.node b{display:block;font-size:14px}.node span{font-size:13px;color:var(--dim)}
+.node:not(:last-child)::after{content:"";position:absolute;right:-9px;top:50%;width:8px;height:8px;border-top:2px solid var(--dim);border-right:2px solid var(--dim);transform:translateY(-50%) rotate(45deg);opacity:.6}
+nav.scroll{display:flex;gap:8px;overflow-x:auto;margin:22px 0;padding-bottom:4px}
+nav.scroll a{flex:none;text-decoration:none;color:var(--ink);font-weight:600;font-size:14px;padding:11px 16px;border-radius:999px;border:1px solid var(--line);background:var(--pane);min-height:44px;display:flex;align-items:center}
+nav.scroll a:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+section{margin-top:22px}
+.badge{display:inline-block;font-size:13px;font-weight:600;padding:3px 10px;border-radius:999px;background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok);margin-bottom:10px}
+ol.steps{list-style:none;padding:0;margin:16px 0 0;counter-reset:s}
+ol.steps>li{counter-increment:s;position:relative;padding:0 0 22px 56px}
+ol.steps>li::before{content:counter(s);position:absolute;left:0;top:-2px;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#fff;background:linear-gradient(135deg,var(--a1),var(--a2))}
+ol.steps>li:not(:last-child)::after{content:"";position:absolute;left:19px;top:44px;bottom:6px;width:2px;background:var(--line)}
+ul.checks{padding:0;margin:12px 0 0;list-style:none;display:grid;gap:12px}
+ul.checks li{padding:14px 16px;border-radius:18px;background:var(--code);border:1px solid var(--line)}
+.code{display:flex;align-items:center;gap:8px;margin:10px 0;background:var(--code);border:1px solid var(--line);border-radius:14px;padding:6px 6px 6px 14px}
+.code code{flex:1;font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere;padding:6px 0}
+button.copy{flex:none;min-height:44px;min-width:72px;border:0;border-radius:11px;font:600 14px Inter,system-ui,sans-serif;color:#fff;background:#0060df;cursor:pointer}
+button.copy[data-done]{background:#1f7a3a}
+.tip{font-size:14px;color:var(--dim);border-left:3px solid var(--accent);padding:2px 0 2px 12px;margin:10px 0}
+.tbl{display:grid;gap:10px;margin-top:14px}
+.row{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.4fr);gap:14px;padding:14px 16px;border-radius:18px;background:var(--code);border:1px solid var(--line)}
+.row b{font-size:15px}.row p{margin:0;font-size:15px}
+kbd{font:600 13px Inter,system-ui,sans-serif;padding:2px 7px;border-radius:7px;border:1px solid var(--line);background:var(--pane);white-space:nowrap}
+footer{margin-top:28px;font-size:14px;color:var(--dim);text-align:center}
+@media(max-width:600px){.path{grid-template-columns:repeat(2,minmax(0,1fr))}.node:nth-child(2)::after{display:none}.row{grid-template-columns:1fr;gap:4px}ol.steps>li{padding-left:50px}}
+@media(prefers-reduced-motion:no-preference){.node{animation:rise .5s both}.node:nth-child(2){animation-delay:.08s}.node:nth-child(3){animation-delay:.16s}.node:nth-child(4){animation-delay:.24s}@keyframes rise{from{opacity:0;transform:translateY(10px)}}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="pane">
+    <h1>Add apps to Glass House</h1>
+    <p class="dim">Two kinds of apps can live inside Glass House: the panels already in your Home Assistant sidebar, and small apps made for Glass House that you install yourself.</p>
+    <div class="path" role="img" aria-label="An app's folder goes into Home Assistant's www folder, which gives it a link; paste the link into Glass House and it becomes a tab or widget.">
+      <div class="node"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="4" y="9" width="32" height="24" rx="5" fill="#8a5cff"/><path d="M4 14a5 5 0 0 1 5-5h8l4 4h14v3H4z" fill="#b392ff"/></svg><b>App folder</b><span>from the developer</span></div>
+      <div class="node"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="4" y="4" width="32" height="32" rx="9" fill="#19b8ff"/><path d="M20 10l9 8v11H11V18z" fill="#fff"/><rect x="17" y="22" width="6" height="7" rx="1" fill="#19b8ff"/></svg><b>Home Assistant</b><span>/config/www</span></div>
+      <div class="node"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="4" y="4" width="32" height="32" rx="9" fill="#ff5fa2"/><path d="M17 23l6-6M15 20l-3 3a4 4 0 0 0 6 6l3-3M25 20l3-3a4 4 0 0 0-6-6l-3 3" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg><b>Its link</b><span>…/glasshouse-app.json</span></div>
+      <div class="node"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="4" y="4" width="32" height="32" rx="9" fill="#34c759"/><rect x="10" y="10" width="9" height="9" rx="2.5" fill="#fff"/><rect x="21" y="10" width="9" height="9" rx="2.5" fill="#fff" opacity=".7"/><rect x="10" y="21" width="20" height="9" rx="2.5" fill="#fff" opacity=".85"/></svg><b>Glass House</b><span>tab, widget or popup</span></div>
+    </div>
+  </header>
+
+  <nav class="scroll" aria-label="On this page">
+    <a href="#panels">Home Assistant panels</a>
+    <a href="#install">Install an app</a>
+    <a href="#place">Tabs &amp; widgets</a>
+    <a href="#update">Update &amp; remove</a>
+    <a href="#trouble">Troubleshooting</a>
+    <a href="#build">Build your own</a>
+  </nav>
+
+  <section id="panels" class="pane" aria-labelledby="panels-h">
+    <span class="badge">No setup</span>
+    <h2 id="panels-h">Home Assistant panels and add-ons</h2>
+    <p>Dashboards, Energy, Map, History and add-ons like Frigate or Node-RED come straight from your Home Assistant sidebar. In Glass House open <b>Settings → Apps</b> and switch on any panel to pin it as a tab on tablets and wall displays. On a phone, find them in the <b>Apps</b> tab. They open full page, already signed in.</p>
+    <ul class="checks">
+      <li><h3>Don't see an add-on?</h3>In Home Assistant open <kbd>Settings</kbd> → <kbd>Add-ons</kbd> → the add-on, and turn on <b>Show in sidebar</b>.</li>
+      <li><h3>Panel asks you to log in or stays blank?</h3>Most add-ons are admin-only. Create Glass House's long-lived access token while signed in as an <b>admin</b> user (your profile → Security → Long-lived access tokens).</li>
+      <li><h3>Using Glass House in a web browser?</h3>Home Assistant blocks being shown inside other sites by default. The Android app isn't affected. To allow it in the browser, add <code>http: use_x_frame_options: false</code> to <code>configuration.yaml</code> and restart Home Assistant. This lets any site on your network frame Home Assistant.</li>
+    </ul>
+  </section>
+
+  <section id="install" class="pane" aria-labelledby="install-h">
+    <h2 id="install-h">Install an app from outside Home Assistant</h2>
+    <p class="dim">Glass House apps are small websites with a file called <code>glasshouse-app.json</code>. Your Home Assistant can host them, so nothing else needs to run.</p>
+    <ol class="steps">
+      <li>
+        <h3>Get the app's folder</h3>
+        <p>Download it from the developer (often a .zip on GitHub) and unzip it. Inside you should see <code>glasshouse-app.json</code>, an <code>index.html</code> and usually <code>glasshouse-sdk.js</code>.</p>
+      </li>
+      <li>
+        <h3>Copy it into Home Assistant's www folder</h3>
+        <p>Make a <code>glass-apps</code> folder inside <code>www</code> and put the app's folder there. Use a short name without spaces, for example <code>chores</code>:</p>
+        <div class="code"><code>/config/www/glass-apps/chores/glasshouse-app.json</code><button class="copy" type="button" data-copy="/config/www/glass-apps/">Copy</button></div>
+        <p>Easy ways to copy files: the <b>Samba share</b> add-on (open <code>\\homeassistant\config</code> from your computer), <b>Studio Code Server</b> (drag the folder in), or the <b>File editor</b> add-on (upload files one by one).</p>
+        <p class="tip">First time using <code>www</code>? If the folder didn't exist before, restart Home Assistant once so it starts serving it.</p>
+      </li>
+      <li>
+        <h3>Check the link in a browser</h3>
+        <p>Everything in <code>www</code> is served at <code>/local/</code>. Open this on any device on your network, using your own address. You should see the app's details as text:</p>
+        <div class="code"><code>http://192.168.1.50:8123/local/glass-apps/chores/glasshouse-app.json</code><button class="copy" type="button" data-copy="http://192.168.1.50:8123/local/glass-apps/chores/glasshouse-app.json">Copy</button></div>
+        <p class="tip">Folder and file names are case-sensitive: <code>Chores</code> and <code>chores</code> are different links.</p>
+      </li>
+      <li>
+        <h3>Add it in Glass House</h3>
+        <p>Go to <b>Settings → Apps → Add an app</b>, choose <b>From a link</b>, paste the link and tap <b>Check app</b>. If the developer gave you the manifest's text instead, choose <b>Paste manifest</b>; then its links must be full addresses.</p>
+      </li>
+      <li>
+        <h3>Review what it can do, then install</h3>
+        <p>Glass House lists exactly which devices the app can see and which actions it can take, for example "See todo.chores" and "Control them with todo.add_item". The app can't reach anything else or see your Home Assistant password or token. Tap <b>Install</b>.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section id="place" class="pane" aria-labelledby="place-h">
+    <h2 id="place-h">Put it where you'll use it</h2>
+    <ul class="checks">
+      <li><h3>As a tab</h3>Apps that support it get a <b>Show as a tab</b> switch in Settings → Apps. Tabs appear in the side rail on tablets and wall displays. Reorder or hide them in <b>Settings → Tabs</b>.</li>
+      <li><h3>As a dashboard widget</h3>Tap the pencil on a dashboard → <b>Add widget</b> → <b>App widget</b> → pick the app. Resize it like any tile.</li>
+      <li><h3>Anywhere, any device</h3>Every installed app is in the <b>Apps</b> tab, which is how phones open them.</li>
+    </ul>
+  </section>
+
+  <section id="update" class="pane" aria-labelledby="update-h">
+    <h2 id="update-h">Update or remove</h2>
+    <p><b>Update:</b> replace the files in the app's folder. Glass House always loads the newest version. If the developer says the app's permissions or sizes changed, tap <b>Update</b> next to the app in Settings → Apps.</p>
+    <p><b>Remove:</b> Settings → Apps → <b>Remove</b>, then tap again to confirm. Its widgets will say the app isn't installed; delete them in edit mode. You can also delete the folder from <code>www</code>.</p>
+  </section>
+
+  <section id="trouble" class="pane" aria-labelledby="trouble-h">
+    <h2 id="trouble-h">Troubleshooting</h2>
+    <div class="tbl">
+      <div class="row"><b>"The server answered 404"</b><p>The link doesn't match the folder. Check spelling and capital letters, that the file is directly inside the app's folder, and restart Home Assistant if <code>www</code> is new.</p></div>
+      <div class="row"><b>"Couldn't read that manifest" or not valid JSON</b><p>The file isn't a Glass House manifest, or it got damaged in copying. Open the link in a browser; it should show text starting with <code>{</code>.</p></div>
+      <div class="row"><b>A list of red problems</b><p>The manifest has mistakes Glass House won't accept. Send the list to the app's developer.</p></div>
+      <div class="row"><b>"…must be a full URL when the manifest is pasted"</b><p>Use <b>From a link</b> instead, so Glass House can work out the app's other files.</p></div>
+      <div class="row"><b>The app opens but a button does nothing</b><p>It's trying something outside its permissions, or the device has a different name in your Home Assistant. The developer may need to change its manifest.</p></div>
+      <div class="row"><b>Works at home, not when away</b><p>The link only works on your home network. Use your remote address (Nabu Casa or your own) for the app's link and in Settings → Home Assistant.</p></div>
+      <div class="row"><b>Blank in the browser version</b><p>The site hosting the app doesn't allow being shown inside other pages. Use the Android app, or host the app in Home Assistant's <code>www</code> as above.</p></div>
+    </div>
+  </section>
+
+  <section id="build" class="pane" aria-labelledby="build-h">
+    <h2 id="build-h">Build your own</h2>
+    <p>An app is a folder with <code>glasshouse-app.json</code>, an <code>index.html</code> and the small <code>glasshouse-sdk.js</code> script. With the script it can read and control the devices it lists, follow Glass House's light and dark mode, and show as a tab, popup or widget. The developer guide covers the manifest, permissions, the SDK, design and accessibility rules, and a working example app.</p>
+    <p><a href="https://github.com/amarks07/HomeAssistantApp/blob/main/docs/EXTERNAL_APPS.md">Open the developer guide on GitHub</a> <span class="dim">(github.com/amarks07/HomeAssistantApp → docs/EXTERNAL_APPS.md)</span></p>
+  </section>
+
+  <footer>Glass House · Settings → Apps</footer>
+</main>
+<script>
+{
+  for (const b of document.querySelectorAll('button.copy')) {
+    b.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(b.dataset.copy);
+        b.textContent = 'Copied';
+        b.dataset.done = '';
+      } catch {
+        b.textContent = 'Select & copy';
+      }
+      setTimeout(() => { b.textContent = 'Copy'; delete b.dataset.done; }, 1800);
+    });
+  }
+}
+</script>
+</body>
+</html>
