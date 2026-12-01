@@ -3,6 +3,7 @@ import { Pressable, TextInput, View } from 'react-native';
 
 import { Button, IconButton, Segmented, T } from '@/components/controls';
 import { Icon, type IconName } from '@/components/Icon';
+import { scaleSize } from '@/layout/engine';
 import { breakpointLabel, useLayoutMetrics } from '@/layout/useLayoutMetrics';
 import { layoutFor, useDashboards, type GroupButton, type TapAction, type WidgetType } from '@/state/dashboards';
 import { colors } from '@/theme';
@@ -161,7 +162,10 @@ export function TileSettingsSheet({ widgetId, onClose }: { widgetId: string; onC
       />
       <T v="section">Size · {breakpointLabel[bp]}</T>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {meta.sizes
+        {[...new Map(meta.sizes.map(([w0, h0]) => {
+          const sz = bp === 'phone' ? { w: w0, h: h0 } : scaleSize({ w: w0, h: h0 }, cols);
+          return [`${sz.w}x${sz.h}`, [sz.w, sz.h] as [number, number]] as const;
+        })).values()]
           .filter(([w]) => w <= cols)
           .map(([w, h]) => {
             const on = item?.w === w && item?.h === h;

@@ -64,29 +64,36 @@ async function ha(settings: Settings, path: string, body?: object) {
 
 async function handle(event: 'arrive' | 'leave') {
   const settings = await loadJSON<Settings>(SETTINGS_KEY, defaultSettings);
-  const state = await loadJSON(STATE_KEY, emptyState);
+  let state = await loadJSON(STATE_KEY, emptyState);
   const leftPatch = event === 'leave' ? { lastLeftAt: Date.now() } : { lastLeftAt: null };
+  const doors = settings.garageAutoEntities ?? [];
 
-  if (!settings.garageAutoEnabled || !settings.garageAutoEntity) return;
+  if (!settings.garageAutoEnabled || doors.length === 0) return;
   if (settings.demoMode || !settings.haUrl || !settings.haToken) {
     await record(state, { event, result: 'Not connected to Home Assistant', ok: false }, leftPatch);
     return;
   }
-  try {
-    const entity = await ha(settings, `/api/states/${settings.garageAutoEntity}`);
-    const decision = decideGarageAction({
-      event,
-      doorState: String(entity.state),
-      openOnArrive: settings.garageAutoOpen,
-      closeOnLeave: settings.garageAutoClose,
-      lastLeftAt: state.lastLeftAt,
-      minAwayMinutes: settings.garageAutoMinAway,
-      now: Date.now(),
-    });
-    if (decision.service) await ha(settings, `/api/services/cover/${decision.service}`, { entity_id: settings.garageAutoEntity });
-    await record(state, { event, result: decision.reason, ok: true }, leftPatch);
-  } catch (e) {
-    await record(state, { event, result: e instanceof Error ? e.message : 'Request failed', ok: false }, leftPatch);
+  // decide against the departure time from *before* this event, for every door
+  const lastLeftAt = state.lastLeftAt;
+  for (const door of doors) {
+    try {
+      const entity = await ha(settings, `/api/states/${door}`);
+      const name = String(entity.attributes?.friendly_name ?? door);
+      const decision = decideGarageAction({
+        event,
+        doorState: String(entity.state),
+        openOnArrive: settings.garageAutoOpen,
+        closeOnLeave: settings.garageAutoClose,
+        lastLeftAt,
+        minAwayMinutes: settings.garageAutoMinAway,
+        now: Date.now(),
+      });
+      if (decision.service) await ha(settings, `/api/services/cover/${decision.service}`, { entity_id: door });
+      await record(state, { event, result: `${name}: ${decision.reason}`, ok: true }, leftPatch);
+    } catch (e) {
+      await record(state, { event, result: `${door}: ${e instanceof Error ? e.message : 'Request failed'}`, ok: false }, leftPatch);
+    }
+    state = await loadJSON(STATE_KEY, emptyState);
   }
 }
 
@@ -116,17 +123,17 @@ export async function hasGeofencePermission(): Promise<boolean> {
 }
 
 /** Start, update or stop the OS geofence to match settings. Safe to call often. */
-export type FenceConfig = Pick<Settings, 'garageAutoEnabled' | 'garageAutoEntity' | 'garageAutoHome' | 'garageAutoRadius' | 'garageAutoOpen' | 'garageAutoClose'>;
+export type FenceConfig = Pick<Settings, 'garageAutoEnabled' | 'garageAutoEntities' | 'garageAutoHome' | 'garageAutoRadius' | 'garageAutoOpen' | 'garageAutoClose'>;
 
 export function pickFence(s: Settings): FenceConfig {
-  const { garageAutoEnabled, garageAutoEntity, garageAutoHome, garageAutoRadius, garageAutoOpen, garageAutoClose } = s;
-  return { garageAutoEnabled, garageAutoEntity, garageAutoHome, garageAutoRadius, garageAutoOpen, garageAutoClose };
+  const { garageAutoEnabled, garageAutoEntities, garageAutoHome, garageAutoRadius, garageAutoOpen, garageAutoClose } = s;
+  return { garageAutoEnabled, garageAutoEntities, garageAutoHome, garageAutoRadius, garageAutoOpen, garageAutoClose };
 }
 
 export async function syncGarageGeofence(settings: FenceConfig): Promise<void> {
   if (!geofenceSupported) return;
   const home = settings.garageAutoHome;
-  const want = settings.garageAutoEnabled && !!settings.garageAutoEntity && !!home && (settings.garageAutoOpen || settings.garageAutoClose);
+  const want = settings.garageAutoEnabled && (settings.garageAutoEntities?.length ?? 0) > 0 && !!home && (settings.garageAutoOpen || settings.garageAutoClose);
   try {
     const running = await Location.hasStartedGeofencingAsync(GARAGE_TASK);
     if (!want || !home) {

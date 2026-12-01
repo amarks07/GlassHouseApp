@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { GestureDetector, ScrollView, usePanGesture } from 'react-native-gesture-handler';
 
@@ -10,6 +10,7 @@ import { DashboardGrid } from '@/grid/DashboardGrid';
 import { breakpointLabel, useLayoutMetrics } from '@/layout/useLayoutMetrics';
 import { useSheets } from '@/sheets/context';
 import { TAB_BAR_HEIGHT } from '@/shell/AppShell';
+import { setTabSwipeBlocked } from '@/shell/tabSwipe';
 import { useDashboards } from '@/state/dashboards';
 import { useSettings } from '@/state/settings';
 
@@ -37,7 +38,7 @@ function useSummary() {
 }
 
 export default function HomeScreen() {
-  const { bp, cols, cell, rowH, gap, pad, insets, isPhone } = useLayoutMetrics();
+  const { bp, cols, cell, rowH, gap, pad, insets, topInset, isPhone } = useLayoutMetrics();
   const { dashboards, active, setActive } = useDashboards();
   const { settings } = useSettings();
   const { status } = useHass();
@@ -45,12 +46,16 @@ export default function HomeScreen() {
   const summary = useSummary();
   const [editing, setEditing] = useState(false);
   const [interacting, setInteracting] = useState(false);
+  useEffect(() => {
+    setTabSwipeBlocked(editing);
+    return () => setTabSwipeBlocked(false);
+  }, [editing]);
 
   // Swipe left/right to switch dashboards.
   const index = dashboards.findIndex((d) => d.id === active.id);
   const swipe = usePanGesture({
     runOnJS: true,
-    enabled: settings.swipeDashboards && !editing && dashboards.length > 1,
+    enabled: !isPhone && settings.swipeDashboards && !editing && dashboards.length > 1,
     activeOffsetX: [-40, 40],
     failOffsetY: [-14, 14],
     onDeactivate: (e) => {
@@ -94,11 +99,12 @@ export default function HomeScreen() {
 
   return (
     <GestureDetector gesture={swipe}>
+      <View style={{ flex: 1, paddingTop: topInset }}>
       <ScrollView
         scrollEnabled={!interacting}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{
-          paddingTop: insets.top + (isPhone ? 14 : 24),
+          paddingTop: isPhone ? 10 : 24,
           paddingHorizontal: pad,
           paddingBottom: (isPhone ? TAB_BAR_HEIGHT + 30 : 32) + insets.bottom,
         }}>
@@ -129,6 +135,7 @@ export default function HomeScreen() {
           />
         )}
       </ScrollView>
+      </View>
     </GestureDetector>
   );
 }

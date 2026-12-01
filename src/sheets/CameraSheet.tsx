@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import { Chip, IconButton, T } from '@/components/controls';
-import { domainOf, nameOf } from '@/ha/format';
+import { useOrderedCameras } from '@/ha/cameras';
+import { nameOf } from '@/ha/format';
 import { useAllEntities, useEntity } from '@/ha/HomeAssistantProvider';
 import { CameraFeed, FeedShade, LiveBadge } from '@/widgets/CameraFeed';
 
@@ -12,7 +13,7 @@ export function CameraSheet({ entityId, onClose }: { entityId: string; onClose: 
   const [current, setCurrent] = useState(entityId);
   const e = useEntity(current);
   const all = useAllEntities();
-  const cameras = useMemo(() => Object.keys(all).filter((id) => domainOf(id) === 'camera').sort(), [all]);
+  const cameras = useOrderedCameras();
 
   return (
     <View style={{ flex: 1, backgroundColor: '#111' }}>

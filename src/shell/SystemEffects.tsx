@@ -2,10 +2,12 @@ import { useKeepAwake } from 'expo-keep-awake';
 import { NavigationBar } from 'expo-navigation-bar';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 
 import { pickFence, syncGarageGeofence } from '@/automation/garage';
+import { useLayoutMetrics } from '@/layout/useLayoutMetrics';
+import { cameraOpenStore } from '@/sheets/context';
 import { useSettings } from '@/state/settings';
 import { usePalette } from '@/state/theme';
 
@@ -20,16 +22,25 @@ export function SystemEffects() {
   // light-coloured bar icons on the dark theme, dark icons on the light theme
   const barStyle = usePalette().scheme === 'light' ? 'dark' : 'light';
 
+  // Phones stay upright, except while a camera is open full-screen (turn it sideways for a bigger picture).
+  // Tablets and wall displays follow the orientation setting.
+  const { isPhone } = useLayoutMetrics();
+  const cameraOpen = useSyncExternalStore(cameraOpenStore.subscribe, cameraOpenStore.get, cameraOpenStore.get);
   useEffect(() => {
     if (!loaded || Platform.OS === 'web') return;
-    const lock =
-      settings.orientation === 'landscape'
-        ? ScreenOrientation.OrientationLock.LANDSCAPE
+    const O = ScreenOrientation.OrientationLock;
+    const lock = isPhone
+      ? cameraOpen
+        ? null
+        : O.PORTRAIT_UP
+      : settings.orientation === 'landscape'
+        ? O.LANDSCAPE
         : settings.orientation === 'portrait'
-          ? ScreenOrientation.OrientationLock.PORTRAIT_UP
+          ? O.PORTRAIT_UP
           : null;
     (lock === null ? ScreenOrientation.unlockAsync() : ScreenOrientation.lockAsync(lock)).catch(() => {});
-  }, [loaded, settings.orientation]);
+    // leaving the camera: snap back to portrait right away
+  }, [loaded, settings.orientation, isPhone, cameraOpen]);
 
   // Keep the OS garage geofence in step with settings (no-op on web). Keyed on
   // just the fields it uses so unrelated setting changes don't re-register it.

@@ -4,10 +4,11 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Linking, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Linking, Platform, Pressable, TextInput, View } from 'react-native';
+import { ScrollView } from 'react-native-gesture-handler';
 
 import { PresetGradient } from '@/components/Background';
-import { Button, Chip, IconButton, Segmented, Slider, Spinner, T, Toggle } from '@/components/controls';
+import { Button, IconButton, Segmented, Slider, Spinner, T, Toggle } from '@/components/controls';
 import { Glass } from '@/components/Glass';
 import { Icon, type IconName } from '@/components/Icon';
 import { Divider } from '@/components/rows';
@@ -25,17 +26,19 @@ import { normalizeHaAddress, testConnection, useAllEntities, useHass } from '@/h
 import { BREAKPOINTS, MAX_COLUMNS, MIN_COLUMNS, type Breakpoint } from '@/layout/engine';
 import { breakpointLabel, useLayoutMetrics } from '@/layout/useLayoutMetrics';
 import { useInputStyle } from '@/sheets/EntityPicker';
+import { orderedTabs } from '@/shell/AppShell';
 import { useDashboards } from '@/state/dashboards';
 import { useSettings, type Orientation } from '@/state/settings';
 import { usePalette } from '@/state/theme';
 import { backgroundPresets, colors, type GlassStyle, type ThemeMode } from '@/theme';
 
-type SectionId = 'ha' | 'garage' | 'calendar' | 'appearance' | 'display' | 'touch' | 'dashboards' | 'about';
+type SectionId = 'ha' | 'garage' | 'calendar' | 'tabs' | 'appearance' | 'display' | 'touch' | 'dashboards' | 'about';
 
 const SECTIONS: { id: SectionId; label: string; icon: IconName; hint: string }[] = [
   { id: 'ha', label: 'Home Assistant', icon: 'home', hint: 'Server and access token' },
   { id: 'garage', label: 'Garage automation', icon: 'garage', hint: 'Open and close by location' },
   { id: 'calendar', label: 'Calendars', icon: 'calendar', hint: 'Names, colors and who is who' },
+  { id: 'tabs', label: 'Tabs', icon: 'tabs', hint: 'Choose and order the tabs' },
   { id: 'appearance', label: 'Appearance', icon: 'image', hint: 'Background and glass' },
   { id: 'display', label: 'Display & app', icon: 'expand', hint: 'Fullscreen, keep awake, screensaver' },
   { id: 'touch', label: 'Touch & gestures', icon: 'zap', hint: 'Editing, haptics, swipes' },
@@ -283,6 +286,7 @@ function AppearanceSection() {
 
 function DisplaySection() {
   const { settings, update } = useSettings();
+  const { isPhone } = useLayoutMetrics();
   return (
     <Card title="Display & app">
       <Row
@@ -313,6 +317,9 @@ function DisplaySection() {
           />
         }
       />
+      {isPhone ? (
+        <Row title="Orientation" hint="Phones stay upright. Turn the phone sideways while viewing a camera for a bigger picture." right={null} />
+      ) : (
       <Row
         title="Orientation"
         right={
@@ -328,6 +335,7 @@ function DisplaySection() {
           />
         }
       />
+      )}
     </Card>
   );
 }
@@ -377,7 +385,7 @@ function DashboardsSection() {
           />
         </View>
         <T v="caption" style={{ marginTop: 8 }}>
-          Applies to phone, tablet, and wall dashboards.
+          Applies to tablets and wall displays (phones always use 2). Your layout scales to fill the new width.
         </T>
       </Card>
       <Card title="Dashboards">
@@ -487,7 +495,6 @@ function GarageSection() {
     setPermitted(!err);
     if (err) return setProblem(err);
     const patch: Partial<typeof settings> = { garageAutoEnabled: true };
-    if (!settings.garageAutoEntity && covers[0]) patch.garageAutoEntity = covers[0].entity_id;
     if (!home && zone) patch.garageAutoHome = { latitude: Number(zone.attributes.latitude), longitude: Number(zone.attributes.longitude) };
     update(patch);
   };
@@ -507,7 +514,9 @@ function GarageSection() {
     }
   };
 
-  const ready = settings.garageAutoEnabled && !!settings.garageAutoEntity && !!home && permitted;
+  const doors = settings.garageAutoEntities;
+  const toggleDoor = (id: string) => update({ garageAutoEntities: doors.includes(id) ? doors.filter((d) => d !== id) : [...doors, id] });
+  const ready = settings.garageAutoEnabled && doors.length > 0 && !!home && permitted;
 
   return (
     <>
@@ -526,8 +535,8 @@ function GarageSection() {
                 ? `Watching a ${settings.garageAutoRadius} m circle around home`
                 : !permitted
                   ? 'Background location is not allowed'
-                  : !settings.garageAutoEntity
-                    ? 'Pick a garage door below'
+                  : doors.length === 0
+                    ? 'Choose which garage door to control below'
                     : 'Set your home location below'}
             </T>
           </View>
@@ -538,15 +547,24 @@ function GarageSection() {
         )}
       </Card>
 
-      <Card title="Garage door">
+      <Card title="Which garage doors?">
         {covers.length === 0 ? (
           <T v="caption">No garage doors found in Home Assistant.</T>
         ) : (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {covers.map((c) => (
-              <Chip key={c.entity_id} icon="garage" label={nameOf(c)} active={settings.garageAutoEntity === c.entity_id} onPress={() => update({ garageAutoEntity: c.entity_id })} />
+          <>
+            <T v="caption" style={{ marginBottom: 10 }}>
+              Choose the door{covers.length > 1 ? 's' : ''} this phone should open and close. Nothing happens until you pick at least one.
+            </T>
+            {covers.map((c, i) => (
+              <Row
+                key={c.entity_id}
+                first={i === 0}
+                title={nameOf(c)}
+                hint={`${c.entity_id} · ${c.state}`}
+                right={<Toggle value={doors.includes(c.entity_id)} onChange={() => toggleDoor(c.entity_id)} />}
+              />
             ))}
-          </View>
+          </>
         )}
       </Card>
 
@@ -710,10 +728,51 @@ function CalendarSection() {
   );
 }
 
+
+function TabsSection() {
+  const { settings, update } = useSettings();
+  const { isPhone } = useLayoutMetrics();
+  const p = usePalette();
+  const tabs = orderedTabs(settings.tabOrder, settings.hiddenTabs);
+  const move = (i: number, d: number) => {
+    const order = tabs.map((t) => t.href);
+    const [t] = order.splice(i, 1);
+    order.splice(i + d, 0, t);
+    update({ tabOrder: order });
+  };
+  const toggle = (href: string, show: boolean) =>
+    update({ hiddenTabs: show ? settings.hiddenTabs.filter((h) => h !== href) : [...settings.hiddenTabs.filter((h) => h !== href), href] });
+
+  return (
+    <Card title="Tabs">
+      <T v="caption" style={{ marginBottom: 8 }}>
+        Pick which tabs appear {isPhone ? 'in the tab bar' : 'in the side rail'} and their order. Settings always stays.
+        {isPhone ? ' Swipe sideways on any page to move between tabs.' : ''}
+      </T>
+      {tabs.map((t, i) => (
+        <View key={t.href} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderTopWidth: i ? 1 : 0, borderTopColor: p.divider, opacity: t.hidden ? 0.55 : 1 }}>
+          <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: p.bubbleIdle }}>
+            <Icon name={t.icon} size={19} />
+          </View>
+          <T v="body" style={{ flex: 1 }}>{t.label}</T>
+          <IconButton icon="chevronUp" size={36} onPress={i > 0 ? () => move(i, -1) : undefined} accessibilityLabel={`Move ${t.label} up`} />
+          <IconButton icon="chevronDown" size={36} onPress={i < tabs.length - 1 ? () => move(i, 1) : undefined} accessibilityLabel={`Move ${t.label} down`} />
+          {t.href === '/settings' ? (
+            <View style={{ width: 52 }} />
+          ) : (
+            <Toggle value={!t.hidden} onChange={(v) => toggle(t.href, v)} />
+          )}
+        </View>
+      ))}
+    </Card>
+  );
+}
+
 const CONTENT: Record<SectionId, () => ReactNode> = {
   ha: HomeAssistantSection,
   garage: GarageSection,
   calendar: CalendarSection,
+  tabs: TabsSection,
   appearance: AppearanceSection,
   display: DisplaySection,
   touch: TouchSection,

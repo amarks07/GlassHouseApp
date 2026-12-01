@@ -20,6 +20,13 @@ export const MAX_COLUMNS = 16;
 export const DEFAULT_COLUMNS = 8;
 
 export const MAX_TILE_ROWS = 6;
+/** Phones always use two columns. */
+export const PHONE_COLUMNS = 2;
+
+/** Tallest tile allowed; grows with the column count so tiles keep their shape on denser grids. */
+export function maxTileRows(cols: number): number {
+  return Math.max(MAX_TILE_ROWS, Math.round((MAX_TILE_ROWS * cols) / DEFAULT_COLUMNS));
+}
 
 export function collides(a: GridItem, b: GridItem): boolean {
   if (a.id === b.id) return false;
@@ -32,7 +39,7 @@ function sortByPosition(items: GridItem[]): GridItem[] {
 
 export function clampItem(item: GridItem, cols: number): GridItem {
   const w = Math.max(1, Math.min(item.w, cols));
-  const h = Math.max(1, Math.min(item.h, MAX_TILE_ROWS));
+  const h = Math.max(1, Math.min(item.h, maxTileRows(cols)));
   const x = Math.max(0, Math.min(item.x, cols - w));
   const y = Math.max(0, item.y);
   return { ...item, x, y, w, h };
@@ -126,4 +133,32 @@ export function reflow(
 /** Convert a pointer position (px, relative to grid origin) to a cell. */
 export function pointToCell(px: number, py: number, pitchX: number, pitchY: number): { x: number; y: number } {
   return { x: Math.max(0, Math.round(px / pitchX)), y: Math.max(0, Math.round(py / pitchY)) };
+}
+
+/**
+ * Re-fit a layout made for `fromCols` columns onto `toCols` columns: positions and
+ * sizes scale by the same factor so the arrangement fills the new width and keeps
+ * its proportions (8 → 16 columns doubles every tile). Overlaps from rounding are
+ * pushed down and the result is compacted.
+ */
+export function scaleLayout(items: GridItem[], fromCols: number, toCols: number): GridItem[] {
+  if (fromCols === toCols || fromCols <= 0) return compact(items, toCols);
+  const f = toCols / fromCols;
+  const scaled = sortByPosition(items).map((i) => {
+    const w = Math.max(1, Math.min(toCols, Math.round(i.w * f)));
+    return {
+      id: i.id,
+      w,
+      h: Math.max(1, Math.round(i.h * f)),
+      x: Math.max(0, Math.min(toCols - w, Math.round(i.x * f))),
+      y: Math.max(0, Math.round(i.y * f)),
+    };
+  });
+  return resolve(scaled, toCols);
+}
+
+/** Scale a size preset authored for the default 8-column grid. */
+export function scaleSize(size: { w: number; h: number }, cols: number): { w: number; h: number } {
+  const f = cols / DEFAULT_COLUMNS;
+  return { w: Math.max(1, Math.min(cols, Math.round(size.w * f))), h: Math.max(1, Math.round(size.h * f)) };
 }

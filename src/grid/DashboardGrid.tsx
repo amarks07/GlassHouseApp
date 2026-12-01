@@ -4,7 +4,7 @@ import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 
 import { T, useHaptic } from '@/components/controls';
 import { Icon } from '@/components/Icon';
-import { compact, moveItem, pointToCell, resizeItem, rows, type Breakpoint, type GridItem } from '@/layout/engine';
+import { compact, moveItem, pointToCell, resizeItem, rows, type Breakpoint, type GridItem, DEFAULT_COLUMNS, maxTileRows, PHONE_COLUMNS } from '@/layout/engine';
 import { layoutFor, useDashboards, type WidgetConfig } from '@/state/dashboards';
 import { useSettings } from '@/state/settings';
 import { useSheets } from '@/sheets/context';
@@ -235,7 +235,7 @@ const GridTile = memo(function GridTile({
     },
     onUpdate: (e) => {
       const w = Math.max(1, Math.min(cols - start.current.x, Math.round((start.current.w * px + e.translationX) / px)));
-      const h = Math.max(1, Math.min(6, Math.round((start.current.h * py + e.translationY) / py)));
+      const h = Math.max(1, Math.min(maxTileRows(cols), Math.round((start.current.h * py + e.translationY) / py)));
       onResize(item.id, w, h);
     },
     onFinalize: () => {
@@ -252,6 +252,11 @@ const GridTile = memo(function GridTile({
   const p = usePalette();
   const handleColor = p.scheme === 'light' ? '#1c1c1e' : '#fff';
   const Widget = WIDGETS[config.type]?.component;
+  // widgets pick their internal layout from their footprint in standard 8-column units,
+  // so a tile looks the same at 16 columns (4×4 cells) as at 8 (2×2) — phones keep raw cells
+  const f = cols === PHONE_COLUMNS ? 1 : DEFAULT_COLUMNS / cols;
+  const normW = Math.max(1, Math.round(item.w * f));
+  const normH = Math.max(1, Math.round(item.h * f));
   const width = item.w * px - gap;
   const height = item.h * py - gap;
 
@@ -263,7 +268,7 @@ const GridTile = memo(function GridTile({
         isActive && styles.lifted,
       ]}>
       {Widget ? (
-        <Widget config={config} w={item.w} h={item.h} width={width} height={height} editing={editing} />
+        <Widget config={config} w={normW} h={normH} width={width} height={height} editing={editing} />
       ) : (
         <View style={[StyleSheet.absoluteFill, styles.missing]}>
           <T v="caption">Unknown widget</T>

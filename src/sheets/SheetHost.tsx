@@ -6,7 +6,7 @@ import { Glass } from '@/components/Glass';
 import { useLayoutMetrics } from '@/layout/useLayoutMetrics';
 import { CAMERA_ASPECT_RATIO, CameraSheet } from './CameraSheet';
 import { usePalette } from '@/state/theme';
-import { SheetsContext, type SheetSpec } from './context';
+import { setCameraOpen, SheetsContext, type SheetSpec } from './context';
 import { LightSheet } from './LightSheet';
 import { PanelSheet } from './PanelSheet';
 import { EventSheet, NewEventSheet } from '@/calendar/CalendarSheets';
@@ -25,6 +25,7 @@ export function SheetHost({ children }: { children: ReactNode }) {
   const { isPhone, width, height, insets } = useLayoutMetrics();
   const isCamera = spec?.kind === 'camera';
   const isPanel = spec?.kind === 'panel';
+  useEffect(() => setCameraOpen(isCamera && visible), [isCamera, visible]);
   const isBottomSheet = isPhone && !isCamera;
   const p = usePalette();
 

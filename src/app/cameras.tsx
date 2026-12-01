@@ -1,56 +1,78 @@
-import { useMemo } from 'react';
+import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { IconButton, T } from '@/components/controls';
+import { Button, IconButton, T } from '@/components/controls';
 import { PageTitle, Screen } from '@/components/Screen';
-import { domainOf, nameOf } from '@/ha/format';
+import { useOrderedCameras } from '@/ha/cameras';
+import { nameOf } from '@/ha/format';
 import { useAllEntities } from '@/ha/HomeAssistantProvider';
 import { useLayoutMetrics } from '@/layout/useLayoutMetrics';
 import { useSheets } from '@/sheets/context';
+import { useSettings } from '@/state/settings';
 import { CameraFeed, FeedShade, LiveBadge } from '@/widgets/CameraFeed';
 
 export default function CamerasScreen() {
   const entities = useAllEntities();
   const sheets = useSheets();
-  const { bp } = useLayoutMetrics();
-  const cameras = useMemo(
-    () => Object.values(entities).filter((e) => domainOf(e.entity_id) === 'camera').sort((a, b) => nameOf(a).localeCompare(nameOf(b))),
-    [entities],
-  );
-  const [first, ...rest] = cameras;
-  const perRow = bp === 'phone' ? 2 : bp === 'tablet' ? 2 : 3;
+  const { update } = useSettings();
+  const { bp, contentWidth, pad } = useLayoutMetrics();
+  const cameras = useOrderedCameras();
+  const [ordering, setOrdering] = useState(false);
+
+  // every feed at once: one per row on phones, two on tablets, three on wall displays (two if there are only a few)
+  const perRow = bp === 'phone' ? 1 : bp === 'tablet' ? 2 : cameras.length <= 4 ? 2 : 3;
+  const gap = 14;
+  const tileW = Math.floor((contentWidth - pad * 2 - gap * (perRow - 1)) / perRow);
+
+  const move = (i: number, d: number) => {
+    const order = [...cameras];
+    const [id] = order.splice(i, 1);
+    order.splice(i + d, 0, id);
+    update({ cameraOrder: order });
+  };
 
   return (
     <Screen>
-      <PageTitle title="Cameras" subtitle={`${cameras.length} cameras`} />
-      {!first && <T v="caption">No cameras found in Home Assistant.</T>}
-      {first && (
-        <Pressable
-          onPress={() => sheets.open({ kind: 'camera', entityId: first.entity_id })}
-          style={{ aspectRatio: bp === 'phone' ? 4 / 3 : 21 / 9, borderRadius: 24, overflow: 'hidden', marginBottom: 14 }}>
-          <CameraFeed entity={first} refreshMs={3000} />
-          <FeedShade />
-          <LiveBadge />
-          <View style={{ position: 'absolute', left: 16, bottom: 14 }}>
-            <T v="heading">{nameOf(first)}</T>
-          </View>
-          <View style={{ position: 'absolute', right: 14, bottom: 14 }}>
-            <IconButton icon="expand" size={42} onPress={() => sheets.open({ kind: 'camera', entityId: first.entity_id })} />
-          </View>
-        </Pressable>
-      )}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-        {rest.map((c) => (
-          <Pressable
-            key={c.entity_id}
-            onPress={() => sheets.open({ kind: 'camera', entityId: c.entity_id })}
-            style={{ flexBasis: `${100 / perRow - 4}%`, flexGrow: 1, aspectRatio: 16 / 10, borderRadius: 20, overflow: 'hidden' }}>
-            <CameraFeed entity={c} />
-            <FeedShade />
-            <LiveBadge />
-            <T v="body" style={{ position: 'absolute', left: 12, bottom: 10 }}>{nameOf(c)}</T>
-          </Pressable>
-        ))}
+      <PageTitle
+        title="Cameras"
+        subtitle={`${cameras.length} camera${cameras.length === 1 ? '' : 's'}`}
+        right={cameras.length > 1 ? <Button label={ordering ? 'Done' : 'Edit order'} kind={ordering ? 'primary' : 'glass'} icon={ordering ? 'check' : 'tabs'} onPress={() => setOrdering((o) => !o)} /> : undefined}
+      />
+      {cameras.length === 0 && <T v="caption">No cameras found in Home Assistant.</T>}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>
+        {cameras.map((id, i) => {
+          const e = entities[id];
+          return (
+            <Pressable
+              key={id}
+              disabled={ordering}
+              onPress={() => sheets.open({ kind: 'camera', entityId: id })}
+              accessibilityLabel={`${nameOf(e, id)} camera`}
+              style={{ width: tileW, aspectRatio: 16 / 9, borderRadius: 22, overflow: 'hidden', backgroundColor: '#111' }}>
+              <CameraFeed entity={e} refreshMs={3000} />
+              <FeedShade />
+              <LiveBadge />
+              <View style={{ position: 'absolute', left: 14, right: 14, bottom: 12, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <T v="heading" media numberOfLines={1} style={{ flex: 1 }}>
+                  {nameOf(e, id)}
+                </T>
+                {ordering ? (
+                  <>
+                    <IconButton icon={perRow === 1 ? 'chevronUp' : 'chevronLeft'} size={40} onPress={i > 0 ? () => move(i, -1) : undefined} accessibilityLabel={`Move ${nameOf(e, id)} earlier`} />
+                    <IconButton icon={perRow === 1 ? 'chevronDown' : 'chevronRight'} size={40} onPress={i < cameras.length - 1 ? () => move(i, 1) : undefined} accessibilityLabel={`Move ${nameOf(e, id)} later`} />
+                  </>
+                ) : (
+                  <IconButton icon="expand" size={40} onPress={() => sheets.open({ kind: 'camera', entityId: id })} accessibilityLabel={`Open ${nameOf(e, id)} full screen`} />
+                )}
+              </View>
+              {ordering && (
+                <View style={{ position: 'absolute', top: 12, right: 12, minWidth: 28, height: 28, borderRadius: 14, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center' }}>
+                  <T v="label" media>{i + 1}</T>
+                </View>
+              )}
+            </Pressable>
+          );
+        })}
       </View>
     </Screen>
   );

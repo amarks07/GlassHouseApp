@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { addItem, collides, compact, findFreeSpot, moveItem, reflow, removeItem, resizeItem, rows } from '../src/layout/engine.ts';
+import { addItem, collides, compact, findFreeSpot, moveItem, reflow, removeItem, resizeItem, rows, scaleLayout, scaleSize } from '../src/layout/engine.ts';
 
 const noOverlap = (items) => {
   for (const a of items) for (const b of items) assert.equal(collides(a, b), false, `${a.id} overlaps ${b.id}`);
@@ -68,4 +68,37 @@ test('reflow from 2 to 16 columns keeps every tile, inside the grid, without ove
 test('reflow honours a custom sizer', () => {
   const out = reflow(base, 2, () => ({ w: 1, h: 1 }));
   assert.equal(rows(out), 3);
+});
+
+
+test('scaling 8 → 16 columns doubles positions and sizes', () => {
+  const out = scaleLayout(
+    [
+      { id: 'a', x: 0, y: 0, w: 4, h: 3 },
+      { id: 'b', x: 4, y: 0, w: 4, h: 2 },
+    ],
+    8,
+    16,
+  );
+  assert.deepEqual(out.find((i) => i.id === 'a'), { id: 'a', x: 0, y: 0, w: 8, h: 6 });
+  assert.deepEqual(out.find((i) => i.id === 'b'), { id: 'b', x: 8, y: 0, w: 8, h: 4 });
+});
+
+test('scaling 8 → 4 columns halves without overlaps', () => {
+  const out = scaleLayout(
+    [
+      { id: 'a', x: 0, y: 0, w: 2, h: 2 },
+      { id: 'b', x: 2, y: 0, w: 1, h: 1 },
+      { id: 'c', x: 3, y: 0, w: 1, h: 1 },
+    ],
+    8,
+    4,
+  );
+  for (const i of out) for (const j of out) if (i.id !== j.id) assert.ok(!(i.x < j.x + j.w && i.x + i.w > j.x && i.y < j.y + j.h && i.y + i.h > j.y), `${i.id} overlaps ${j.id}`);
+  assert.ok(out.every((i) => i.x + i.w <= 4));
+});
+
+test('size presets scale with the grid', () => {
+  assert.deepEqual(scaleSize({ w: 2, h: 2 }, 16), { w: 4, h: 4 });
+  assert.deepEqual(scaleSize({ w: 2, h: 1 }, 4), { w: 1, h: 1 });
 });

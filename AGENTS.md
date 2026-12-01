@@ -44,7 +44,7 @@ Docs: https://docs.expo.dev/eas/index.md
 
 Home Assistant dashboard app (Android phone + tablet, also runs on web). See README for features.
 
-- **Breakpoints** (`src/layout/useLayoutMetrics.ts`): phone < 600dp (short rows, tab bar, bottom sheets); tablet < 1000dp; wall ≥ 1000dp (side rail, centered popups). The dashboard column count is a global 2–16 setting.
+- **Breakpoints** (`src/layout/useLayoutMetrics.ts`): phone = shortest side < 600dp (so it stays a phone when rotated; 2 columns fixed, tab bar, bottom sheets, portrait-locked except camera view); tablet < 1000dp wide; wall ≥ 1000dp (side rail, centered popups). Tablets/wall use the global 2–16 column setting. Stored layouts record the column count they were made at (`layoutCols`) and are rescaled with `scaleLayout()`; widgets receive their footprint normalized to 8-column units.
 - **Layouts** (`src/state/dashboards.tsx`): the wall layout is the source of truth; phone/tablet layouts are derived via `reflow()` until the user edits them, then stored per breakpoint.
 - **Grid math** lives in `src/layout/engine.ts` (pure, no React) and is covered by `tests/engine.test.mjs` — keep it that way.
 - **Glass**: Android `BlurView` only blurs content inside a `BlurTargetView`. The background is the single blur target (root `_layout.tsx`); all glass is rendered outside it via `<Glass>` which reads the target ref from `BlurTargetContext`. Don't render popups in a native `Modal` — they'd lose the blur. Use `SheetHost` (`useSheets().open(...)`).

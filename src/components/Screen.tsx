@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
+import { ScrollView } from 'react-native-gesture-handler';
 
 import { useLayoutMetrics } from '@/layout/useLayoutMetrics';
 import { TAB_BAR_HEIGHT } from '@/shell/AppShell';
@@ -15,15 +16,17 @@ export function Screen({
   scrollEnabled?: boolean;
   contentStyle?: StyleProp<ViewStyle>;
 }) {
-  const { insets, pad, isPhone } = useLayoutMetrics();
+  const { insets, topInset, pad, isPhone } = useLayoutMetrics();
   return (
+    // the top inset is a fixed band (status bar / camera cutout); content scrolls beneath it, not under it
+    <View style={{ flex: 1, paddingTop: topInset }}>
     <ScrollView
       scrollEnabled={scrollEnabled}
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={[
         {
-          paddingTop: insets.top + (isPhone ? 14 : 24),
+          paddingTop: isPhone ? 10 : 24,
           paddingHorizontal: pad,
           paddingBottom: (isPhone ? TAB_BAR_HEIGHT + 30 : 32) + insets.bottom,
         },
@@ -31,6 +34,7 @@ export function Screen({
       ]}>
       {children}
     </ScrollView>
+    </View>
   );
 }
 

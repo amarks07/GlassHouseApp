@@ -18,3 +18,21 @@ export interface SheetsApi {
 export const SheetsContext = createContext<SheetsApi>({ open: () => {}, close: () => {} });
 
 export const useSheets = () => useContext(SheetsContext);
+
+/* Whether a camera is open full-screen — phones only unlock rotation for that. */
+let cameraOpen = false;
+const cameraListeners = new Set<() => void>();
+export function setCameraOpen(open: boolean) {
+  if (open === cameraOpen) return;
+  cameraOpen = open;
+  cameraListeners.forEach((l) => l());
+}
+export const cameraOpenStore = {
+  subscribe: (l: () => void) => {
+    cameraListeners.add(l);
+    return () => {
+      cameraListeners.delete(l);
+    };
+  },
+  get: () => cameraOpen,
+};

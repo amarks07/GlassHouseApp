@@ -1,3 +1,4 @@
+import { Dimensions } from 'react-native';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import type { GlassStyle, ThemeMode } from '@/theme';
@@ -35,7 +36,8 @@ export interface Settings {
   largeTouchTargets: boolean;
   // Garage geofence (phone app)
   garageAutoEnabled: boolean;
-  garageAutoEntity: string;
+  /** the garage doors the geofence controls — chosen by the user, never assumed */
+  garageAutoEntities: string[];
   garageAutoHome: { latitude: number; longitude: number } | null;
   garageAutoRadius: number; // meters
   garageAutoOpen: boolean;
@@ -45,6 +47,13 @@ export interface Settings {
   /** per calendar entity: display name (e.g. a person's name), color, and whether it's shown */
   calendarPrefs: Record<string, { label?: string; color?: string; hidden?: boolean }>;
   calendarWeekStart: 0 | 1;
+  // Navigation
+  /** tab hrefs in the order shown; tabs missing from the list go at the end */
+  tabOrder: string[];
+  /** tab hrefs that are hidden (Settings can't be hidden) */
+  hiddenTabs: string[];
+  /** camera entity ids in the order shown on the Cameras tab; new cameras go at the end */
+  cameraOrder: string[];
 }
 
 export const defaultSettings: Settings = {
@@ -70,7 +79,7 @@ export const defaultSettings: Settings = {
   swipeDashboards: true,
   largeTouchTargets: false,
   garageAutoEnabled: false,
-  garageAutoEntity: '',
+  garageAutoEntities: [],
   garageAutoHome: null,
   garageAutoRadius: 150,
   garageAutoOpen: true,
@@ -78,9 +87,29 @@ export const defaultSettings: Settings = {
   garageAutoMinAway: 5,
   calendarPrefs: {},
   calendarWeekStart: 0,
+  tabOrder: [],
+  hiddenTabs: [],
+  cameraOrder: [],
 };
 
 /** unchanged since the rename so existing installs keep their settings */
+/**
+ * Defaults that fit the device. Tablets and desktops are treated as wall-mounted hubs
+ * (fullscreen, never sleep, screensaver when idle); a phone is a personal device, so it
+ * keeps its status bar, sleeps normally and has no screensaver.
+ */
+export function defaultsForDevice(shortestSide: number): Settings {
+  const phone = shortestSide < 600;
+  return phone
+    ? { ...defaultSettings, fullscreen: false, keepAwake: false, screensaverMinutes: 0 }
+    : { ...defaultSettings, fullscreen: true, keepAwake: true, screensaverMinutes: 5 };
+}
+
+function deviceDefaults(): Settings {
+  const { width, height } = Dimensions.get('screen');
+  return defaultsForDevice(Math.min(width, height));
+}
+
 export const SETTINGS_KEY = 'glass-home/settings/v1';
 const KEY = SETTINGS_KEY;
 
@@ -97,7 +126,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    loadJSON(KEY, defaultSettings).then((s) => {
+    // anything you've saved wins; anything you haven't comes from the device-appropriate defaults
+    loadJSON(KEY, deviceDefaults()).then((s) => {
       const columns = Number.isFinite(s.columns) ? Math.round(s.columns) : DEFAULT_COLUMNS;
       setSettings({ ...s, columns: Math.max(MIN_COLUMNS, Math.min(MAX_COLUMNS, columns)) });
       setLoaded(true);

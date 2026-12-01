@@ -50,6 +50,7 @@ export const demoEntityAreas: Record<string, string> = {
   'camera.backyard': 'outside',
   'camera.garage': 'garage',
   'cover.garage_door': 'garage',
+  'cover.garage_door_2': 'garage',
 };
 
 export function createDemoEntities(): HassEntities {
@@ -65,6 +66,7 @@ export function createDemoEntities(): HassEntities {
     entity('lock.front_door', 'locked', { friendly_name: 'Front Door', battery_level: 92 }),
     entity('lock.back_door', 'unlocked', { friendly_name: 'Back Door', battery_level: 78 }),
     entity('cover.garage_door', 'closed', { friendly_name: 'Garage', device_class: 'garage' }),
+    entity('cover.garage_door_2', 'closed', { friendly_name: 'Shop Garage', device_class: 'garage' }),
     entity('calendar.family', 'off', { friendly_name: 'Family', supported_features: 7 }),
     entity('calendar.alex', 'off', { friendly_name: 'alex@gmail.com', supported_features: 7 }),
     entity('calendar.sam', 'off', { friendly_name: 'sam@gmail.com', supported_features: 7 }),
