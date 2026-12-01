@@ -23,7 +23,7 @@ Design mockups: [Figma](https://www.figma.com/design/ZqFOnp08ueWhTBQcE58bcA)
 - **Screensaver door status.** Under the clock and weather, chips show every lock and garage/door/gate cover, with anything unlocked or open listed first in red.
 - **Light and dark mode.** Choose System, Light or Dark in Settings → Appearance (or on the setup screen).
 - **Resizable tile grid.** 8 × ∞ on wall displays, 4 on tablets in portrait, 2 on phones. Tiles can be any size (2×4, 4×2, 3×2, …). Each screen size keeps its own arrangement; screen sizes you haven't customized follow the wall layout automatically.
-- **Touch editing.** Press and hold on empty space (or tap the pencil) to edit. Drag a tile to move it (the others reflow), drag its corner to resize, tap − to remove, or tap the tile for its settings.
+- **Touch editing.** Press and hold on empty space (or tap the pencil) to edit. Press and hold a tile, then drag to move it (the others reflow; a quick swipe still scrolls), drag its corner to resize, tap − to remove, or tap the tile for its settings.
 - **Size-aware widgets:**
   - Light: on/off, brightness, presets
   - Light list: each light with its own toggle

@@ -191,12 +191,16 @@ const GridTile = memo(function GridTile({
     Animated.spring(scale, { toValue: isActive ? 1.04 : 1, useNativeDriver: Platform.OS !== 'web', speed: 20 }).start();
   }, [isActive, scale]);
 
+  const tileHaptic = useHaptic();
+  const pressStart = useRef({ x: 0, y: 0 });
   const drag = usePanGesture({
     runOnJS: true,
     enabled: editing,
-    minDistance: 4,
+    // press and hold to pick a tile up; a quick swipe fails this gesture so the page scrolls
+    activateAfterLongPress: 300,
     onActivate: () => {
       if (resizing.current) return;
+      tileHaptic('medium');
       dragging.current = true;
       justMoved.current = true;
       start.current = { x: item.x, y: item.y, w: item.w, h: item.h };
@@ -268,7 +272,15 @@ const GridTile = memo(function GridTile({
       {editing && (
         <>
           <GestureDetector gesture={drag}>
-            <Pressable style={[StyleSheet.absoluteFill, styles.editOverlay]} onPress={() => !justMoved.current && onSettings()} accessibilityLabel="Tile settings">
+            <Pressable
+              style={[StyleSheet.absoluteFill, styles.editOverlay]}
+              onPressIn={(e) => (pressStart.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY })}
+              onPress={(e) => {
+                // a swipe (scrolling the page) isn't a tap
+                const moved = Math.hypot(e.nativeEvent.pageX - pressStart.current.x, e.nativeEvent.pageY - pressStart.current.y);
+                if (!justMoved.current && moved < 10) onSettings();
+              }}
+              accessibilityLabel="Tile settings">
               <View style={styles.badge}>
                 <T v="label" style={{ fontSize: 11 }}>{`${item.w}×${item.h}`}</T>
               </View>

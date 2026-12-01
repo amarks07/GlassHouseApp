@@ -65,7 +65,7 @@ export default function HomeScreen() {
       <View style={{ flexDirection: isPhone ? 'column' : 'row', alignItems: isPhone ? 'stretch' : 'center', gap: 12 }}>
         <View style={{ flex: isPhone ? undefined : 1 }}>
           <T v="heading">Editing layout · {breakpointLabel[bp]}</T>
-          <T v="caption">Drag to move · drag the corner to resize · tap a tile for its settings</T>
+          <T v="caption">Hold and drag to move · drag the corner to resize · tap a tile for its settings</T>
         </View>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Button label="Add widget" icon="plus" onPress={() => sheets.open({ kind: 'addWidget' })} style={isPhone ? { flex: 1 } : undefined} />
