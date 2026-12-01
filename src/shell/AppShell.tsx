@@ -1,13 +1,14 @@
 import { Slot, usePathname, useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import { GestureDetector, ScrollView, usePanGesture } from 'react-native-gesture-handler';
 
 import { T, useHaptic } from '@/components/controls';
 import { Glass } from '@/components/Glass';
-import { Icon, type IconName } from '@/components/Icon';
+import { iconForMdi } from '@/apps/haPanels';
+import { Icon, iconNames, type IconName } from '@/components/Icon';
 import { RAIL_WIDTH, useLayoutMetrics } from '@/layout/useLayoutMetrics';
-import { useSettings } from '@/state/settings';
+import { useSettings, type Settings } from '@/state/settings';
 import { usePalette } from '@/state/theme';
 
 import { playEntry } from '@/components/Enter';
@@ -22,23 +23,40 @@ export const NAV: { href: string; label: string; icon: IconName }[] = [
   { href: '/cameras', label: 'Cameras', icon: 'cam' },
   { href: '/calendar', label: 'Calendar', icon: 'calendar' },
   { href: '/security', label: 'Security', icon: 'shield' },
+  { href: '/apps', label: 'Apps', icon: 'puzzle' },
   { href: '/settings', label: 'Settings', icon: 'settings' },
 ];
 
 export const TAB_BAR_HEIGHT = 68;
 
-export type NavItem = (typeof NAV)[number];
+export type NavItem = { href: string; label: string; icon: IconName; extra?: boolean };
+
+export const panelHref = (urlPath: string) => `/panel/${encodeURIComponent(urlPath)}`;
+export const appHref = (id: string) => `/apps/${encodeURIComponent(id)}`;
+
+/** Tabs added by you: pinned Home Assistant panels and external apps (side rail on tablets & wall displays). */
+export function extraTabs(s: Pick<Settings, 'pinnedPanels' | 'externalApps'>): NavItem[] {
+  return [
+    ...s.pinnedPanels.map((p) => ({ href: panelHref(p.urlPath), label: p.title, icon: iconForMdi(p.icon), extra: true })),
+    ...s.externalApps
+      .filter((a) => a.showAsTab && a.manifest.modes.includes('tab'))
+      .map((a) => ({ href: appHref(a.manifest.id), label: a.manifest.name, icon: (a.manifest.icon && iconNames.includes(a.manifest.icon as IconName) ? a.manifest.icon : 'puzzle') as IconName, extra: true })),
+  ];
+}
 
 /** All tabs in the user's order, with a hidden flag. Settings is always visible. */
-export function orderedTabs(tabOrder: string[], hiddenTabs: string[]) {
-  const known = new Map(NAV.map((n) => [n.href, n]));
-  const order = [...tabOrder.filter((h) => known.has(h)), ...NAV.map((n) => n.href).filter((h) => !tabOrder.includes(h))];
+export function orderedTabs(tabOrder: string[], hiddenTabs: string[], extra: NavItem[] = []) {
+  const all = [...NAV, ...extra];
+  const known = new Map(all.map((n) => [n.href, n]));
+  const order = [...tabOrder.filter((h) => known.has(h)), ...all.map((n) => n.href).filter((h) => !tabOrder.includes(h))];
   return order.map((h) => ({ ...known.get(h)!, hidden: h !== '/settings' && hiddenTabs.includes(h) }));
 }
 
 export function useVisibleTabs(): NavItem[] {
   const { settings } = useSettings();
-  return orderedTabs(settings.tabOrder, settings.hiddenTabs).filter((t) => !t.hidden);
+  const { isPhone } = useLayoutMetrics();
+  // phones keep a short tab bar; pinned panels and apps open from the Apps tab there
+  return orderedTabs(settings.tabOrder, settings.hiddenTabs, isPhone ? [] : extraTabs(settings)).filter((t) => !t.hidden);
 }
 
 /**
@@ -92,8 +110,12 @@ export function AppShell() {
   const page = pathname.startsWith('/settings') ? <Slot /> : <ConnectionGate><Slot /></ConnectionGate>;
 
   const tabs = useVisibleTabs();
-  const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href));
-  const current = tabs.findIndex((t) => isActive(t.href));
+  // the most specific tab wins (so /apps/hello lights its own tab, not "Apps")
+  const match = tabs
+    .filter((t) => (t.href === '/' ? pathname === '/' : pathname === t.href || pathname.startsWith(`${t.href}/`)))
+    .sort((a, b) => b.href.length - a.href.length)[0];
+  const isActive = (href: string) => match?.href === href;
+  const current = tabs.findIndex((t) => t.href === match?.href);
   const go = (href: string, swiped = false) => {
     if (isActive(href)) return;
     haptic('select');
@@ -106,15 +128,24 @@ export function AppShell() {
       <View style={{ flex: 1, flexDirection: 'row' }}>
         <View style={{ width: RAIL_WIDTH + insets.left, paddingLeft: insets.left + 12, paddingVertical: 12 + insets.top }}>
           <Glass radius={28} style={styles.rail}>
-            {tabs.map((n) => {
-              const on = isActive(n.href);
-              return (
-                <Pressable key={n.href} onPress={() => go(n.href)} accessibilityLabel={n.label} style={[styles.railItem, { height: big ? 76 : 66 }, on && { backgroundColor: activeBg }]}>
-                  <Icon name={n.icon} size={big ? 26 : 23} color={on ? p.icon : p.iconDim} />
-                  <T v="label" style={{ fontSize: 10.5, opacity: on ? 1 : 0.7 }}>{n.label}</T>
-                </Pressable>
-              );
-            })}
+            {/* scrolls when many panels and apps are pinned */}
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 10, paddingHorizontal: 8 }} accessibilityRole="tablist">
+              {tabs.map((n) => {
+                const on = isActive(n.href);
+                return (
+                  <Pressable
+                    key={n.href}
+                    onPress={() => go(n.href)}
+                    accessibilityRole="tab"
+                    accessibilityLabel={n.label}
+                    accessibilityState={{ selected: on }}
+                    style={[styles.railItem, { height: big ? 76 : 66 }, on && { backgroundColor: activeBg }]}>
+                    <Icon name={n.icon} size={big ? 26 : 23} color={on ? p.icon : p.iconDim} />
+                    <T v="label" numberOfLines={1} maxFontSizeMultiplier={1.3} style={{ fontSize: 10.5, opacity: on ? 1 : 0.8, maxWidth: RAIL_WIDTH - 30 }}>{n.label}</T>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
           </Glass>
         </View>
         <View style={{ flex: 1 }}>{page}</View>
@@ -132,9 +163,15 @@ export function AppShell() {
           {tabs.map((n) => {
             const on = isActive(n.href);
             return (
-              <Pressable key={n.href} onPress={() => go(n.href)} accessibilityLabel={n.label} style={[styles.tabItem, on && { backgroundColor: activeBg }]}>
+              <Pressable
+                key={n.href}
+                onPress={() => go(n.href)}
+                accessibilityRole="tab"
+                accessibilityLabel={n.label}
+                accessibilityState={{ selected: on }}
+                style={[styles.tabItem, on && { backgroundColor: activeBg }]}>
                 <Icon name={n.icon} size={big ? 26 : 23} color={on ? p.icon : p.iconDim} />
-                <T v="label" style={{ fontSize: 10, opacity: on ? 1 : 0.7 }}>{n.label}</T>
+                <T v="label" numberOfLines={1} maxFontSizeMultiplier={1.2} style={{ fontSize: 10, opacity: on ? 1 : 0.8 }}>{n.label}</T>
               </Pressable>
             );
           })}
@@ -145,7 +182,7 @@ export function AppShell() {
 }
 
 const styles = StyleSheet.create({
-  rail: { flex: 1, paddingVertical: 10, paddingHorizontal: 8, gap: 6 },
+  rail: { flex: 1 },
   railItem: { alignItems: 'center', justifyContent: 'center', gap: 4, borderRadius: 20 },
   tabWrap: { position: 'absolute', left: 14, right: 14 },
   tabBar: { flexDirection: 'row', alignItems: 'stretch', padding: 6 },

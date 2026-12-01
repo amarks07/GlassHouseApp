@@ -10,6 +10,7 @@ import { setCameraOpen, SheetsContext, type SheetSpec } from './context';
 import { LightSheet } from './LightSheet';
 import { PanelSheet } from './PanelSheet';
 import { AlertSheet, NotificationsSheet } from '@/alerts/AlertSheets';
+import { AppSheet } from '@/apps/AppSheet';
 import { EventSheet, NewEventSheet } from '@/calendar/CalendarSheets';
 import { AddWidgetSheet, TileSettingsSheet } from './WidgetSheets';
 
@@ -25,7 +26,7 @@ export function SheetHost({ children }: { children: ReactNode }) {
   const [dragY] = useState(() => new Animated.Value(0));
   const { isPhone, width, height, insets } = useLayoutMetrics();
   const isCamera = spec?.kind === 'camera';
-  const isPanel = spec?.kind === 'panel';
+  const isPanel = spec?.kind === 'panel' || spec?.kind === 'externalApp';
   useEffect(() => setCameraOpen(isCamera && visible), [isCamera, visible]);
   const isBottomSheet = isPhone && !isCamera;
   const p = usePalette();
@@ -109,6 +110,9 @@ export function SheetHost({ children }: { children: ReactNode }) {
         break;
       case 'notifications':
         content = <NotificationsSheet onClose={close} />;
+        break;
+      case 'externalApp':
+        content = <AppSheet appId={spec.appId} onClose={close} />;
         break;
     }
   }

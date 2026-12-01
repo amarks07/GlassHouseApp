@@ -10,7 +10,8 @@ export type SheetSpec =
   | { kind: 'newEvent'; date?: string }
   | { kind: 'event'; event: CalEvent }
   | { kind: 'alert'; title: string; message?: string; icon?: string; color?: string; autoCloseSec?: number }
-  | { kind: 'notifications' };
+  | { kind: 'notifications' }
+  | { kind: 'externalApp'; appId: string };
 
 export interface SheetsApi {
   open: (spec: SheetSpec) => void;

@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 
-import { Button, IconButton, Segmented, T } from '@/components/controls';
+import { Button, Chip, IconButton, Segmented, T } from '@/components/controls';
 import { Icon, type IconName } from '@/components/Icon';
 import { scaleSize } from '@/layout/engine';
 import { breakpointLabel, useLayoutMetrics } from '@/layout/useLayoutMetrics';
 import { layoutFor, useDashboards, type GroupButton, type TapAction, type WidgetType } from '@/state/dashboards';
 import { colors } from '@/theme';
 import { WIDGET_LIST, WIDGETS } from '@/widgets/registry';
+import { useSettings } from '@/state/settings';
 import { usePalette } from '@/state/theme';
 import { EntityPicker, useInputStyle } from './EntityPicker';
 import { GroupEditor } from './GroupEditor';
@@ -38,6 +39,8 @@ export function AddWidgetSheet({ onClose }: { onClose: () => void }) {
   const [color, setColor] = useState(APP_COLORS[0]);
   const [icon, setIcon] = useState<IconName>('external');
   const [buttons, setButtons] = useState<GroupButton[]>([]);
+  const [appId, setAppId] = useState<string | undefined>(undefined);
+  const { settings } = useSettings();
 
   if (!type) {
     return (
@@ -65,9 +68,20 @@ export function AddWidgetSheet({ onClose }: { onClose: () => void }) {
 
   const meta = WIDGETS[type];
   const isCustom = !!meta.custom;
-  const isApp = meta.domains.length === 0 && !isCustom;
-  const ready = isCustom ? buttons.length > 0 : isApp ? path.trim().length > 0 : ids.length > 0;
+  const isExternal = type === 'externalApp';
+  const isApp = meta.domains.length === 0 && !isCustom && !isExternal;
+  const ready = isExternal ? !!appId : isCustom ? buttons.length > 0 : isApp ? path.trim().length > 0 : ids.length > 0;
   const add = () => {
+    const appSize = (() => {
+      const a = settings.externalApps.find((x) => x.manifest.id === appId);
+      const [w0, h0] = a?.manifest.widget?.sizes[0] ?? [2, 2];
+      return { w: w0, h: h0 };
+    })();
+    if (isExternal) {
+      addWidget({ type, appId, title: title.trim() || settings.externalApps.find((x) => x.manifest.id === appId)?.manifest.name }, appSize);
+      onClose();
+      return;
+    }
     addWidget(
       isCustom
         ? { type, title: title.trim() || undefined, buttons }
@@ -91,7 +105,22 @@ export function AddWidgetSheet({ onClose }: { onClose: () => void }) {
         placeholderTextColor={p.placeholder}
         style={inputStyle}
       />
-      {isCustom ? (
+      {isExternal ? (
+        <>
+          <T v="section">App</T>
+          {settings.externalApps.filter((a) => a.manifest.widget).length === 0 ? (
+            <T v="caption">No installed app has a widget yet. Add apps in Settings → Apps.</T>
+          ) : (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {settings.externalApps
+                .filter((a) => a.manifest.widget)
+                .map((a) => (
+                  <Chip key={a.manifest.id} icon="puzzle" label={a.manifest.name} active={appId === a.manifest.id} onPress={() => setAppId(a.manifest.id)} />
+                ))}
+            </View>
+          )}
+        </>
+      ) : isCustom ? (
         <>
           <T v="section">Buttons</T>
           <GroupEditor value={buttons} onChange={setButtons} />
@@ -145,7 +174,8 @@ export function TileSettingsSheet({ widgetId, onClose }: { widgetId: string; onC
   const meta = WIDGETS[config.type];
   const item = layoutFor(active, bp, cols).find((i) => i.id === widgetId);
   const isCustom = !!meta.custom;
-  const isApp = meta.domains.length === 0 && !isCustom;
+  const isExternal = config.type === 'externalApp';
+  const isApp = meta.domains.length === 0 && !isCustom && !isExternal;
   const groupCols = item ? (item.w >= 4 ? 4 : item.w >= 2 ? 2 : 1) : 2;
   const ids = meta.multi ? (config.entityIds ?? []) : config.entityId ? [config.entityId] : [];
 
@@ -193,7 +223,9 @@ export function TileSettingsSheet({ widgetId, onClose }: { widgetId: string; onC
           />
         </>
       )}
-      {isCustom ? (
+      {isExternal ? (
+        <T v="caption">Shows the widget from {config.title ?? 'this app'}. Manage the app in Settings → Apps.</T>
+      ) : isCustom ? (
         <>
           <T v="section">Buttons</T>
           <GroupEditor value={config.buttons ?? []} onChange={(next) => updateWidget(widgetId, { buttons: next })} capacity={item ? groupCols * item.h : undefined} />

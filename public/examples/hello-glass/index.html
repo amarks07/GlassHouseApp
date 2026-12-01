@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hello Glass</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main>
+    <h1>Hello Glass</h1>
+    <p class="dim" id="sub">Connecting to Glass House…</p>
+    <div class="grid" id="lights" role="group" aria-label="Lights"></div>
+    <p class="weather" id="weather" aria-live="polite"></p>
+  </main>
+  <script src="glasshouse-sdk.js"></script>
+  <script>
+    const LIGHTS = ['light.kitchen', 'light.porch', 'light.office'];
+    const grid = document.getElementById('lights');
+    const buttons = {};
+
+    function render(s) {
+      let b = buttons[s.entity_id];
+      if (!b) {
+        b = document.createElement('button');
+        b.className = 'light';
+        b.type = 'button';
+        b.addEventListener('click', () =>
+          GlassHouse.callService('light', 'toggle', { entity_id: s.entity_id }).catch((e) => GlassHouse.notify('Could not switch the light', e.message)),
+        );
+        grid.appendChild(b);
+        buttons[s.entity_id] = b;
+      }
+      const on = s.state === 'on';
+      const name = s.attributes.friendly_name || s.entity_id;
+      const pct = on && s.attributes.brightness ? Math.round((s.attributes.brightness / 255) * 100) + '%' : on ? 'On' : 'Off';
+      b.setAttribute('aria-pressed', String(on));
+      b.setAttribute('aria-label', name + ', ' + pct);
+      b.innerHTML = '<span>' + name + '</span><small>' + pct + '</small>';
+    }
+
+    GlassHouse.ready()
+      .then(async (ctx) => {
+        document.getElementById('sub').textContent = ctx.demo ? 'Running in the demo house' : 'Tap a light to switch it';
+        GlassHouse.subscribe(LIGHTS, render);
+        const all = await GlassHouse.getStates();
+        const w = Object.values(all).find((e) => e.entity_id.startsWith('weather.'));
+        if (w) document.getElementById('weather').textContent = 'Outside: ' + Math.round(w.attributes.temperature) + '° and ' + ({ partlycloudy: 'partly cloudy', 'clear-night': 'clear', lightning: 'stormy', 'lightning-rainy': 'stormy', snowy: 'snowy', rainy: 'rainy', cloudy: 'cloudy', sunny: 'sunny' }[w.state] || w.state);
+      })
+      .catch((e) => {
+        const sub = document.getElementById('sub');
+        sub.textContent = 'Open this page from Glass House (' + e.message + ')';
+        sub.className = 'error';
+      });
+  </script>
+</body>
+</html>

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hello Glass widget</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    body { padding: 14px; height: 100vh; display: flex; flex-direction: column; gap: 8px; }
+    .row { display: flex; gap: 8px; flex: 1; }
+    button.light { flex: 1; min-height: 0; padding: 10px; border-radius: 16px; font-size: 13px; }
+    .title { font-size: 15px; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="title">Hello Glass</div>
+  <div class="row" id="lights" role="group" aria-label="Lights"></div>
+  <script src="glasshouse-sdk.js"></script>
+  <script>
+    const LIGHTS = ['light.kitchen', 'light.porch'];
+    const row = document.getElementById('lights');
+    const buttons = {};
+    function render(s) {
+      let b = buttons[s.entity_id];
+      if (!b) {
+        b = document.createElement('button');
+        b.className = 'light';
+        b.type = 'button';
+        b.onclick = () => GlassHouse.callService('light', 'toggle', { entity_id: s.entity_id });
+        row.appendChild(b);
+        buttons[s.entity_id] = b;
+      }
+      const name = s.attributes.friendly_name || s.entity_id;
+      b.setAttribute('aria-pressed', String(s.state === 'on'));
+      b.setAttribute('aria-label', name + ', ' + s.state);
+      b.textContent = name;
+    }
+    GlassHouse.ready().then(() => GlassHouse.subscribe(LIGHTS, render));
+  </script>
+</body>
+</html>

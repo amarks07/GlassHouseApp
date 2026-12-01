@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import { useLocalSearchParams } from 'expo-router';
 import { File, Paths } from 'expo-file-system';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
@@ -15,6 +16,7 @@ import { PageTitle, Screen } from '@/components/Screen';
 import { Divider } from '@/components/rows';
 import { Card, Row } from '@/components/SettingsKit';
 import { AlertsSection } from '@/settings/AlertsSection';
+import { AppsSection } from '@/settings/AppsSection';
 import {
   geofenceSupported,
   hasGeofencePermission,
@@ -28,16 +30,17 @@ import { normalizeHaAddress, testConnection, useAllEntities, useHass } from '@/h
 import { BREAKPOINTS, MAX_COLUMNS, MIN_COLUMNS, type Breakpoint } from '@/layout/engine';
 import { breakpointLabel, useLayoutMetrics } from '@/layout/useLayoutMetrics';
 import { useInputStyle } from '@/sheets/EntityPicker';
-import { orderedTabs } from '@/shell/AppShell';
+import { extraTabs, orderedTabs } from '@/shell/AppShell';
 import { useDashboards } from '@/state/dashboards';
 import { useSettings, type Orientation } from '@/state/settings';
 import { usePalette } from '@/state/theme';
 import { backgroundPresets, colors, type GlassStyle, type ThemeMode } from '@/theme';
 
-type SectionId = 'ha' | 'alerts' | 'garage' | 'calendar' | 'tabs' | 'appearance' | 'display' | 'touch' | 'dashboards' | 'about';
+type SectionId = 'ha' | 'apps' | 'alerts' | 'garage' | 'calendar' | 'tabs' | 'appearance' | 'display' | 'touch' | 'dashboards' | 'about';
 
 const SECTIONS: { id: SectionId; label: string; icon: IconName; hint: string }[] = [
   { id: 'ha', label: 'Home Assistant', icon: 'home', hint: 'Server and access token' },
+  { id: 'apps', label: 'Apps', icon: 'puzzle', hint: 'Home Assistant panels and Glass House apps' },
   { id: 'alerts', label: 'Pop-ups & chimes', icon: 'bell', hint: 'Doorbell camera, appliance alerts, welcome chime' },
   { id: 'garage', label: 'Garage automation', icon: 'garage', hint: 'Open and close by location' },
   { id: 'calendar', label: 'Calendars', icon: 'calendar', hint: 'Names, colors and who is who' },
@@ -702,7 +705,7 @@ function TabsSection() {
   const { settings, update } = useSettings();
   const { isPhone } = useLayoutMetrics();
   const p = usePalette();
-  const tabs = orderedTabs(settings.tabOrder, settings.hiddenTabs);
+  const tabs = orderedTabs(settings.tabOrder, settings.hiddenTabs, isPhone ? [] : extraTabs(settings));
   const move = (i: number, d: number) => {
     const order = tabs.map((t) => t.href);
     const [t] = order.splice(i, 1);
@@ -739,6 +742,7 @@ function TabsSection() {
 
 const CONTENT: Record<SectionId, () => ReactNode> = {
   ha: HomeAssistantSection,
+  apps: AppsSection,
   alerts: AlertsSection,
   garage: GarageSection,
   calendar: CalendarSection,
@@ -753,7 +757,10 @@ const CONTENT: Record<SectionId, () => ReactNode> = {
 export default function SettingsScreen() {
   const { isPhone } = useLayoutMetrics();
   const p = usePalette();
-  const [section, setSection] = useState<SectionId | null>(isPhone ? null : 'appearance');
+  // other screens can deep-link to a section, e.g. /settings?section=apps
+  const { section: wanted } = useLocalSearchParams<{ section?: string }>();
+  const initial = SECTIONS.find((x) => x.id === wanted)?.id;
+  const [section, setSection] = useState<SectionId | null>(initial ?? (isPhone ? null : 'appearance'));
 
   const nav = (
     <View style={{ gap: 8 }}>

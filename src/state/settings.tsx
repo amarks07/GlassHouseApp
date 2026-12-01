@@ -2,6 +2,7 @@ import { Dimensions } from 'react-native';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import type { AlertRule } from '@/alerts/rules';
+import type { InstalledApp } from '@/apps/manifest';
 import type { GlassStyle, ThemeMode } from '@/theme';
 import { DEFAULT_COLUMNS, MAX_COLUMNS, MIN_COLUMNS } from '@/layout/engine';
 import { loadJSON, saveJSON } from './storage';
@@ -69,6 +70,11 @@ export interface Settings {
   quietHours: boolean;
   quietStart: number; // hour 0–23
   quietEnd: number;
+  // Apps
+  /** installed external Glass House apps */
+  externalApps: InstalledApp[];
+  /** Home Assistant sidebar panels pinned as tabs (tablets & wall displays) */
+  pinnedPanels: { urlPath: string; title: string; icon?: string }[];
 }
 
 export const defaultSettings: Settings = {
@@ -117,6 +123,8 @@ export const defaultSettings: Settings = {
   quietHours: true,
   quietStart: 22,
   quietEnd: 7,
+  externalApps: [],
+  pinnedPanels: [],
 };
 
 /** unchanged since the rename so existing installs keep their settings */

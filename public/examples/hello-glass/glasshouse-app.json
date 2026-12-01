@@ -1,0 +1,18 @@
+{
+  "manifestVersion": 1,
+  "id": "com.glasshouse.examples.hello",
+  "name": "Hello Glass",
+  "description": "A small example app: shows a few lights you can switch and the weather.",
+  "version": "1.0.0",
+  "author": "Glass House",
+  "icon": "sparkles",
+  "color": "#bf5af2",
+  "entry": "index.html",
+  "widget": { "url": "widget.html", "sizes": [[2, 1], [2, 2], [4, 2]] },
+  "modes": ["tab", "popup", "widget"],
+  "permissions": {
+    "entities": ["light.kitchen", "light.porch", "light.office", "weather.*"],
+    "services": ["light.toggle"],
+    "cameras": false
+  }
+}

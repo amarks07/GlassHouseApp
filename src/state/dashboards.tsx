@@ -15,7 +15,8 @@ export type WidgetType =
   | 'scenes'
   | 'app'
   | 'entity'
-  | 'group';
+  | 'group'
+  | 'externalApp';
 
 export type TapAction = 'toggle' | 'popup' | 'none';
 
@@ -54,6 +55,8 @@ export interface WidgetConfig {
   tapAction?: TapAction;
   /** widget groups: the buttons, in order */
   buttons?: GroupButton[];
+  /** external app widgets: the installed app's id */
+  appId?: string;
 }
 
 export interface Dashboard {

@@ -4,6 +4,7 @@ import type { IconName } from '@/components/Icon';
 import type { WidgetType } from '@/state/dashboards';
 import { CameraTile } from './CameraTile';
 import { AppTile, ClimateTile, EntityTile, ScenesTile, WeatherTile } from './InfoTiles';
+import { ExternalAppTile } from './ExternalAppTile';
 import { GroupTile } from './GroupTile';
 import { LightGroupTile } from './LightGroupTile';
 import { LightTile } from './LightTile';
@@ -39,6 +40,7 @@ export const WIDGETS: Record<WidgetType, WidgetMeta> = {
   weather: { type: 'weather', label: 'Weather + clock', description: 'Time, date, conditions', icon: 'cloudSun', component: WeatherTile, defaultSize: { w: 2, h: 2 }, domains: ['weather'], sizes: [[1, 1], [2, 1], [2, 2], [3, 2]] },
   scenes: { type: 'scenes', label: 'Scenes', description: 'Run scenes', icon: 'film', component: ScenesTile, defaultSize: { w: 2, h: 2 }, domains: ['scene', 'script'], multi: true, sizes: [[2, 1], [2, 2], [4, 1], [4, 2]] },
   group: { type: 'group', label: 'Button group', description: 'Your own buttons, like Scenes', icon: 'grid', component: GroupTile, defaultSize: { w: 2, h: 2 }, domains: [], custom: true, sizes: [[1, 1], [2, 1], [2, 2], [4, 1], [4, 2], [2, 3], [4, 3]] },
+  externalApp: { type: 'externalApp', label: 'App widget', description: 'A widget from an installed app', icon: 'puzzle', component: ExternalAppTile, defaultSize: { w: 2, h: 2 }, domains: [], sizes: [[2, 1], [2, 2], [4, 2], [3, 2], [2, 3], [4, 3]] },
   app: { type: 'app', label: 'Panel / app', description: 'HA panel or add-on in a window', icon: 'external', component: AppTile, defaultSize: { w: 1, h: 1 }, domains: [], sizes: [[1, 1], [2, 1], [2, 2]] },
   entity: { type: 'entity', label: 'Entity', description: 'Any switch, fan or sensor', icon: 'grid', component: EntityTile, defaultSize: { w: 1, h: 1 }, domains: ['switch', 'input_boolean', 'fan', 'sensor', 'binary_sensor', 'automation'], sizes: [[1, 1], [2, 1], [2, 2]] },
 };

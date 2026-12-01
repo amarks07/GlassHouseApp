@@ -52,3 +52,6 @@ Home Assistant dashboard app (Android phone + tablet, also runs on web). See REA
 - **React Compiler is on**: no `useRef(...).current` reads during render (use `useState(() => new Animated.Value())`), no synchronous `setState` in effects, no `Date.now()` in render.
 - **Entities**: subscribe with `useEntity` / `useEntities` (fine-grained); `useAllEntities` only for lists/pickers. Service calls go through `useHass().callService`, which also drives the demo house in `src/ha/demo.ts`.
 - `expo install` needs network access to api.expo.dev; when that's blocked use `EXPO_OFFLINE=1 npx expo install <pkg>`.
+
+- **External apps** (`src/apps/`): manifest validation and permission checks are pure (`manifest.ts`, tested). The host bridge (`bridge.ts`) must check every request against the app's permissions; never pass the HA token or URL to an app. Apps run in `AppFrame` (WebView on native, sandboxed iframe on web, origin-checked). The SDK (`public/glasshouse-sdk.js`) and docs (`docs/EXTERNAL_APPS.md`) define the protocol; keep all three in sync.
+- **Accessibility is a requirement**: every control ≥ 44dp, a role and label on icon-only buttons, `accessibilityState` for toggles/selection, headings via `T v="hero|title"`, WCAG AA contrast in light and dark, and animations through `Enter` (respects reduce motion).

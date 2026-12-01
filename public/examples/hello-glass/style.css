@@ -1,0 +1,19 @@
+/* Uses the theme variables the SDK sets (--gh-*), with sensible fallbacks. */
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; color: var(--gh-text, #fff); font-family: var(--gh-font, system-ui, sans-serif); }
+body { padding: 20px; }
+h1 { font-size: 28px; margin: 0 0 4px; letter-spacing: -0.4px; }
+p.dim { color: var(--gh-text-dim, rgba(255,255,255,.7)); margin: 0 0 18px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+button.light {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+  min-height: 88px; padding: 14px; border-radius: var(--gh-radius, 22px);
+  border: 1px solid var(--gh-border, rgba(255,255,255,.25)); background: var(--gh-surface, rgba(255,255,255,.12));
+  color: inherit; font: inherit; font-size: 15px; font-weight: 600; text-align: left; cursor: pointer;
+}
+button.light[aria-pressed="true"] { background: #fff4d6; color: #1c1c1e; border-color: #fff; }
+button.light:focus-visible { outline: 3px solid var(--gh-accent, #3b82f6); outline-offset: 2px; }
+button.light small { font-weight: 500; opacity: .75; }
+.weather { margin-top: 18px; font-size: 15px; color: var(--gh-text-dim, rgba(255,255,255,.7)); }
+.error { color: var(--gh-danger, #ff453a); }
+@media (prefers-reduced-motion: no-preference) { button.light { transition: background .2s, transform .1s; } button.light:active { transform: scale(.98); } }

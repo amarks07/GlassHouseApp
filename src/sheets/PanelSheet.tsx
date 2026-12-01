@@ -12,9 +12,12 @@ import { PanelFrame } from './PanelFrame';
  * "external auth" bridge (the same mechanism the official companion apps use),
  * so panels and add-ons open already signed in.
  */
-function externalAuthScript(token: string) {
+export function externalAuthScript(token: string, opts: { hideSidebar?: boolean } = {}) {
   const t = JSON.stringify(token);
+  // full-page tabs hide Home Assistant's own sidebar so the panel feels native to Glass House
+  const sidebar = opts.hideSidebar ? `try { localStorage.setItem('dockedSidebar', '"always_hidden"'); } catch (e) {}` : '';
   return `
+    ${sidebar}
     window.externalApp = {
       getExternalAuth: function (payload) {
         var p = JSON.parse(payload);
