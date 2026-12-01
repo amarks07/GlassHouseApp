@@ -138,7 +138,7 @@ export function SheetHost({ children }: { children: ReactNode }) {
   const sheetMaxH = isPhone ? height - insets.top - 24 : height - 64;
   const cameraWidth = Math.min(width * 0.9, height * 0.9 * CAMERA_ASPECT_RATIO);
   const cameraHeight = cameraWidth / CAMERA_ASPECT_RATIO;
-  const sheetWidth = isCamera ? cameraWidth : isPhone ? width : Math.min(isPanel ? 1180 : spec?.kind === 'light' || spec?.kind === 'thermostat' || spec?.kind === 'rooms' ? 940 : 620, width - 64);
+  const sheetWidth = isCamera ? cameraWidth : isPhone ? width : Math.min(isPanel ? 1180 : spec?.kind === 'light' || spec?.kind === 'rooms' ? 940 : 620, width - 64);
   const translateY = isBottomSheet
     ? Animated.add(anim.interpolate({ inputRange: [0, 1], outputRange: [height, 0] }), dragY)
     : anim.interpolate({ inputRange: [0, 1], outputRange: [30, 0] });

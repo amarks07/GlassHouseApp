@@ -10,6 +10,7 @@ import { nameOf, weatherLabel } from '@/ha/format';
 import { useAllEntities } from '@/ha/HomeAssistantProvider';
 import { useLayoutMetrics } from '@/layout/useLayoutMetrics';
 import { slideOrder } from '@/slideshow/sources';
+import { fxForCondition, WeatherFx } from './WeatherFx';
 import { useSlideshow, type SlideItem } from '@/slideshow/useSlideshow';
 import { useSettings, type SlideshowSettings } from '@/state/settings';
 import { colors } from '@/theme';
@@ -255,9 +256,11 @@ export function Screensaver({ visible, onWake }: { visible: boolean; onWake: () 
   const entities = useAllEntities();
   const { isPhone, insets } = useLayoutMetrics();
   const show = useSlideshow(visible);
+  const { settings } = useSettings();
   const photos = show.status === 'ready';
   const list = Object.values(entities);
   const weather = list.find((e) => e.entity_id.startsWith('weather.'));
+  const fx = settings.weatherFx === 'off' ? null : settings.weatherFx === 'auto' ? fxForCondition(weather?.state) : settings.weatherFx;
   // open / unlocked first so problems are what you see at a glance
   const doors = list
     .map(doorStatus)
@@ -281,6 +284,7 @@ export function Screensaver({ visible, onWake }: { visible: boolean; onWake: () 
     return (
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: fade }]}>
         <Slideshow items={show.items} resolve={show.resolve} cfg={show.cfg} />
+        {fx && <WeatherFx kind={fx} />}
         <Pressable style={StyleSheet.absoluteFill} onPress={onWake} accessibilityLabel={`Wake. ${time}, ${date}`} accessibilityRole="button">
           {show.cfg.showClock && (
             <>
@@ -325,6 +329,7 @@ export function Screensaver({ visible, onWake }: { visible: boolean; onWake: () 
         style={[StyleSheet.absoluteFill, styles.wrap, { paddingTop: insets.top, paddingBottom: insets.bottom + 16 }]}
         onPress={onWake}
         accessibilityLabel="Wake">
+        {fx && <WeatherFx kind={fx} />}
         {/* equal spacers keep the clock centred; the doors sit centred in the space under the weather */}
         <View style={{ flex: 1 }} />
         <View style={{ alignItems: 'center' }}>

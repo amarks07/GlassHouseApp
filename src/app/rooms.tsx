@@ -5,7 +5,10 @@ import { Bubble, IconButton, T } from '@/components/controls';
 import { Enter } from '@/components/Enter';
 import { Glass } from '@/components/Glass';
 import { LightFaders } from '@/components/LightFaders';
-import { ClimateRow, CoverRow, LockRow } from '@/components/rows';
+import { CoverRow, LockRow } from '@/components/rows';
+import { ClimateControls } from '@/climate/ClimateControls';
+import { useOpenClimateSettings } from '@/sheets/ThermostatSheet';
+import { climateStatus, hvacColor } from '@/widgets/climate';
 import { PageTitle, Screen, SectionTitle } from '@/components/Screen';
 import { domainOf, isOn, nameOf } from '@/ha/format';
 import { useAllEntities, useAreas } from '@/ha/HomeAssistantProvider';
@@ -43,6 +46,7 @@ type Room = ReturnType<typeof useRooms>[number];
 function RoomDetail({ room, onBack }: { room: Room; onBack?: () => void }) {
   const sheets = useSheets();
   const { isPhone } = useLayoutMetrics();
+  const openClimateSettings = useOpenClimateSettings();
   const by = (d: string) => room.entities.filter((e) => domainOf(e.entity_id) === d && !Array.isArray(e.attributes.entity_id));
   const lightIds = room.lights.map((l) => l.entity_id);
   const cameras = by('camera');
@@ -85,9 +89,21 @@ function RoomDetail({ room, onBack }: { room: Room; onBack?: () => void }) {
         <>
           <SectionTitle>Climate</SectionTitle>
           <Enter index={3}>
-          <Glass style={{ paddingHorizontal: 16 }}>
-            {by('climate').map((e) => <ClimateRow key={e.entity_id} entity={e} />)}
-          </Glass>
+          <View style={{ gap: 12 }}>
+            {by('climate').map((e) => (
+              <Glass key={e.entity_id} style={{ padding: 16, gap: 16 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                  <Bubble size={40} icon="thermo" color={hvacColor(e.state)} />
+                  <View style={{ flex: 1 }}>
+                    <T v="heading" numberOfLines={1}>{nameOf(e)}</T>
+                    <T v="caption" numberOfLines={1}>{climateStatus(e)}</T>
+                  </View>
+                  <IconButton icon="settings" onPress={() => openClimateSettings(e.entity_id)} accessibilityLabel={`${nameOf(e)} settings`} accessibilityHint="Schedule and which options this thermostat shows" />
+                </View>
+                <ClimateControls entityId={e.entity_id} />
+              </Glass>
+            ))}
+          </View>
           </Enter>
         </>
       )}

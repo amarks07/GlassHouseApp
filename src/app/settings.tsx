@@ -11,6 +11,7 @@ import { ScrollView } from 'react-native-gesture-handler';
 import { PresetGradient } from '@/components/Background';
 import { Button, Chip, IconButton, Segmented, Slider, Spinner, T, Toggle } from '@/components/controls';
 import { Enter } from '@/components/Enter';
+import { Sortable } from '@/components/Sortable';
 import { Glass } from '@/components/Glass';
 import { Icon, type IconName } from '@/components/Icon';
 import { PageTitle, Screen } from '@/components/Screen';
@@ -18,6 +19,7 @@ import { Divider } from '@/components/rows';
 import { Card, Row } from '@/components/SettingsKit';
 import { AlertsSection } from '@/settings/AlertsSection';
 import { PeopleSection } from '@/settings/PeopleSection';
+import { ClimateSection } from '@/settings/ClimateSection';
 import { SlideshowSection } from '@/settings/SlideshowSection';
 import { AppsSection } from '@/settings/AppsSection';
 import {
@@ -34,18 +36,20 @@ import { BREAKPOINTS, MAX_COLUMNS, MIN_COLUMNS, type Breakpoint } from '@/layout
 import { breakpointLabel, useLayoutMetrics } from '@/layout/useLayoutMetrics';
 import { useInputStyle } from '@/sheets/EntityPicker';
 import { extraTabs, orderedTabs, useVisibleTabs } from '@/shell/AppShell';
+import { requestSleep } from '@/shell/Screensaver';
 import { useDashboards } from '@/state/dashboards';
 import { useSettings, type Orientation } from '@/state/settings';
 import { usePalette } from '@/state/theme';
 import { backgroundPresets, colors, type GlassStyle, type ThemeMode } from '@/theme';
 
-type SectionId = 'ha' | 'apps' | 'alerts' | 'people' | 'garage' | 'calendar' | 'tabs' | 'appearance' | 'display' | 'touch' | 'dashboards' | 'about';
+type SectionId = 'ha' | 'apps' | 'alerts' | 'people' | 'climate' | 'garage' | 'calendar' | 'tabs' | 'appearance' | 'display' | 'touch' | 'dashboards' | 'about';
 
 const SECTIONS: { id: SectionId; label: string; icon: IconName; hint: string }[] = [
   { id: 'ha', label: 'Home Assistant', icon: 'home', hint: 'Server and access token' },
   { id: 'apps', label: 'Apps', icon: 'puzzle', hint: 'Home Assistant panels and Glass House apps' },
   { id: 'alerts', label: 'Pop-ups & chimes', icon: 'bell', hint: 'Doorbell camera, appliance alerts, welcome chime' },
   { id: 'people', label: 'People & themes', icon: 'users', hint: 'A different look for whoever walks up' },
+  { id: 'climate', label: 'Thermostats', icon: 'thermo', hint: 'Schedules and which options each thermostat offers' },
   { id: 'garage', label: 'Garage automation', icon: 'garage', hint: 'Open and close by location' },
   { id: 'calendar', label: 'Calendars', icon: 'calendar', hint: 'Names, colors and who is who' },
   { id: 'tabs', label: 'Tabs', icon: 'tabs', hint: 'Choose and order the tabs' },
@@ -308,6 +312,36 @@ function DisplaySection() {
                 { value: 'photos', label: 'Photos' },
               ]}
             />
+          }
+        />
+      )}
+      {settings.screensaverMinutes > 0 && (
+        <Row
+          stack
+          title="Weather effects"
+          hint="Rain, snow, storms, clouds, fog, sun or stars moving behind the screensaver. Calmed to a still picture with reduce motion."
+          right={
+            <View style={{ gap: 10 }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }} accessibilityRole="radiogroup" accessibilityLabel="Weather effects">
+                {(
+                  [
+                    ['off', 'Off'],
+                    ['auto', 'Match the weather'],
+                    ['rain', 'Rain'],
+                    ['snow', 'Snow'],
+                    ['storm', 'Storm'],
+                    ['clouds', 'Clouds'],
+                    ['fog', 'Fog'],
+                    ['sun', 'Sun'],
+                    ['stars', 'Stars'],
+                    ['wind', 'Wind'],
+                  ] as const
+                ).map(([v, label]) => (
+                  <Chip key={v} label={label} active={settings.weatherFx === v} onPress={() => update({ weatherFx: v })} />
+                ))}
+              </View>
+              {settings.weatherFx !== 'off' && <Button label="Preview screensaver" icon="play" onPress={requestSleep} style={{ alignSelf: 'flex-start' }} />}
+            </View>
           }
         />
       )}
@@ -752,12 +786,6 @@ function TabsSection() {
   const { isPhone } = useLayoutMetrics();
   const p = usePalette();
   const tabs = orderedTabs(settings.tabOrder, settings.hiddenTabs, isPhone ? [] : extraTabs(settings));
-  const move = (i: number, d: number) => {
-    const order = tabs.map((t) => t.href);
-    const [t] = order.splice(i, 1);
-    order.splice(i + d, 0, t);
-    update({ tabOrder: order });
-  };
   const toggle = (href: string, show: boolean) =>
     update({ hiddenTabs: show ? settings.hiddenTabs.filter((h) => h !== href) : [...settings.hiddenTabs.filter((h) => h !== href), href] });
 
@@ -767,21 +795,55 @@ function TabsSection() {
         Pick which tabs appear {isPhone ? 'in the tab bar' : 'in the side rail'} and their order. Settings always stays.
         {isPhone ? ' Swipe sideways on any page to move between tabs.' : ''}
       </T>
-      {tabs.map((t, i) => (
-        <View key={t.href} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderTopWidth: i ? 1 : 0, borderTopColor: p.divider, opacity: t.hidden ? 0.55 : 1 }}>
-          <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: p.bubbleIdle }}>
-            <Icon name={t.icon} size={19} />
-          </View>
-          <T v="body" style={{ flex: 1 }}>{t.label}</T>
-          <IconButton icon="chevronUp" size={36} onPress={i > 0 ? () => move(i, -1) : undefined} accessibilityLabel={`Move ${t.label} up`} />
-          <IconButton icon="chevronDown" size={36} onPress={i < tabs.length - 1 ? () => move(i, 1) : undefined} accessibilityLabel={`Move ${t.label} down`} />
-          {t.href === '/settings' ? (
-            <View style={{ width: 52 }} />
-          ) : (
-            <Toggle label={`Show ${t.label} tab`} value={!t.hidden} onChange={(v) => toggle(t.href, v)} />
-          )}
-        </View>
-      ))}
+      <T v="caption" style={{ marginBottom: 8 }}>Press and hold a tab, then drag it to reorder.</T>
+      <Sortable
+        data={tabs.map((t) => t.href)}
+        itemHeight={56}
+        onReorder={(order) => update({ tabOrder: order })}
+        renderItem={(href, { dragging, index, move, canEarlier, canLater }) => {
+          const t = tabs.find((x) => x.href === href)!;
+          return (
+            <View
+              style={{
+                flex: 1,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 10,
+                paddingHorizontal: 8,
+                borderRadius: 14,
+                borderTopWidth: index && !dragging ? 1 : 0,
+                borderTopColor: p.divider,
+                backgroundColor: dragging ? p.surfaceStrong : 'transparent',
+                opacity: t.hidden ? 0.55 : 1,
+              }}>
+              <View
+                accessible
+                accessibilityRole="adjustable"
+                accessibilityLabel={`Reorder ${t.label}`}
+                accessibilityValue={{ min: 1, max: tabs.length, now: index + 1, text: `position ${index + 1} of ${tabs.length}` }}
+                aria-valuemin={1}
+                aria-valuemax={tabs.length}
+                aria-valuenow={index + 1}
+                aria-valuetext={`position ${index + 1} of ${tabs.length}`}
+                accessibilityHint="Press and hold, then drag. Or swipe up or down to move it."
+                accessibilityActions={[...(canEarlier ? [{ name: 'decrement' as const, label: 'Move up' }] : []), ...(canLater ? [{ name: 'increment' as const, label: 'Move down' }] : [])]}
+                onAccessibilityAction={(e) => move(e.nativeEvent.actionName === 'decrement' ? -1 : 1)}
+                style={{ width: 28, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name="grid" size={16} color={p.iconDim} />
+              </View>
+              <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: p.bubbleIdle }}>
+                <Icon name={t.icon} size={19} />
+              </View>
+              <T v="body" style={{ flex: 1 }}>{t.label}</T>
+              {t.href === '/settings' ? (
+                <View style={{ width: 52 }} />
+              ) : (
+                <Toggle label={`Show ${t.label} tab`} value={!t.hidden} onChange={(v) => toggle(t.href, v)} />
+              )}
+            </View>
+          );
+        }}
+      />
     </Card>
   );
 }
@@ -791,6 +853,7 @@ const CONTENT: Record<SectionId, () => ReactNode> = {
   apps: AppsSection,
   alerts: AlertsSection,
   people: PeopleSection,
+  climate: ClimateSection,
   garage: GarageSection,
   calendar: CalendarSection,
   tabs: TabsSection,

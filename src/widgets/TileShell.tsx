@@ -58,10 +58,17 @@ export function TileShell({
               }
             : undefined
         }
-        style={({ pressed }) => [styles.press, !flush && styles.pad, { opacity: pressed && !editing ? 0.85 : 1 }]}>
-        <View pointerEvents={editing ? 'none' : 'box-none'} style={{ flex: 1 }}>
-          <TileContentScale.Provider value={TILE_CONTENT_SCALE}>{children}</TileContentScale.Provider>
-        </View>
+        style={[styles.press, !flush && styles.pad]}>
+        {({ pressed }) => (
+          <>
+            {/* press feedback is a light wash on top, never an opacity change: Android's blur
+                re-samples (and can lose its glass look) when opacity changes around it */}
+            {pressed && !editing && onPress && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 24 }]} />}
+            <View pointerEvents={editing ? 'none' : 'box-none'} style={{ flex: 1 }}>
+              <TileContentScale.Provider value={TILE_CONTENT_SCALE}>{children}</TileContentScale.Provider>
+            </View>
+          </>
+        )}
       </Pressable>
     </Glass>
   );

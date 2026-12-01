@@ -9,8 +9,9 @@ import { useEntities, useEntity, useHass, useIsPending } from '@/ha/HomeAssistan
 import { useSheets } from '@/sheets/context';
 import { usePalette } from '@/state/theme';
 import { colors } from '@/theme';
+import { useClimatePrefs } from '@/climate/ClimateControls';
 import { ModeButtons } from '@/components/ModeButtons';
-import { climateStatus, DEFAULT_CLIMATE_CONTROLS, fanModes, fanOptions, hvacColor, hvacModes, hvacOptions, isRange, presetLabel, presetModes } from './climate';
+import { climateStatus, DEFAULT_CLIMATE_CONTROLS, hvacLabel, fanModes, fanOptions, hvacColor, hvacModes, hvacOptions, isRange, presetLabel, presetModes } from './climate';
 import { styles, TilePlaceholder, TileShell, useTileStatus, type WidgetProps } from './TileShell';
 
 /* ---------------- Climate ---------------- */
@@ -30,15 +31,19 @@ export function ClimateTile({ config, w, h, editing }: WidgetProps) {
   const svc = (service: string, data: Record<string, unknown>) => config.entityId && callService('climate', service, { entity_id: config.entityId, ...data });
   const open = () => config.entityId && sheets.open({ kind: 'thermostat', entityId: config.entityId, widgetId: config.id });
   const controls = config.climateControls ?? DEFAULT_CLIMATE_CONTROLS;
+  const { prefs } = useClimatePrefs(config.entityId);
+  const modeOpts = hvacOptions(hvacModes(e), { hidden: prefs.hiddenModes });
+  const fanOpts = fanOptions(fanModes(e), prefs.hiddenFans);
+  const presetOpts = prefs.presets ? presetModes(e) : [];
   const p = usePalette();
   if (status !== 'ok') return <TilePlaceholder status={status} title={config.title ?? 'thermostat'} entityId={config.entityId} editing={editing} w={w} h={h} />;
 
   const off = e?.state === 'off' || e?.state === 'fan_only';
-  const setText = off ? hvacOptions([e?.state ?? 'off'])[0].label : range ? `${low}–${high}°` : `${target}°`;
+  const setText = off ? hvacLabel(e?.state ?? 'off') : range ? `${low}–${high}°` : `${target}°`;
   // rows of mode / fan / preset controls that fit under the setpoint
   const rowsFit = w >= 2 ? (h >= 3 ? 3 : h === 2 ? (w >= 4 ? 2 : 1) : 0) : 0;
   const rows = controls
-    .filter((c) => (c === 'mode' ? hvacModes(e).length : c === 'fan' ? fanModes(e).length : presetModes(e).length) > 0)
+    .filter((c) => (c === 'mode' ? modeOpts.length : c === 'fan' ? fanOpts.length : presetOpts.length) > 0)
     .slice(0, rowsFit);
 
   const header = (
@@ -103,15 +108,15 @@ export function ClimateTile({ config, w, h, editing }: WidgetProps) {
       {rows.map((c) => (
         <View key={c} style={{ marginTop: 10 }}>
           {c === 'mode' && (
-            <ModeButtons compact label="Mode" value={e?.state} options={hvacOptions(hvacModes(e))} onChange={(m) => svc('set_hvac_mode', { hvac_mode: m })} />
+            <ModeButtons compact label="Mode" value={e?.state} options={modeOpts} onChange={(m) => svc('set_hvac_mode', { hvac_mode: m })} />
           )}
           {c === 'fan' && (
-            <ModeButtons compact label="Fan" value={e?.attributes.fan_mode as string | undefined} options={fanOptions(fanModes(e))} onChange={(m) => svc('set_fan_mode', { fan_mode: m })} />
+            <ModeButtons compact label="Fan" value={e?.attributes.fan_mode as string | undefined} options={fanOpts} onChange={(m) => svc('set_fan_mode', { fan_mode: m })} />
           )}
           {c === 'preset' && (
             <Segmented
               value={(e?.attributes.preset_mode as string | undefined) ?? 'none'}
-              options={presetModes(e).slice(0, w >= 4 ? 5 : 3).map((pr) => ({ value: pr, label: presetLabel(pr) }))}
+              options={presetOpts.slice(0, w >= 4 ? 5 : 3).map((pr) => ({ value: pr, label: presetLabel(pr) }))}
               onChange={(pr) => svc('set_preset_mode', { preset_mode: pr })}
             />
           )}

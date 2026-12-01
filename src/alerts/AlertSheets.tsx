@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { Button, IconButton, T } from '@/components/controls';
+import { Presence } from '@/components/Presence';
+import { SwipeToDismiss } from '@/components/SwipeToDismiss';
 import { Icon, type IconName } from '@/components/Icon';
 import { relativeTime } from '@/ha/format';
 import { useHass } from '@/ha/HomeAssistantProvider';
@@ -41,20 +43,29 @@ export function NotificationsSheet({ onClose }: { onClose: () => void }) {
     <View style={{ gap: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <T v="title" style={{ flex: 1 }}>Notifications</T>
+        {notifications.length > 1 && (
+          <Button label="Clear all" scale={0.85} onPress={() => notifications.forEach((n) => dismissNotification(n.id, callService, status === 'demo'))} />
+        )}
         <IconButton icon="x" size={38} onPress={onClose} accessibilityLabel="Close" />
       </View>
       {notifications.length === 0 && <T v="caption" style={{ fontSize: 14 }}>You&apos;re all caught up.</T>}
-      {notifications.map((n) => (
-        <View key={n.id} style={{ flexDirection: 'row', gap: 12, padding: 14, borderRadius: 18, backgroundColor: p.surfaceSoft }}>
-          <Icon name="bell" size={20} color={p.iconDim} />
-          <View style={{ flex: 1, gap: 2 }}>
-            {n.title ? <T v="body">{n.title}</T> : null}
-            <T v="caption" style={{ fontSize: 14 }}>{n.message}</T>
-            <T v="caption">{relativeTime(n.createdAt)}</T>
-          </View>
-          <IconButton icon="x" size={34} onPress={() => dismissNotification(n.id, callService, status === 'demo')} accessibilityLabel={`Dismiss ${n.title ?? 'notification'}`} />
-        </View>
-      ))}
+      {notifications.length > 0 && <T v="caption">Swipe a notification sideways to dismiss it.</T>}
+      <Presence items={notifications} keyOf={(n) => n.id} itemStyle={{ marginBottom: 10 }}>
+        {(n) => (
+          <SwipeToDismiss
+            label={`${n.title ? `${n.title}. ` : ''}${n.message}. ${relativeTime(n.createdAt)}`}
+            onDismiss={() => dismissNotification(n.id, callService, status === 'demo')}>
+            <View style={{ flexDirection: 'row', gap: 12, padding: 14, borderRadius: 18, backgroundColor: p.surfaceStrong }}>
+              <Icon name="bell" size={20} color={p.iconDim} />
+              <View style={{ flex: 1, gap: 2 }}>
+                {n.title ? <T v="body">{n.title}</T> : null}
+                <T v="caption" style={{ fontSize: 14 }}>{n.message}</T>
+                <T v="caption">{relativeTime(n.createdAt)}</T>
+              </View>
+            </View>
+          </SwipeToDismiss>
+        )}
+      </Presence>
     </View>
   );
 }

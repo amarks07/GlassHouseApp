@@ -29,11 +29,19 @@ export const hvacModes = (e?: HassEntity) => (e?.attributes.hvac_modes as string
 export const fanModes = (e?: HassEntity) => (e?.attributes.fan_modes as string[] | undefined) ?? [];
 export const presetModes = (e?: HassEntity) => (e?.attributes.preset_modes as string[] | undefined) ?? [];
 
-export function hvacOptions(modes: string[]): ModeOption<string>[] {
-  return modes.map((m) => ({ value: m, label: HVAC[m]?.label ?? cap(m), icon: HVAC[m]?.icon ?? 'thermo', color: HVAC[m]?.color }));
+/**
+ * Heating / cooling modes only. "Fan only" isn't one of them — the fan has its own control —
+ * and schedules can't use Auto (heat & cool), since a schedule sets one temperature.
+ */
+export function hvacOptions(modes: string[], opts: { schedule?: boolean; hidden?: string[] } = {}): ModeOption<string>[] {
+  return modes
+    .filter((m) => m !== 'fan_only' && !(opts.hidden ?? []).includes(m) && !(opts.schedule && (m === 'heat_cool' || m === 'auto')))
+    .map((m) => ({ value: m, label: HVAC[m]?.label ?? cap(m), icon: HVAC[m]?.icon ?? 'thermo', color: HVAC[m]?.color }));
 }
-export function fanOptions(modes: string[]): ModeOption<string>[] {
-  return modes.map((m) => ({ value: m, label: FAN[m]?.label ?? cap(m), icon: FAN[m]?.icon ?? 'fan' }));
+export function fanOptions(modes: string[], hidden: string[] = []): ModeOption<string>[] {
+  return modes
+    .filter((m) => !hidden.includes(m))
+    .map((m) => ({ value: m, label: FAN[m]?.label ?? cap(m), icon: FAN[m]?.icon ?? 'fan' }));
 }
 export const presetLabel = (p: string) => (p === 'none' ? 'None' : cap(p));
 export const hvacColor = (mode: string) => HVAC[mode]?.color ?? colors.heat;
@@ -53,3 +61,13 @@ export function climateStatus(e?: HassEntity): string {
 
 /** what a thermostat tile shows until you choose */
 export const DEFAULT_CLIMATE_CONTROLS: ('mode' | 'fan' | 'preset')[] = ['mode', 'fan'];
+
+export const hvacLabel = (mode: string) => HVAC[mode]?.label ?? cap(mode);
+
+/** per-thermostat choices made in Settings → Thermostats: which options it offers */
+export interface ClimatePrefs {
+  hiddenModes: string[];
+  hiddenFans: string[];
+  presets: boolean;
+}
+export const DEFAULT_CLIMATE_PREFS: ClimatePrefs = { hiddenModes: [], hiddenFans: [], presets: true };

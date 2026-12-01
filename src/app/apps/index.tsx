@@ -46,10 +46,12 @@ export default function AppsScreen() {
       <PageTitle title="Apps" subtitle="Your apps and Home Assistant panels" right={<Button label="Manage" icon="settings" onPress={() => router.navigate('/settings?section=apps' as never)} />} />
       <SectionTitle>Glass House apps</SectionTitle>
       {apps.length === 0 ? (
-        <Glass radius={22} style={{ padding: 18, gap: 6 }}>
-          <T v="body">No apps installed yet</T>
-          <T v="caption" style={{ fontSize: 14 }}>Add one in Settings → Apps with the link to its glasshouse-app.json. The guide in docs/EXTERNAL_APPS.md shows how to build your own.</T>
-        </Glass>
+        <Enter index={1}>
+          <Glass radius={22} style={{ padding: 18, gap: 6 }}>
+            <T v="body">No apps installed yet</T>
+            <T v="caption" style={{ fontSize: 14 }}>Add one in Settings → Apps with the link to its glasshouse-app.json. The guide in docs/EXTERNAL_APPS.md shows how to build your own.</T>
+          </Glass>
+        </Enter>
       ) : (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
           {apps.map((a, i) => (

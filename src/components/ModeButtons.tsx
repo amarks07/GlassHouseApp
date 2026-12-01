@@ -60,8 +60,8 @@ export function ModeButtons<V extends string>({
               alignItems: 'center',
               justifyContent: 'center',
               gap: compact ? 2 : 6,
-              backgroundColor: on ? fill : p.surface,
-              opacity: pressed ? 0.75 : 1,
+              backgroundColor: on ? fill : pressed ? p.surfaceStrong : p.surface,
+              transform: [{ scale: pressed ? 0.97 : 1 }],
             })}>
             <Icon name={o.icon} size={compact ? 18 : 24} color={on ? (o.color ? '#fff' : p.onSelected) : p.icon} />
             <T v="label" numberOfLines={1} style={{ fontSize: compact ? 11.5 : 13, color: on ? (o.color ? '#fff' : p.onSelected) : p.text }}>

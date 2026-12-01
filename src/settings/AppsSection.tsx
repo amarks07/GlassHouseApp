@@ -12,6 +12,7 @@ import { QrCode } from '@/components/QrCode';
 import { Card, Row } from '@/components/SettingsKit';
 import { useLayoutMetrics } from '@/layout/useLayoutMetrics';
 import { useInputStyle } from '@/sheets/EntityPicker';
+import { appHref, panelHref } from '@/shell/AppShell';
 import { useSettings } from '@/state/settings';
 import { usePalette } from '@/state/theme';
 import { colors } from '@/theme';
@@ -154,7 +155,10 @@ export function AppsSection() {
   const pinned = (path: string) => settings.pinnedPanels.some((x) => x.urlPath === path);
 
   const install = (a: InstalledApp) =>
-    update({ externalApps: [...apps.filter((x) => x.manifest.id !== a.manifest.id), a] });
+    update({
+      externalApps: [...apps.filter((x) => x.manifest.id !== a.manifest.id), a],
+      hiddenTabs: settings.hiddenTabs.filter((h) => h !== appHref(a.manifest.id)),
+    });
   const tryExample = () => {
     const base = `${window.location.origin}/examples/hello-glass/glasshouse-app.json`;
     fetch(base)
@@ -191,6 +195,8 @@ export function AppsSection() {
                       pinnedPanels: v
                         ? [...settings.pinnedPanels, { urlPath: panel.urlPath, title: panel.title, icon: panel.icon }]
                         : settings.pinnedPanels.filter((x) => x.urlPath !== panel.urlPath),
+                      // turning a panel on always shows its tab, even if that tab was hidden before
+                      ...(v ? { hiddenTabs: settings.hiddenTabs.filter((h) => h !== panelHref(panel.urlPath)) } : {}),
                     })
                   }
                 />
@@ -217,7 +223,17 @@ export function AppsSection() {
                 first
                 title="Show as a tab"
                 hint={isPhone ? 'On tablets and wall displays' : undefined}
-                right={<Toggle value={a.showAsTab} onChange={(v) => update({ externalApps: apps.map((x) => (x.manifest.id === a.manifest.id ? { ...x, showAsTab: v } : x)) })} />}
+                right={
+                  <Toggle
+                    value={a.showAsTab}
+                    onChange={(v) =>
+                      update({
+                        externalApps: apps.map((x) => (x.manifest.id === a.manifest.id ? { ...x, showAsTab: v } : x)),
+                        ...(v ? { hiddenTabs: settings.hiddenTabs.filter((h) => h !== appHref(a.manifest.id)) } : {}),
+                      })
+                    }
+                  />
+                }
               />
             )}
             <View style={{ flexDirection: 'row', gap: 8 }}>

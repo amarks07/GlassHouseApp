@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { AlertRule } from '@/alerts/rules';
 import type { Schedule } from '@/automation/schedules';
 import type { PersonProfile } from '@/people/match';
+import type { ClimatePrefs } from '@/widgets/climate';
 import type { InstalledApp } from '@/apps/manifest';
 import type { GlassStyle, ThemeMode } from '@/theme';
 import { DEFAULT_COLUMNS, MAX_COLUMNS, MIN_COLUMNS } from '@/layout/engine';
@@ -69,6 +70,8 @@ export interface Settings {
   screensaverMinutes: number; // 0 = off
   /** clock = shaded wallpaper with the time; photos = your own pictures as a slideshow */
   screensaverStyle: 'clock' | 'photos';
+  /** animated weather behind the screensaver: off, match the current weather, or one effect */
+  weatherFx: 'off' | 'auto' | 'rain' | 'snow' | 'storm' | 'clouds' | 'fog' | 'sun' | 'stars' | 'wind';
   slideshow: SlideshowSettings;
   orientation: Orientation;
   columns: number;
@@ -101,6 +104,8 @@ export interface Settings {
   alertRules: AlertRule[];
   /** alarm + thermostat schedules (mirrored to Home Assistant automations) */
   schedules: Schedule[];
+  /** per thermostat: which modes / fan speeds / presets it offers in the app */
+  climatePrefs: Record<string, ClimatePrefs>;
   // People: switch the look when Home Assistant's face recognition sees someone at the hub
   personThemesEnabled: boolean;
   /** sensor / image_processing entity that reports who was recognized */
@@ -148,6 +153,7 @@ export const defaultSettings: Settings = {
   keepAwake: true,
   screensaverMinutes: 5,
   screensaverStyle: 'clock',
+  weatherFx: 'auto',
   slideshow: defaultSlideshow,
   orientation: 'auto',
   columns: DEFAULT_COLUMNS,
@@ -169,6 +175,7 @@ export const defaultSettings: Settings = {
   cameraOrder: [],
   alertRules: [],
   schedules: [],
+  climatePrefs: {},
   personThemesEnabled: false,
   faceEntity: '',
   personThemes: [],

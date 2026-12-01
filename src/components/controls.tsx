@@ -3,6 +3,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
+  Animated,
+  Easing,
   Platform,
   Pressable,
   StyleSheet,
@@ -241,9 +243,14 @@ export function Slider({
   const lastCommit = useRef(0);
   const haptic = useHaptic();
 
+  // what the fill shows: follows the finger while dragging, glides when the value changes
+  // from outside (a light switched on rises to its brightness, switched off sinks to zero)
+  const [shown] = useState(() => new Animated.Value(value));
   useEffect(() => {
-    if (!dragging.current) setLocal(value);
-  }, [value]);
+    if (dragging.current) return;
+    setLocal(value);
+    Animated.timing(shown, { toValue: value, duration: 380, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+  }, [value, shown]);
 
   const fromPos = (x: number, y: number) => {
     if (!len) return local;
@@ -253,6 +260,8 @@ export function Slider({
 
   const set = (v: number, commit: boolean) => {
     setLocal(v);
+    shown.stopAnimation();
+    shown.setValue(v);
     onChange?.(v);
     const now = Date.now();
     if (commit || now - lastCommit.current > 250) {
@@ -291,6 +300,7 @@ export function Slider({
 
   const onLayout = (e: LayoutChangeEvent) => setLen(vertical ? e.nativeEvent.layout.height : e.nativeEvent.layout.width);
   const pct = `${Math.round(local * 100)}%` as const;
+  const fillPct = shown.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'], extrapolate: 'clamp' });
   const a11y = {
     accessible: true,
     accessibilityRole: 'adjustable' as const,
@@ -322,7 +332,7 @@ export function Slider({
             vertical ? { justifyContent: 'flex-end' } : { flexDirection: 'row' },
             style,
           ]}>
-          <View style={[{ backgroundColor: color }, vertical ? { height: pct, width: '100%' } : { width: pct, height: '100%' }]} />
+          <Animated.View style={[{ backgroundColor: color }, vertical ? { height: fillPct, width: '100%' } : { width: fillPct, height: '100%' }]} />
           {label !== undefined && (
             <View pointerEvents="none" style={vertical ? styles.vLabel : styles.hLabel}>
               <T v="heading" dark={labelDark} style={{ fontSize: vertical ? 22 : 15 }}>
@@ -356,12 +366,20 @@ export function Slider({
               style={{ flex: 1 }}
             />
           ) : (
-            <View style={{ width: pct, backgroundColor: color }} />
+            <Animated.View style={{ width: fillPct, backgroundColor: color }} />
           )}
         </View>
-        <View
+        <Animated.View
           pointerEvents="none"
-          style={[styles.knob, { width: knob, height: knob, borderRadius: knob / 2, left: Math.max(0, local * len - knob / 2) }]}
+          style={[
+            styles.knob,
+            {
+              width: knob,
+              height: knob,
+              borderRadius: knob / 2,
+              left: len > knob ? shown.interpolate({ inputRange: [0, knob / 2 / len, 1], outputRange: [0, 0, len - knob / 2], extrapolate: 'clamp' }) : 0,
+            },
+          ]}
         />
       </View>
     </GestureDetector>
@@ -563,18 +581,27 @@ export function Bubble({
   const k = useTileContentScale();
   const size = baseSize * k;
   const fg = iconColor ?? (color ? '#fff' : p.icon);
+  // the fill fades between colors (a light turning on warms up, turning off cools down)
+  const target = color ?? p.bubbleIdle;
+  const [colors2, setColors2] = useState({ from: target, to: target });
+  const [t] = useState(() => new Animated.Value(1));
+  if (colors2.to !== target) setColors2({ from: colors2.to, to: target });
+  useEffect(() => {
+    t.setValue(0);
+    Animated.timing(t, { toValue: 1, duration: 320, easing: Easing.out(Easing.quad), useNativeDriver: false }).start();
+  }, [colors2.to, t]);
   return (
-    <View
+    <Animated.View
       style={{
         width: size,
         height: size,
         borderRadius: size / 2,
-        backgroundColor: color ?? p.bubbleIdle,
+        backgroundColor: colors2.from === colors2.to ? target : t.interpolate({ inputRange: [0, 1], outputRange: [colors2.from, colors2.to] }),
         alignItems: 'center',
         justifyContent: 'center',
       }}>
       {loading ? <ActivityIndicator size="small" color={fg} /> : <Icon name={icon} size={baseSize * 0.55} color={fg} />}
-    </View>
+    </Animated.View>
   );
 }
 
