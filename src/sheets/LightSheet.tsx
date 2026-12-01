@@ -22,7 +22,7 @@ import { LIGHT_PRESETS } from '@/widgets/lightPresets';
 /**
  * Full light controls for a room or a single bulb.
  * The scope chips pick what the big controls affect: "All lights" or one light.
- * Every light also gets its own row with a toggle and quick brightness slider.
+ * Every light also gets its own vertical fader + toggle, laid out side by side.
  */
 export function LightSheet({
   entityIds,
@@ -173,48 +173,82 @@ export function LightSheet({
     </View>
   );
 
+  /** one vertical fader per light, side by side — narrow columns instead of wide rows */
+  const faderH = isPhone ? 200 : 300;
+  const faders = entityIds.map((id, i) => {
+    const l = lights[i];
+    const on = isOn(l);
+    const active = scope === id;
+    const name = nameOf(l, id);
+    const pct = on ? brightnessPct(l) : 0;
+    return (
+      <View
+        key={id}
+        style={{
+          width: isPhone ? 92 : undefined,
+          flex: isPhone ? undefined : 1,
+          minWidth: 84,
+          maxWidth: 120,
+          alignItems: 'center',
+          gap: 10,
+          paddingVertical: 12,
+          paddingHorizontal: 8,
+          borderRadius: 22,
+          backgroundColor: active ? p.surfaceStrong : p.surfaceSoft,
+          borderWidth: 1.5,
+          borderColor: active ? p.text : 'transparent',
+        }}>
+        <Pressable
+          onPress={() => selectScope(active ? 'all' : id)}
+          accessibilityRole="button"
+          accessibilityLabel={`${name}, ${lightSummary(l)}`}
+          accessibilityHint={active ? 'Shows controls for all lights' : 'Points the color and brightness controls at this light'}
+          accessibilityState={{ selected: active }}
+          style={{ alignItems: 'center', gap: 6, minHeight: 44, alignSelf: 'stretch' }}>
+          <RowBubble id={id} on={on} color={lightColor(l)} />
+          <T v="caption" numberOfLines={2} style={{ textAlign: 'center', fontWeight: '600', color: p.text }}>
+            {name}
+          </T>
+        </Pressable>
+        {supportsBrightness(l) ? (
+          <Slider
+            fill
+            vertical
+            value={pct / 100}
+            color={on ? lightColor(l) : p.textFaint}
+            a11yLabel={`${name} brightness`}
+            onCommit={(v) =>
+              v <= 0.01
+                ? callService('light', 'turn_off', { entity_id: id })
+                : callService('light', 'turn_on', { entity_id: id, brightness_pct: Math.round(v * 100) })
+            }
+            style={{ width: 52, height: faderH, borderRadius: 18 }}
+          />
+        ) : (
+          <View style={{ width: 52, height: faderH, borderRadius: 18, backgroundColor: p.track, alignItems: 'center', justifyContent: 'center' }}>
+            <T v="caption" style={{ textAlign: 'center' }}>On / off</T>
+          </View>
+        )}
+        <T v="caption" style={{ fontVariant: ['tabular-nums'] }}>{on ? (supportsBrightness(l) ? `${pct}%` : 'On') : 'Off'}</T>
+        <Toggle label={name} value={on} scale={0.85} onChange={(v) => callService('light', v ? 'turn_on' : 'turn_off', { entity_id: id })} />
+      </View>
+    );
+  });
+
   const lightList = !single && (
-    <View style={{ gap: 8, flex: isPhone ? undefined : 1 }}>
+    <View style={{ gap: 10, flex: isPhone ? undefined : 1, minWidth: 0 }}>
       <T v="section">Lights</T>
-      {entityIds.map((id, i) => {
-        const l = lights[i];
-        const on = isOn(l);
-        const active = scope === id;
-        return (
-          <Pressable
-            key={id}
-            onPress={() => selectScope(active ? 'all' : id)}
-            style={{
-              padding: 12,
-              borderRadius: 18,
-              gap: 4,
-              backgroundColor: active ? p.surfaceStrong : p.surfaceSoft,
-              borderWidth: 1,
-              borderColor: active ? p.border : 'transparent',
-            }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <RowBubble id={id} on={on} color={lightColor(l)} />
-              <View style={{ flex: 1 }}>
-                <T v="body" numberOfLines={1}>{nameOf(l, id)}</T>
-                <T v="caption" numberOfLines={1}>{lightSummary(l)}</T>
-              </View>
-              <Toggle label={nameOf(l, id)} value={on} scale={0.85} onChange={(v) => callService('light', v ? 'turn_on' : 'turn_off', { entity_id: id })} />
-            </View>
-            {supportsBrightness(l) && (
-              <Slider
-                value={brightnessPct(l) / 100}
-                color={on ? lightColor(l) : p.textFaint}
-                onCommit={(v) =>
-                  v <= 0.01
-                    ? callService('light', 'turn_off', { entity_id: id })
-                    : callService('light', 'turn_on', { entity_id: id, brightness_pct: Math.round(v * 100) })
-                }
-                style={{ marginLeft: 42 }}
-              />
-            )}
-          </Pressable>
-        );
-      })}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ gap: 10, flexGrow: 1, paddingBottom: 2 }}
+        style={isPhone ? { marginHorizontal: -16 } : undefined}>
+        {isPhone ? (
+          <View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: 16 }}>{faders}</View>
+        ) : (
+          faders
+        )}
+      </ScrollView>
       {effects.length > 0 && (
         <>
           <T v="section" style={{ marginTop: 10 }}>Effects</T>

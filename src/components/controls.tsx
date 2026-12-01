@@ -210,6 +210,8 @@ interface SliderProps {
   /** label sits on the fill color; use dark text for light fills */
   labelDark?: boolean;
   trackColors?: string[];
+  /** screen-reader name, e.g. "Kitchen brightness" */
+  a11yLabel?: string;
 }
 
 /**
@@ -230,6 +232,7 @@ export function Slider({
   label,
   labelDark,
   trackColors,
+  a11yLabel,
 }: SliderProps) {
   const p = usePalette();
   const [len, setLen] = useState(0);
@@ -288,11 +291,25 @@ export function Slider({
 
   const onLayout = (e: LayoutChangeEvent) => setLen(vertical ? e.nativeEvent.layout.height : e.nativeEvent.layout.width);
   const pct = `${Math.round(local * 100)}%` as const;
+  const a11y = {
+    accessible: true,
+    accessibilityRole: 'adjustable' as const,
+    accessibilityLabel: a11yLabel ?? label,
+    accessibilityValue: { min: 0, max: 100, now: Math.round(local * 100), text: pct },
+    accessibilityState: { disabled: !!disabled },
+    accessibilityActions: [{ name: 'increment' as const }, { name: 'decrement' as const }],
+    onAccessibilityAction: (e: { nativeEvent: { actionName: string } }) => {
+      if (disabled) return;
+      const step = e.nativeEvent.actionName === 'increment' ? 0.1 : -0.1;
+      set(Math.max(0, Math.min(1, Math.round((local + step) * 10) / 10)), true);
+    },
+  };
 
   if (fill) {
     return (
       <GestureDetector gesture={gesture}>
         <View
+          {...a11y}
           onLayout={onLayout}
           style={[
             { backgroundColor: p.track, overflow: 'hidden', borderRadius: 18, opacity: disabled ? 0.4 : 1 },
@@ -316,6 +333,7 @@ export function Slider({
   return (
     <GestureDetector gesture={gesture}>
       <View
+        {...a11y}
         onLayout={onLayout}
         hitSlop={{ top: 14, bottom: 14 }}
         style={[{ height: knob + 8, justifyContent: 'center', opacity: disabled ? 0.4 : 1 }, style]}>
