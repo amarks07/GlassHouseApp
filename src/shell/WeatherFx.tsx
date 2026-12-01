@@ -115,25 +115,24 @@ function Lightning({ still }: { still: boolean }) {
     if (still) return;
     let t: ReturnType<typeof setTimeout>;
     const strike = () => {
-      // a soft brightening of the sky that fades out — no hard white strobe
-      const peak = rand(0.08, 0.16);
       Animated.sequence([
-        Animated.timing(flash, { toValue: peak, duration: 120, easing: Easing.out(Easing.quad), useNativeDriver: native }),
-        Animated.timing(flash, { toValue: 0, duration: 900, easing: Easing.in(Easing.quad), useNativeDriver: native }),
+        Animated.timing(flash, { toValue: 0.5, duration: 60, useNativeDriver: native }),
+        Animated.timing(flash, { toValue: 0.05, duration: 90, useNativeDriver: native }),
+        Animated.timing(flash, { toValue: 0.35, duration: 50, useNativeDriver: native }),
+        Animated.timing(flash, { toValue: 0, duration: 500, useNativeDriver: native }),
       ]).start();
-      t = setTimeout(strike, rand(12000, 30000));
+      t = setTimeout(strike, rand(5000, 14000));
     };
-    t = setTimeout(strike, rand(4000, 9000));
+    t = setTimeout(strike, 2500);
     return () => clearTimeout(t);
   }, [flash, still]);
-  // understated: one gentle flash every 12–30 seconds, none with reduce motion
+  // never a strobe: at most one double flash every few seconds, and none with reduce motion
   return <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#dfe8ff', opacity: flash }]} />;
 }
 
 
 /**
- * Animated precipitation behind the screensaver clock: rain, snow, or rain with an occasional
- * soft lightning flash. Purely decorative (hidden from screen readers) and calmed to a still
+ * Animated precipitation behind the screensaver clock: rain, snow, or rain with lightning flashes. Purely decorative (hidden from screen readers) and calmed to a still
  * picture when reduce motion is on.
  */
 export function WeatherFx({ kind }: { kind: WeatherFxKind }) {

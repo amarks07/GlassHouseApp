@@ -319,7 +319,7 @@ function DisplaySection() {
         <Row
           stack
           title="Weather effects"
-          hint="Rain, snow or a thunderstorm (rain with an occasional soft flash) behind the screensaver when it's coming down outside. Calmed to a still picture with reduce motion."
+          hint="Rain, snow or a thunderstorm (rain with lightning flashes) behind the screensaver when it's coming down outside. Calmed to a still picture with reduce motion."
           right={
             <View style={{ gap: 10 }}>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }} accessibilityRole="radiogroup" accessibilityLabel="Weather effects">
