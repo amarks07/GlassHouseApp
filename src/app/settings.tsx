@@ -19,6 +19,7 @@ import {
   requestGeofencePermission,
   type GarageLogEntry,
 } from '@/automation/garage';
+import { CALENDAR_COLORS, useCalendars } from '@/calendar/useCalendar';
 import { nameOf, relativeTime } from '@/ha/format';
 import { normalizeHaAddress, testConnection, useAllEntities, useHass } from '@/ha/HomeAssistantProvider';
 import { BREAKPOINTS, MAX_COLUMNS, MIN_COLUMNS, type Breakpoint } from '@/layout/engine';
@@ -29,11 +30,12 @@ import { useSettings, type Orientation } from '@/state/settings';
 import { usePalette } from '@/state/theme';
 import { backgroundPresets, colors, type GlassStyle, type ThemeMode } from '@/theme';
 
-type SectionId = 'ha' | 'garage' | 'appearance' | 'display' | 'touch' | 'dashboards' | 'about';
+type SectionId = 'ha' | 'garage' | 'calendar' | 'appearance' | 'display' | 'touch' | 'dashboards' | 'about';
 
 const SECTIONS: { id: SectionId; label: string; icon: IconName; hint: string }[] = [
   { id: 'ha', label: 'Home Assistant', icon: 'home', hint: 'Server and access token' },
   { id: 'garage', label: 'Garage automation', icon: 'garage', hint: 'Open and close by location' },
+  { id: 'calendar', label: 'Calendars', icon: 'calendar', hint: 'Names, colors and who is who' },
   { id: 'appearance', label: 'Appearance', icon: 'image', hint: 'Background and glass' },
   { id: 'display', label: 'Display & app', icon: 'expand', hint: 'Fullscreen, keep awake, screensaver' },
   { id: 'touch', label: 'Touch & gestures', icon: 'zap', hint: 'Editing, haptics, swipes' },
@@ -628,9 +630,90 @@ function GarageSection() {
   );
 }
 
+
+function CalendarSection() {
+  const { settings, update } = useSettings();
+  const calendars = useCalendars();
+  const p = usePalette();
+  const inputStyle = useInputStyle();
+  const setPref = (id: string, patch: { label?: string; color?: string; hidden?: boolean }) =>
+    update({ calendarPrefs: { ...settings.calendarPrefs, [id]: { ...settings.calendarPrefs[id], ...patch } } });
+
+  return (
+    <>
+      <Card title="Google calendars for everyone">
+        <T v="caption" style={{ fontSize: 14 }}>
+          Calendars come from Home Assistant. To sync several people&apos;s Google calendars, add the Google Calendar integration once per person in Home
+          Assistant (Settings → Devices &amp; services → Add integration → Google Calendar) and sign in with their account. Each of their calendars appears
+          below; give it the person&apos;s name and a color. Events you add in Glass House are written to Google through Home Assistant.
+        </T>
+      </Card>
+      {calendars.length === 0 ? (
+        <Card>
+          <T v="caption">No calendars found in Home Assistant yet.</T>
+        </Card>
+      ) : (
+        <Card title="Your calendars">
+          {calendars.map((c, i) => (
+            <View key={c.id} style={{ paddingVertical: 12, gap: 10, borderTopWidth: i ? 1 : 0, borderTopColor: p.divider }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: c.color }} />
+                <View style={{ flex: 1 }}>
+                  <T v="body" numberOfLines={1}>{c.haName}</T>
+                  <T v="caption" numberOfLines={1}>
+                    {c.id}
+                    {c.canCreate ? '' : ' · read-only'}
+                  </T>
+                </View>
+                <T v="caption">Show</T>
+                <Toggle value={!c.hidden} onChange={(v) => setPref(c.id, { hidden: !v })} />
+              </View>
+              <TextInput
+                value={settings.calendarPrefs[c.id]?.label ?? ''}
+                onChangeText={(t) => setPref(c.id, { label: t })}
+                placeholder={`Name shown in the app (e.g. a person's name) — ${c.haName}`}
+                placeholderTextColor={p.placeholder}
+                style={inputStyle}
+              />
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+                {CALENDAR_COLORS.map((col) => (
+                  <Pressable
+                    key={col}
+                    accessibilityLabel={`Color ${col}`}
+                    onPress={() => setPref(c.id, { color: col })}
+                    style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: col, borderWidth: 3, borderColor: c.color === col ? p.text : 'transparent' }}
+                  />
+                ))}
+              </View>
+            </View>
+          ))}
+        </Card>
+      )}
+      <Card>
+        <Row
+          first
+          title="Week starts on"
+          right={
+            <Segmented<string>
+              style={{ width: 200 }}
+              value={String(settings.calendarWeekStart)}
+              onChange={(v) => update({ calendarWeekStart: v === '1' ? 1 : 0 })}
+              options={[
+                { value: '0', label: 'Sunday' },
+                { value: '1', label: 'Monday' },
+              ]}
+            />
+          }
+        />
+      </Card>
+    </>
+  );
+}
+
 const CONTENT: Record<SectionId, () => ReactNode> = {
   ha: HomeAssistantSection,
   garage: GarageSection,
+  calendar: CalendarSection,
   appearance: AppearanceSection,
   display: DisplaySection,
   touch: TouchSection,

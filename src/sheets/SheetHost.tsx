@@ -9,6 +9,7 @@ import { usePalette } from '@/state/theme';
 import { SheetsContext, type SheetSpec } from './context';
 import { LightSheet } from './LightSheet';
 import { PanelSheet } from './PanelSheet';
+import { EventSheet, NewEventSheet } from '@/calendar/CalendarSheets';
 import { AddWidgetSheet, TileSettingsSheet } from './WidgetSheets';
 
 /**
@@ -86,6 +87,12 @@ export function SheetHost({ children }: { children: ReactNode }) {
         break;
       case 'tileSettings':
         content = <TileSettingsSheet widgetId={spec.widgetId} onClose={close} />;
+        break;
+      case 'newEvent':
+        content = <NewEventSheet date={spec.date} onClose={close} />;
+        break;
+      case 'event':
+        content = <EventSheet event={spec.event} onClose={close} />;
         break;
     }
   }

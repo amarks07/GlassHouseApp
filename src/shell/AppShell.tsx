@@ -14,6 +14,7 @@ export const NAV: { href: string; label: string; icon: IconName }[] = [
   { href: '/', label: 'Home', icon: 'home' },
   { href: '/rooms', label: 'Rooms', icon: 'grid' },
   { href: '/cameras', label: 'Cameras', icon: 'cam' },
+  { href: '/calendar', label: 'Calendar', icon: 'calendar' },
   { href: '/security', label: 'Security', icon: 'shield' },
   { href: '/settings', label: 'Settings', icon: 'settings' },
 ];

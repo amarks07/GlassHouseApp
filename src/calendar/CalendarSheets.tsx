@@ -1,0 +1,244 @@
+import { useState } from 'react';
+import { TextInput, View } from 'react-native';
+
+import { Button, Chip, IconButton, Segmented, T, Toggle } from '@/components/controls';
+import { Icon } from '@/components/Icon';
+import { useInputStyle } from '@/sheets/EntityPicker';
+import { usePalette } from '@/state/theme';
+import { colors } from '@/theme';
+import { addDays, addMinutes, nextQuarterHour, parseDateOnly, sameDay, startOfDay, type CalEvent } from './dates';
+import { errorText, useCalendarActions, useCalendars } from './useCalendar';
+
+export const fmtTime = (d: Date) => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+export const fmtDay = (d: Date) => d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+
+export function relativeDay(d: Date, today = new Date()) {
+  if (sameDay(d, today)) return 'Today';
+  if (sameDay(d, addDays(today, 1))) return 'Tomorrow';
+  if (sameDay(d, addDays(today, -1))) return 'Yesterday';
+  return d.toLocaleDateString([], { weekday: 'long' });
+}
+
+function Header({ title, onClose }: { title: string; onClose: () => void }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 4 }}>
+      <T v="title" style={{ flex: 1 }}>{title}</T>
+      <IconButton icon="x" size={38} onPress={onClose} accessibilityLabel="Close" />
+    </View>
+  );
+}
+
+/** ‹ value › stepper — big touch targets instead of a tiny native picker. */
+function Stepper({ label, value, onPrev, onNext, prevLabel, nextLabel }: { label: string; value: string; onPrev: () => void; onNext: () => void; prevLabel: string; nextLabel: string }) {
+  const p = usePalette();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <T v="section" style={{ width: 54 }}>{label}</T>
+      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', borderRadius: 14, backgroundColor: p.surface, padding: 4 }}>
+        <IconButton icon="chevronLeft" size={40} onPress={onPrev} accessibilityLabel={prevLabel} />
+        <T v="body" style={{ flex: 1, textAlign: 'center' }}>{value}</T>
+        <IconButton icon="chevronRight" size={40} onPress={onNext} accessibilityLabel={nextLabel} />
+      </View>
+    </View>
+  );
+}
+
+const DURATIONS = [
+  { value: '30', label: '30m' },
+  { value: '60', label: '1h' },
+  { value: '90', label: '1½h' },
+  { value: '120', label: '2h' },
+  { value: '180', label: '3h' },
+];
+
+export function NewEventSheet({ date, onClose }: { date?: string; onClose: () => void }) {
+  const p = usePalette();
+  const inputStyle = useInputStyle();
+  const calendars = useCalendars();
+  const writable = calendars.filter((c) => c.canCreate);
+  const { create } = useCalendarActions();
+
+  const initialDay = date ? parseDateOnly(date) : startOfDay(new Date());
+  const initialStart = (() => {
+    const next = nextQuarterHour(new Date());
+    // future day: default to 9:00; today: the next quarter hour
+    return sameDay(initialDay, next) ? next : addMinutes(initialDay, 9 * 60);
+  })();
+
+  const [title, setTitle] = useState('');
+  const [calendarId, setCalendarId] = useState(writable.find((c) => !c.hidden)?.id ?? writable[0]?.id ?? '');
+  const [allDay, setAllDay] = useState(false);
+  const [start, setStart] = useState(initialStart);
+  const [minutes, setMinutes] = useState(60);
+  const [days, setDays] = useState(1);
+  const [location, setLocation] = useState('');
+  const [notes, setNotes] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const end = allDay ? addDays(startOfDay(start), days) : addMinutes(start, minutes);
+  const ready = title.trim() !== '' && !!calendarId && !saving;
+
+  const save = async () => {
+    if (!ready) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await create({
+        calendarId,
+        summary: title.trim(),
+        allDay,
+        start: allDay ? startOfDay(start) : start,
+        end,
+        location: location.trim() || undefined,
+        description: notes.trim() || undefined,
+      });
+      onClose();
+    } catch (e) {
+      setError(errorText(e));
+      setSaving(false);
+    }
+  };
+
+  if (writable.length === 0) {
+    return (
+      <View style={{ gap: 12 }}>
+        <Header title="New event" onClose={onClose} />
+        <T v="body">No calendars you can add events to</T>
+        <T v="caption">
+          Add the Google Calendar integration in Home Assistant (Settings → Devices &amp; services → Add integration → Google Calendar) for each person, or create a Local Calendar. Then the calendars show up here.
+        </T>
+      </View>
+    );
+  }
+
+  return (
+    <View style={{ gap: 14 }}>
+      <Header title="New event" onClose={onClose} />
+      <TextInput value={title} onChangeText={setTitle} placeholder="Title" placeholderTextColor={p.placeholder} style={[inputStyle, { fontSize: 17 }]} autoFocus returnKeyType="done" />
+
+      <T v="section">Calendar</T>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {writable.map((c) => (
+          <Chip key={c.id} label={c.name} dot={c.color} active={calendarId === c.id} onPress={() => setCalendarId(c.id)} />
+        ))}
+      </View>
+
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <T v="body" style={{ flex: 1 }}>All day</T>
+        <Toggle value={allDay} onChange={setAllDay} />
+      </View>
+
+      <Stepper
+        label="Date"
+        value={`${relativeDay(start)} · ${start.toLocaleDateString([], { month: 'short', day: 'numeric' })}`}
+        onPrev={() => setStart((s) => addDays(s, -1))}
+        onNext={() => setStart((s) => addDays(s, 1))}
+        prevLabel="Previous day"
+        nextLabel="Next day"
+      />
+      {allDay ? (
+        <Stepper
+          label="Length"
+          value={days === 1 ? '1 day' : `${days} days · until ${fmtDay(addDays(start, days - 1))}`}
+          onPrev={() => setDays((d) => Math.max(1, d - 1))}
+          onNext={() => setDays((d) => Math.min(30, d + 1))}
+          prevLabel="Shorter"
+          nextLabel="Longer"
+        />
+      ) : (
+        <>
+          <Stepper label="Starts" value={fmtTime(start)} onPrev={() => setStart((s) => addMinutes(s, -15))} onNext={() => setStart((s) => addMinutes(s, 15))} prevLabel="15 minutes earlier" nextLabel="15 minutes later" />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <T v="section" style={{ width: 54 }}>Length</T>
+            <Segmented<string> style={{ flex: 1 }} value={String(minutes)} onChange={(v) => setMinutes(Number(v))} options={DURATIONS} />
+          </View>
+          <T v="caption">Ends {fmtTime(end)}{sameDay(start, end) ? '' : ` on ${fmtDay(end)}`}</T>
+        </>
+      )}
+
+      <TextInput value={location} onChangeText={setLocation} placeholder="Location (optional)" placeholderTextColor={p.placeholder} style={inputStyle} />
+      <TextInput
+        value={notes}
+        onChangeText={setNotes}
+        placeholder="Notes (optional)"
+        placeholderTextColor={p.placeholder}
+        multiline
+        style={[inputStyle, { minHeight: 70, paddingTop: 12, textAlignVertical: 'top' }]}
+      />
+      {error && <T v="caption" style={{ color: colors.red }}>{error}</T>}
+      <Button label={saving ? 'Adding…' : 'Add event'} kind="primary" icon="calendarPlus" loading={saving} disabled={!ready} onPress={save} />
+    </View>
+  );
+}
+
+export function EventSheet({ event, onClose }: { event: CalEvent; onClose: () => void }) {
+  const p = usePalette();
+  const calendars = useCalendars();
+  const cal = calendars.find((c) => c.id === event.calendarId);
+  const { remove } = useCalendarActions();
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const lastDay = addDays(event.end, event.allDay ? -1 : 0);
+  const when = event.allDay
+    ? sameDay(event.start, lastDay)
+      ? `${fmtDay(event.start)} · all day`
+      : `${fmtDay(event.start)} – ${fmtDay(lastDay)} · all day`
+    : sameDay(event.start, event.end)
+      ? `${fmtDay(event.start)} · ${fmtTime(event.start)} – ${fmtTime(event.end)}`
+      : `${fmtDay(event.start)} ${fmtTime(event.start)} – ${fmtDay(event.end)} ${fmtTime(event.end)}`;
+
+  const del = async () => {
+    if (!confirm) return setConfirm(true);
+    setBusy(true);
+    setError(null);
+    try {
+      await remove(event);
+      onClose();
+    } catch (e) {
+      setError(errorText(e));
+      setBusy(false);
+      setConfirm(false);
+    }
+  };
+
+  return (
+    <View style={{ gap: 14 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
+        <View style={{ width: 6, alignSelf: 'stretch', borderRadius: 3, backgroundColor: cal?.color ?? colors.blue }} />
+        <View style={{ flex: 1 }}>
+          <T v="title">{event.summary}</T>
+          <T v="caption" style={{ marginTop: 4, fontSize: 14 }}>{when}</T>
+        </View>
+        <IconButton icon="x" size={38} onPress={onClose} accessibilityLabel="Close" />
+      </View>
+      <View style={{ gap: 10, padding: 14, borderRadius: 16, backgroundColor: p.surfaceSoft }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: cal?.color ?? colors.blue }} />
+          <T v="body">{cal?.name ?? event.calendarId}</T>
+        </View>
+        {event.location && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Icon name="pin" size={16} color={p.iconDim} />
+            <T v="body" style={{ flex: 1 }}>{event.location}</T>
+          </View>
+        )}
+        {event.description && <T v="caption" style={{ fontSize: 14 }}>{event.description}</T>}
+      </View>
+      {error && <T v="caption" style={{ color: colors.red }}>{error}</T>}
+      {cal?.canDelete && event.uid ? (
+        <Button
+          label={busy ? 'Deleting…' : confirm ? (event.recurrenceId ? 'Tap again to delete this occurrence' : 'Tap again to delete') : 'Delete event'}
+          kind={confirm ? 'danger' : 'glass'}
+          icon="trash"
+          loading={busy}
+          onPress={del}
+        />
+      ) : (
+        <T v="caption">This calendar is read-only here.</T>
+      )}
+    </View>
+  );
+}

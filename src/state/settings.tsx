@@ -41,6 +41,10 @@ export interface Settings {
   garageAutoOpen: boolean;
   garageAutoClose: boolean;
   garageAutoMinAway: number; // minutes away before arriving opens the door
+  // Calendar
+  /** per calendar entity: display name (e.g. a person's name), color, and whether it's shown */
+  calendarPrefs: Record<string, { label?: string; color?: string; hidden?: boolean }>;
+  calendarWeekStart: 0 | 1;
 }
 
 export const defaultSettings: Settings = {
@@ -72,6 +76,8 @@ export const defaultSettings: Settings = {
   garageAutoOpen: true,
   garageAutoClose: true,
   garageAutoMinAway: 5,
+  calendarPrefs: {},
+  calendarWeekStart: 0,
 };
 
 /** unchanged since the rename so existing installs keep their settings */
