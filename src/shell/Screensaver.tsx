@@ -1,19 +1,28 @@
+import { Image, type ImageSource } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import type { HassEntity } from 'home-assistant-js-websocket';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AccessibilityInfo, Animated, Easing, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { T } from '@/components/controls';
 import { Icon, type IconName } from '@/components/Icon';
 import { nameOf, weatherLabel } from '@/ha/format';
 import { useAllEntities } from '@/ha/HomeAssistantProvider';
 import { useLayoutMetrics } from '@/layout/useLayoutMetrics';
-import { useSettings } from '@/state/settings';
+import { slideOrder } from '@/slideshow/sources';
+import { useSlideshow, type SlideItem } from '@/slideshow/useSlideshow';
+import { useSettings, type SlideshowSettings } from '@/state/settings';
 import { colors } from '@/theme';
 
 /* Anything (a doorbell pop-up, someone walking up to the hub) can wake the screen. */
 const wakeListeners = new Set<() => void>();
 export function requestWake() {
   wakeListeners.forEach((l) => l());
+}
+/* …and Settings can start it right away to preview it. */
+const sleepListeners = new Set<() => void>();
+export function requestSleep() {
+  sleepListeners.forEach((l) => l());
 }
 
 /** Dims to a clock + weather after the configured idle time. Any touch wakes it. */
@@ -46,6 +55,14 @@ export function useIdleScreensaver() {
       wakeListeners.delete(wake);
     };
   }, [wake]);
+
+  useEffect(() => {
+    const sleep = () => setAsleep(true);
+    sleepListeners.add(sleep);
+    return () => {
+      sleepListeners.delete(sleep);
+    };
+  }, []);
 
   return { asleep, poke, wake };
 }
@@ -110,11 +127,135 @@ function DoorChip({ door, compact }: { door: DoorStatus; compact: boolean }) {
   );
 }
 
+/* ---------- photo slideshow ---------- */
+
+function useReduceMotion() {
+  const [reduce, setReduce] = useState(false);
+  useEffect(() => {
+    AccessibilityInfo.isReduceMotionEnabled().then(setReduce).catch(() => {});
+    const sub = AccessibilityInfo.addEventListener?.('reduceMotionChanged', setReduce);
+    return () => sub?.remove();
+  }, []);
+  return reduce;
+}
+
+function PhotoLayer({
+  source,
+  fit,
+  zoomMs,
+  still,
+  onShown,
+  onError,
+}: {
+  source: ImageSource | number;
+  fit: 'cover' | 'contain';
+  zoomMs: number;
+  still: boolean;
+  onShown: () => void;
+  onError: () => void;
+}) {
+  const [opacity] = useState(() => new Animated.Value(0));
+  const [scale] = useState(() => new Animated.Value(1));
+  const native = Platform.OS !== 'web';
+  const onLoad = () => {
+    Animated.timing(opacity, { toValue: 1, duration: still ? 300 : 1400, easing: Easing.inOut(Easing.quad), useNativeDriver: native }).start(() => onShown());
+    // a slow drift (Ken Burns) keeps a still photo alive; skipped when reduce motion is on
+    if (!still) Animated.timing(scale, { toValue: 1.07, duration: zoomMs, easing: Easing.linear, useNativeDriver: native }).start();
+  };
+  return (
+    <Animated.View style={[StyleSheet.absoluteFill, { opacity, transform: [{ scale }] }]} accessible={false}>
+      {fit === 'contain' && (
+        // whole-photo mode: a blurred, darkened copy fills the bars instead of black
+        <>
+          <Image source={source} contentFit="cover" blurRadius={40} style={StyleSheet.absoluteFill} transition={0} />
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.35)' }]} />
+        </>
+      )}
+      <Image source={source} contentFit={fit} style={StyleSheet.absoluteFill} transition={0} onLoad={onLoad} onError={onError} />
+    </Animated.View>
+  );
+}
+
+function Slideshow({
+  items,
+  resolve,
+  cfg,
+}: {
+  items: SlideItem[];
+  resolve: (i: SlideItem) => Promise<ImageSource | number>;
+  cfg: SlideshowSettings;
+}) {
+  const still = useReduceMotion();
+  const [seed] = useState(() => Math.floor(Math.random() * 1e9));
+  const order = useMemo(() => slideOrder(items.length, cfg.shuffle, seed), [items.length, cfg.shuffle, seed]);
+  const [pos, setPos] = useState(0);
+  const [layers, setLayers] = useState<{ id: number; source: ImageSource | number }[]>([]);
+  const failures = useRef(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const intervalMs = Math.max(5, cfg.intervalSec) * 1000;
+
+  const advance = useCallback((delay: number) => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setPos((p) => p + 1), delay);
+  }, []);
+
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current);
+  }, []);
+
+  useEffect(() => {
+    if (!order.length) return;
+    let alive = true;
+    const item = items[order[pos % order.length]];
+    resolve(item)
+      .then((source) => {
+        if (alive) setLayers((ls) => [...ls.slice(-1), { id: pos, source }]);
+      })
+      .catch(() => {
+        failures.current += 1;
+        // give up quietly if nothing loads; otherwise skip the bad one
+        if (alive && failures.current < Math.min(order.length, 8)) advance(400);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [pos, order, items, resolve, advance]);
+
+  const shown = (id: number) => {
+    failures.current = 0;
+    setLayers((ls) => ls.filter((l) => l.id >= id));
+    if (order.length > 1) advance(intervalMs);
+  };
+  const failed = (id: number) => {
+    failures.current += 1;
+    setLayers((ls) => ls.filter((l) => l.id !== id));
+    if (failures.current < Math.min(order.length, 8)) advance(400);
+  };
+
+  return (
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000', overflow: 'hidden' }]} pointerEvents="none">
+      {layers.map((l) => (
+        <PhotoLayer
+          key={l.id}
+          source={l.source}
+          fit={cfg.fit}
+          still={still}
+          zoomMs={intervalMs + 2000}
+          onShown={() => shown(l.id)}
+          onError={() => failed(l.id)}
+        />
+      ))}
+    </View>
+  );
+}
+
 export function Screensaver({ visible, onWake }: { visible: boolean; onWake: () => void }) {
   const [fade] = useState(() => new Animated.Value(0));
   const [now, setNow] = useState(new Date());
   const entities = useAllEntities();
   const { isPhone, insets } = useLayoutMetrics();
+  const show = useSlideshow(visible);
+  const photos = show.status === 'ready';
   const list = Object.values(entities);
   const weather = list.find((e) => e.entity_id.startsWith('weather.'));
   // open / unlocked first so problems are what you see at a glance
@@ -132,6 +273,52 @@ export function Screensaver({ visible, onWake }: { visible: boolean; onWake: () 
 
   if (!visible) return null;
   const time = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M$/i, '');
+  const date = now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+  const temp = weather ? `${Math.round(Number(weather.attributes.temperature))}°` : null;
+
+  if (photos) {
+    // Photos: the picture is the star. Time, weather and doors sit small along the bottom over a scrim.
+    return (
+      <Animated.View style={[StyleSheet.absoluteFill, { opacity: fade }]}>
+        <Slideshow items={show.items} resolve={show.resolve} cfg={show.cfg} />
+        <Pressable style={StyleSheet.absoluteFill} onPress={onWake} accessibilityLabel={`Wake. ${time}, ${date}`} accessibilityRole="button">
+          {show.cfg.showClock && (
+            <>
+              <LinearGradient
+                pointerEvents="none"
+                colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.35)', 'rgba(0,0,0,0.7)']}
+                style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: isPhone ? 340 : 300 }}
+              />
+              <View
+                style={[
+                  styles.photoBar,
+                  isPhone && { flexDirection: 'column', alignItems: 'flex-start' },
+                  { paddingBottom: insets.bottom + (isPhone ? 24 : 32), paddingHorizontal: isPhone ? 24 : 40 },
+                ]}>
+                <View>
+                  <T media style={[styles.shadow, { fontSize: isPhone ? 72 : 88, fontWeight: '200', letterSpacing: -3 }]}>
+                    {time}
+                  </T>
+                  <T media v="title" style={styles.shadow}>
+                    {date}
+                    {temp ? `  ·  ${temp} ${weatherLabel(weather!.state)}` : ''}
+                  </T>
+                </View>
+                {doors.length > 0 && (
+                  <View style={[styles.doors, { justifyContent: isPhone ? 'flex-start' : 'flex-end', flexShrink: 1, maxWidth: isPhone ? undefined : 560 }]}>
+                    {doors.map((d) => (
+                      <DoorChip key={d.id} door={d} compact />
+                    ))}
+                  </View>
+                )}
+              </View>
+            </>
+          )}
+        </Pressable>
+      </Animated.View>
+    );
+  }
+
   return (
     <Animated.View style={[StyleSheet.absoluteFill, { opacity: fade }]}>
       <Pressable
@@ -145,12 +332,12 @@ export function Screensaver({ visible, onWake }: { visible: boolean; onWake: () 
             {time}
           </T>
           <T media v="title" style={{ opacity: 0.8 }}>
-            {now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}
+            {date}
           </T>
           {weather && (
             <View style={{ marginTop: 18, alignItems: 'center' }}>
               <T media style={{ fontSize: 40, fontWeight: '300' }}>
-                {Math.round(Number(weather.attributes.temperature))}°
+                {temp}
               </T>
               <T media v="caption">
                 {weatherLabel(weather.state)}
@@ -175,6 +362,8 @@ export function Screensaver({ visible, onWake }: { visible: boolean; onWake: () 
 const styles = StyleSheet.create({
   // a shade over the background; the interface itself is hidden while asleep
   wrap: { backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center' },
+  photoBar: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16 },
+  shadow: { textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 12, textShadowOffset: { width: 0, height: 1 } },
   doors: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, maxWidth: 760 },
   chip: {
     flexDirection: 'row',

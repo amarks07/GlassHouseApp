@@ -7,6 +7,42 @@ import type { GlassStyle, ThemeMode } from '@/theme';
 import { DEFAULT_COLUMNS, MAX_COLUMNS, MIN_COLUMNS } from '@/layout/engine';
 import { loadJSON, saveJSON } from './storage';
 
+export type SlideshowSource = 'device' | 'ha' | 'nas';
+
+export interface SlideshowSettings {
+  source: SlideshowSource;
+  /** photos added from this device (copied into app storage; data URLs on web) */
+  photos: string[];
+  /** Home Assistant media folder (media-source://…) — how a NAS mounted in HA is reached */
+  haFolder: string;
+  haFolderTitle: string;
+  /** direct NAS link: a WebDAV folder or a web directory listing */
+  nasUrl: string;
+  nasUser: string;
+  nasPassword: string;
+  includeSubfolders: boolean;
+  intervalSec: number;
+  shuffle: boolean;
+  fit: 'cover' | 'contain';
+  /** time, weather and door status over the photos */
+  showClock: boolean;
+}
+
+export const defaultSlideshow: SlideshowSettings = {
+  source: 'device',
+  photos: [],
+  haFolder: '',
+  haFolderTitle: '',
+  nasUrl: '',
+  nasUser: '',
+  nasPassword: '',
+  includeSubfolders: true,
+  intervalSec: 30,
+  shuffle: true,
+  fit: 'cover',
+  showClock: true,
+};
+
 export type Orientation = 'auto' | 'landscape' | 'portrait';
 
 export interface Settings {
@@ -29,6 +65,9 @@ export interface Settings {
   fullscreen: boolean;
   keepAwake: boolean;
   screensaverMinutes: number; // 0 = off
+  /** clock = shaded wallpaper with the time; photos = your own pictures as a slideshow */
+  screensaverStyle: 'clock' | 'photos';
+  slideshow: SlideshowSettings;
   orientation: Orientation;
   columns: number;
   // Touch
@@ -93,6 +132,8 @@ export const defaultSettings: Settings = {
   fullscreen: true,
   keepAwake: true,
   screensaverMinutes: 5,
+  screensaverStyle: 'clock',
+  slideshow: defaultSlideshow,
   orientation: 'auto',
   columns: DEFAULT_COLUMNS,
   longPressToEdit: true,
@@ -164,7 +205,11 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     // anything you've saved wins; anything you haven't comes from the device-appropriate defaults
     loadJSON(KEY, deviceDefaults()).then((s) => {
       const columns = Number.isFinite(s.columns) ? Math.round(s.columns) : DEFAULT_COLUMNS;
-      setSettings({ ...s, columns: Math.max(MIN_COLUMNS, Math.min(MAX_COLUMNS, columns)) });
+      setSettings({
+        ...s,
+        columns: Math.max(MIN_COLUMNS, Math.min(MAX_COLUMNS, columns)),
+        slideshow: { ...defaultSlideshow, ...s.slideshow },
+      });
       setLoaded(true);
     });
   }, []);

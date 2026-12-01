@@ -16,6 +16,7 @@ import { PageTitle, Screen } from '@/components/Screen';
 import { Divider } from '@/components/rows';
 import { Card, Row } from '@/components/SettingsKit';
 import { AlertsSection } from '@/settings/AlertsSection';
+import { SlideshowSection } from '@/settings/SlideshowSection';
 import { AppsSection } from '@/settings/AppsSection';
 import {
   geofenceSupported,
@@ -260,6 +261,7 @@ function DisplaySection() {
   const { settings, update } = useSettings();
   const { isPhone } = useLayoutMetrics();
   return (
+    <>
     <Card title="Display & app">
       <Row
         first
@@ -274,7 +276,7 @@ function DisplaySection() {
       />
       <Row
         title="Screensaver when idle"
-        hint="Dims to a clock and weather"
+        hint={settings.screensaverStyle === 'photos' ? 'Shows your photos as a slideshow' : 'Dims to a clock and weather'}
         right={
           <Segmented<string>
             style={{ width: 230 }}
@@ -289,6 +291,22 @@ function DisplaySection() {
           />
         }
       />
+      {settings.screensaverMinutes > 0 && (
+        <Row
+          title="Screensaver style"
+          right={
+            <Segmented<'clock' | 'photos'>
+              style={{ width: 200 }}
+              value={settings.screensaverStyle}
+              onChange={(v) => update({ screensaverStyle: v })}
+              options={[
+                { value: 'clock', label: 'Clock' },
+                { value: 'photos', label: 'Photos' },
+              ]}
+            />
+          }
+        />
+      )}
       {isPhone ? (
         <Row title="Orientation" hint="Phones stay upright. Turn the phone sideways while viewing a camera for a bigger picture." right={null} />
       ) : (
@@ -309,6 +327,8 @@ function DisplaySection() {
       />
       )}
     </Card>
+    {settings.screensaverMinutes > 0 && settings.screensaverStyle === 'photos' && <SlideshowSection />}
+    </>
   );
 }
 
