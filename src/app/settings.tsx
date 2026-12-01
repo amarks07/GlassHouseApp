@@ -319,7 +319,7 @@ function DisplaySection() {
         <Row
           stack
           title="Weather effects"
-          hint="Rain, snow, storms, clouds, fog, sun or stars moving behind the screensaver. Calmed to a still picture with reduce motion."
+          hint="Rain, snow or a thunderstorm (rain with an occasional soft flash) behind the screensaver when it's coming down outside. Calmed to a still picture with reduce motion."
           right={
             <View style={{ gap: 10 }}>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }} accessibilityRole="radiogroup" accessibilityLabel="Weather effects">
@@ -329,12 +329,7 @@ function DisplaySection() {
                     ['auto', 'Match the weather'],
                     ['rain', 'Rain'],
                     ['snow', 'Snow'],
-                    ['storm', 'Storm'],
-                    ['clouds', 'Clouds'],
-                    ['fog', 'Fog'],
-                    ['sun', 'Sun'],
-                    ['stars', 'Stars'],
-                    ['wind', 'Wind'],
+                    ['storm', 'Thunderstorm'],
                   ] as const
                 ).map(([v, label]) => (
                   <Chip key={v} label={label} active={settings.weatherFx === v} onPress={() => update({ weatherFx: v })} />

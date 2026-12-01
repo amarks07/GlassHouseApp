@@ -260,7 +260,8 @@ export function Screensaver({ visible, onWake }: { visible: boolean; onWake: () 
   const photos = show.status === 'ready';
   const list = Object.values(entities);
   const weather = list.find((e) => e.entity_id.startsWith('weather.'));
-  const fx = settings.weatherFx === 'off' ? null : settings.weatherFx === 'auto' ? fxForCondition(weather?.state) : settings.weatherFx;
+  // older saved choices (clouds, sun…) no longer exist: treat them as 'match the weather'
+  const fx = settings.weatherFx === 'off' ? null : settings.weatherFx === 'rain' || settings.weatherFx === 'snow' || settings.weatherFx === 'storm' ? settings.weatherFx : fxForCondition(weather?.state);
   // open / unlocked first so problems are what you see at a glance
   const doors = list
     .map(doorStatus)

@@ -70,8 +70,8 @@ export interface Settings {
   screensaverMinutes: number; // 0 = off
   /** clock = shaded wallpaper with the time; photos = your own pictures as a slideshow */
   screensaverStyle: 'clock' | 'photos';
-  /** animated weather behind the screensaver: off, match the current weather, or one effect */
-  weatherFx: 'off' | 'auto' | 'rain' | 'snow' | 'storm' | 'clouds' | 'fog' | 'sun' | 'stars' | 'wind';
+  /** animated precipitation behind the screensaver: off, match the current weather, or one effect */
+  weatherFx: 'off' | 'auto' | 'rain' | 'snow' | 'storm';
   slideshow: SlideshowSettings;
   orientation: Orientation;
   columns: number;
