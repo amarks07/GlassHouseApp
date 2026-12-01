@@ -4,7 +4,8 @@ import { Pressable, View } from 'react-native';
 import { Bubble, IconButton, T } from '@/components/controls';
 import { Enter } from '@/components/Enter';
 import { Glass } from '@/components/Glass';
-import { ClimateRow, CoverRow, Divider, LightRow, LockRow } from '@/components/rows';
+import { LightFaders } from '@/components/LightFaders';
+import { ClimateRow, CoverRow, LockRow } from '@/components/rows';
 import { PageTitle, Screen, SectionTitle } from '@/components/Screen';
 import { domainOf, isOn, nameOf } from '@/ha/format';
 import { useAllEntities, useAreas } from '@/ha/HomeAssistantProvider';
@@ -41,6 +42,7 @@ type Room = ReturnType<typeof useRooms>[number];
 
 function RoomDetail({ room, onBack }: { room: Room; onBack?: () => void }) {
   const sheets = useSheets();
+  const { isPhone } = useLayoutMetrics();
   const by = (d: string) => room.entities.filter((e) => domainOf(e.entity_id) === d && !Array.isArray(e.attributes.entity_id));
   const lightIds = room.lights.map((l) => l.entity_id);
   const cameras = by('camera');
@@ -64,13 +66,16 @@ function RoomDetail({ room, onBack }: { room: Room; onBack?: () => void }) {
             }>
             Lights
           </SectionTitle>
-          <Glass style={{ paddingHorizontal: 16, paddingVertical: 4 }}>
-            {room.lights.map((l, i) => (
-              <View key={l.entity_id}>
-                {i > 0 && <Divider />}
-                <LightRow entity={l} onPress={() => sheets.open({ kind: 'light', entityIds: lightIds, title: room.name, selected: l.entity_id })} />
-              </View>
-            ))}
+          <Glass style={{ padding: 12 }}>
+            <LightFaders
+              ids={lightIds}
+              lights={room.lights}
+              onSelect={(id) => sheets.open({ kind: 'light', entityIds: lightIds, title: room.name, selected: id })}
+              selectHint={() => 'Opens color and brightness controls'}
+              height={isPhone ? 190 : 230}
+              stretch={!isPhone}
+              bleed={12}
+            />
           </Glass>
         </>
       )}

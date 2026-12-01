@@ -1,49 +1,17 @@
 import type { HassEntity } from 'home-assistant-js-websocket';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
-import { brightnessPct, isOn, lightColor, lightSummary, nameOf, relativeTime, supportsBrightness } from '@/ha/format';
+import { nameOf, relativeTime } from '@/ha/format';
 import { useHass, useIsPending } from '@/ha/HomeAssistantProvider';
 import { usePalette } from '@/state/theme';
 import { colors } from '@/theme';
-import { Bubble, Button, IconButton, Slider, T, Toggle } from './controls';
+import { Bubble, Button, IconButton, T } from './controls';
 
 const rowStyle = { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingVertical: 8 } as const;
 
 export function Divider() {
   const p = usePalette();
   return <View style={{ height: 1, backgroundColor: p.divider }} />;
-}
-
-export function LightRow({ entity, onPress }: { entity: HassEntity; onPress?: () => void }) {
-  const { callService } = useHass();
-  const p = usePalette();
-  const pending = useIsPending(entity.entity_id);
-  const on = isOn(entity);
-  const id = entity.entity_id;
-  return (
-    <Pressable onPress={onPress} style={{ paddingVertical: 8, gap: 2 }}>
-      <View style={rowStyle}>
-        <Bubble size={36} icon="bulb" loading={pending} color={on ? lightColor(entity) : undefined} iconColor={on ? colors.warmIcon : undefined} />
-        <View style={{ flex: 1 }}>
-          <T v="body" numberOfLines={1}>{nameOf(entity)}</T>
-          <T v="caption" numberOfLines={1}>{lightSummary(entity)}</T>
-        </View>
-        <Toggle label={nameOf(entity)} value={on} onChange={(v) => callService('light', v ? 'turn_on' : 'turn_off', { entity_id: id })} />
-      </View>
-      {supportsBrightness(entity) && (
-        <Slider
-          value={brightnessPct(entity) / 100}
-          color={on ? lightColor(entity) : p.textFaint}
-          style={{ marginLeft: 48 }}
-          onCommit={(v) =>
-            v <= 0.01
-              ? callService('light', 'turn_off', { entity_id: id })
-              : callService('light', 'turn_on', { entity_id: id, brightness_pct: Math.round(v * 100) })
-          }
-        />
-      )}
-    </Pressable>
-  );
 }
 
 export function LockRow({ entity }: { entity: HassEntity }) {
