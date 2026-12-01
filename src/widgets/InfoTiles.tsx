@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, StyleSheet as RNStyleSheet, View } from 'react-native';
 
 import { Bubble, IconButton, Segmented, Spinner, T, Toggle, useHaptic } from '@/components/controls';
 import { Icon, type IconName } from '@/components/Icon';
@@ -86,7 +86,8 @@ type ForecastMode = 'none' | 'hourly' | 'daily' | 'both';
 function forecastFor(setting: WidgetProps['config']['forecast'], w: number, h: number): ForecastMode {
   if (setting && setting !== 'auto') {
     if (w === 1 && h === 1) return 'none';
-    if (setting === 'both' && !(w >= 4 && h >= 3) && !(w >= 2 && h >= 4)) return w >= 4 ? 'daily' : 'hourly';
+    // "Both" fits anything at least two columns wide (compact strips on small tiles)
+    if (setting === 'both' && w < 2) return 'hourly';
     return setting;
   }
   if (w >= 4 && h >= 3) return 'both';
@@ -99,15 +100,34 @@ const hourLabel = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: 
 const dayLabel = (iso: string, i: number) => (i === 0 ? 'Today' : new Date(iso).toLocaleDateString([], { weekday: 'short' }));
 
 /** One row of forecast columns: time/day, icon, temperature (and the low for days). */
-function ForecastStrip({ items, kind, max }: { items: ForecastItem[]; kind: ForecastType; max: number }) {
+function ForecastStrip({ items, kind, max, dense }: { items: ForecastItem[]; kind: ForecastType; max: number; dense?: boolean }) {
   const p = usePalette();
   const shown = items.slice(0, max);
-  if (!shown.length) return <View style={{ height: 56, alignItems: 'center', justifyContent: 'center' }}><Spinner /></View>;
+  if (!shown.length) return <View style={{ height: dense ? 34 : 56, alignItems: 'center', justifyContent: 'center' }}><Spinner /></View>;
+  const a11y = `${kind === 'hourly' ? 'Hourly' : 'Daily'} forecast: ${shown.map((f, i) => `${kind === 'hourly' ? hourLabel(f.datetime) : dayLabel(f.datetime, i)} ${Math.round(f.temperature)} degrees, ${weatherLabel(f.condition)}`).join('; ')}`;
+  if (dense) {
+    // two-line items (label, then icon + temp) so hourly and daily both fit in one row of height
+    return (
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 2 }} accessible accessibilityLabel={a11y}>
+        {shown.map((f, i) => (
+          <View key={f.datetime} style={{ flex: 1, alignItems: 'center' }}>
+            <T v="caption" numberOfLines={1} style={{ fontWeight: '600', fontSize: 11, lineHeight: 14 }}>
+              {kind === 'hourly' ? (i === 0 ? 'Now' : hourLabel(f.datetime)) : dayLabel(f.datetime, i)}
+            </T>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+              <Icon name={weatherIcon(f.condition)} size={15} color={p.icon} />
+              <T v="label" numberOfLines={1} style={{ fontSize: 13, lineHeight: 18 }}>{Math.round(f.temperature)}°</T>
+            </View>
+          </View>
+        ))}
+      </View>
+    );
+  }
   return (
     <View
       style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 4 }}
       accessible
-      accessibilityLabel={`${kind === 'hourly' ? 'Hourly' : 'Daily'} forecast: ${shown.map((f, i) => `${kind === 'hourly' ? hourLabel(f.datetime) : dayLabel(f.datetime, i)} ${Math.round(f.temperature)} degrees, ${weatherLabel(f.condition)}`).join('; ')}`}>
+      accessibilityLabel={a11y}>
       {shown.map((f, i) => (
         <View key={f.datetime} style={{ flex: 1, alignItems: 'center', gap: 3 }}>
           <T v="caption" numberOfLines={1} style={{ fontWeight: '600' }}>{kind === 'hourly' ? (i === 0 ? 'Now' : hourLabel(f.datetime)) : dayLabel(f.datetime, i)}</T>
@@ -176,6 +196,33 @@ export function WeatherTile({ config, w, h, editing }: WidgetProps) {
   }
 
   // one row tall: clock and now on the left, a forecast strip filling the rest on wide tiles
+  if (h === 1 && mode === 'both') {
+    // one row tall with hourly + daily: now on the left, two compact strips on the right
+    const n = Math.max(3, Math.min(7, w * 2 - 1 - (w >= 4 ? 2 : 0)));
+    return (
+      <TileShell editing={editing}>
+        <View style={[styles.row, { flex: 1, gap: 12 }]}>
+          {w >= 4 && (
+            <View>
+              <T style={{ fontSize: 34, fontWeight: '300', letterSpacing: -1.5 }}>{time}</T>
+              <T v="caption" numberOfLines={1}>{date}</T>
+            </View>
+          )}
+          <View style={{ alignItems: 'center', minWidth: 52 }} accessible accessibilityLabel={`${tempText}, ${cond}`}>
+            <Icon name={weatherIcon(e?.state ?? '')} size={22} color={p.icon} />
+            <T style={{ fontSize: 26, fontWeight: '300', lineHeight: 32 }}>{tempText}</T>
+            {sub ? <T v="caption" numberOfLines={1} style={{ fontSize: 11 }}>{hi !== undefined && lo !== undefined ? `${Math.round(hi)}°/${Math.round(lo)}°` : ''}</T> : null}
+          </View>
+          <View style={{ flex: 1, gap: 6, justifyContent: 'center' }}>
+            <ForecastStrip dense items={hourly} kind="hourly" max={n} />
+            <View style={{ height: RNStyleSheet.hairlineWidth, backgroundColor: p.border }} />
+            <ForecastStrip dense items={daily} kind="daily" max={n} />
+          </View>
+        </View>
+      </TileShell>
+    );
+  }
+
   if (h === 1) {
     const strip = mode === 'none' ? null : mode === 'hourly' ? { items: hourly, kind: 'hourly' as const } : { items: daily, kind: 'daily' as const };
     return (
@@ -219,9 +266,15 @@ export function WeatherTile({ config, w, h, editing }: WidgetProps) {
       <View style={styles.grow} />
       {mode !== 'none' && (
         <View style={{ gap: 12, marginTop: 10 }}>
-          {(mode === 'hourly' || mode === 'both') && <ForecastStrip items={hourly} kind="hourly" max={narrow ? 4 : Math.min(8, w * 2 - 1)} />}
+          {(mode === 'hourly' || mode === 'both') && (
+            <ForecastStrip dense={mode === 'both' && h < 3} items={hourly} kind="hourly" max={narrow ? 4 : Math.min(8, w * 2 - 1)} />
+          )}
           {(mode === 'daily' || mode === 'both') &&
-            (narrow && h >= 3 ? <ForecastList items={daily} max={Math.min(7, h * 2)} /> : <ForecastStrip items={daily} kind="daily" max={narrow ? 4 : 7} />)}
+            (narrow && h >= 3 ? (
+              <ForecastList items={daily} max={Math.min(7, h * 2)} />
+            ) : (
+              <ForecastStrip dense={mode === 'both' && h < 3} items={daily} kind="daily" max={narrow ? 4 : 7} />
+            ))}
         </View>
       )}
     </TileShell>

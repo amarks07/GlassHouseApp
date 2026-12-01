@@ -24,7 +24,14 @@ interface Props {
   /** lock the parent ScrollView while a tile is being dragged */
   onInteracting: (active: boolean) => void;
   /** "Organize it for me" preview: show this layout; tapping a tile toggles high priority */
-  organize?: { items: GridItem[]; priority: Set<string>; onToggle: (id: string) => void; onReorder: (id: string, targetId: string) => void };
+  organize?: {
+    items: GridItem[];
+    priority: Set<string>;
+    onToggle: (id: string) => void;
+    onReorder: (id: string, targetId: string) => void;
+    /** resizing a tile in the preview gives it that size; the layout re-flows around it */
+    onResize: (id: string, w: number, h: number) => void;
+  };
 }
 
 /**
@@ -33,7 +40,7 @@ interface Props {
  * resize, tap − to remove, tap the tile for its settings.
  */
 export function DashboardGrid({ bp, cols, cell, rowH, gap, editing: editMode, onEnterEdit, onInteracting, organize }: Props) {
-  // while previewing an organized layout nothing can be dragged; tiles only toggle priority
+  // while previewing an organized layout tiles toggle priority, drag to reorder and resize
   const editing = editMode && !organize;
   const { active, setLayout, removeWidget } = useDashboards();
   const { settings } = useSettings();
@@ -96,13 +103,20 @@ export function DashboardGrid({ bp, cols, cell, rowH, gap, editing: editMode, on
 
   const resizeTo = useCallback(
     (id: string, w: number, h: number) => {
+      if (organize) {
+        const it = organize.items.find((i) => i.id === id);
+        if (!it || (it.w === w && it.h === h)) return;
+        haptic('select');
+        organize.onResize(id, w, h);
+        return;
+      }
       const cur = previewRef.current ?? stored;
       const it = cur.find((i) => i.id === id);
       if (!it || (it.w === w && it.h === h)) return;
       haptic('select');
       update(resizeItem(cur, id, w, h, cols));
     },
-    [stored, cols, update, haptic],
+    [stored, cols, update, haptic, organize],
   );
 
   const end = useCallback(() => {
@@ -259,7 +273,7 @@ const GridTile = memo(function GridTile({
 
   const resize = usePanGesture({
     runOnJS: true,
-    enabled: editing,
+    enabled: editing || organizing,
     minDistance: 2,
     onBegin: () => {
       resizing.current = true;
@@ -269,7 +283,9 @@ const GridTile = memo(function GridTile({
       onBegin(item.id);
     },
     onUpdate: (e) => {
-      const w = Math.max(1, Math.min(cols - start.current.x, Math.round((start.current.w * px + e.translationX) / px)));
+      // in the organize preview the block re-centres as it grows, so only the grid width limits it
+      const maxW = organizing ? cols : cols - start.current.x;
+      const w = Math.max(1, Math.min(maxW, Math.round((start.current.w * px + e.translationX) / px)));
       const h = Math.max(1, Math.min(maxTileRows(cols), Math.round((start.current.h * py + e.translationY) / py)));
       onResize(item.id, w, h);
     },
@@ -323,6 +339,14 @@ const GridTile = memo(function GridTile({
             accessibilityLabel={`${config.title ?? WIDGETS[config.type]?.label ?? 'Widget'}${isPriority ? ', high priority' : ''}`}
             accessibilityHint={isPriority ? 'Double tap to make it normal size. Hold and drag to move it.' : 'Double tap to make it high priority and bigger. Hold and drag to move it.'}
             accessibilityState={{ selected: isPriority }}
+            accessibilityActions={[
+              { name: 'bigger', label: 'Make bigger' },
+              { name: 'smaller', label: 'Make smaller' },
+            ]}
+            onAccessibilityAction={(e) => {
+              const d = e.nativeEvent.actionName === 'bigger' ? 1 : -1;
+              onResize(item.id, Math.max(1, Math.min(cols, item.w + d)), Math.max(1, Math.min(maxTileRows(cols), item.h + d)));
+            }}
             style={[StyleSheet.absoluteFill, styles.organizeOverlay, isPriority && { borderColor: colors.blue, borderWidth: 3 }]}>
             {isPriority ? (
               <View style={[styles.priorityPill, { backgroundColor: colors.blueStrong }]}>
@@ -335,6 +359,13 @@ const GridTile = memo(function GridTile({
               </View>
             )}
           </Pressable>
+        </GestureDetector>
+      )}
+      {organizing && (
+        <GestureDetector gesture={resize}>
+          <View style={styles.handleHit} accessibilityLabel="Resize" accessibilityHint="Drag to change this widget's size">
+            <View style={[styles.handle, { borderColor: handleColor }]} />
+          </View>
         </GestureDetector>
       )}
       {editing && (

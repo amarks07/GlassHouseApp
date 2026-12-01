@@ -93,3 +93,17 @@ test('centred by where the tiles actually reach, even when they fill less than t
   const right = Math.max(...out.map((i) => i.x + i.w));
   assert.equal(left, 8 - right);
 });
+
+test('a size set by resizing in the preview wins over the preset', () => {
+  const ws = [
+    { id: 'a', type: 'light', size: { w: 4, h: 3 } },
+    { id: 'b', type: 'light' },
+    { id: 'c', type: 'app', size: { w: 99, h: 1 } },
+  ];
+  const out = organizeLayout(ws, 8);
+  const a = out.find((i) => i.id === 'a');
+  assert.equal(a.w, 4);
+  assert.equal(a.h, 3);
+  assert.equal(out.find((i) => i.id === 'c').w, 8); // clamped to the grid
+  assert.equal(out.find((i) => i.id === 'b').w, 2);
+});

@@ -224,7 +224,7 @@ export function TileSettingsSheet({ widgetId, onClose }: { widgetId: string; onC
               { value: 'none', label: 'Off' },
             ]}
           />
-          <T v="caption">Auto shows the next hours on 2×2, the week on wide or tall tiles, and both on big ones. Today is hourly; Week is the next 7 days. Bigger tiles show more.</T>
+          <T v="caption">Auto shows the next hours on 2×2, the week on wide or tall tiles, and both on big ones. Today is hourly; Week is the next 7 days; Both fits on anything 2 wide, even 2×1. Bigger tiles show more.</T>
         </>
       )}
       {config.type === 'light' && (

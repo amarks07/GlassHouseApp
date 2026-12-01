@@ -52,7 +52,7 @@ export default function HomeScreen() {
   const [interacting, setInteracting] = useState(false);
   const { updateWidget, setLayout } = useDashboards();
   // "Organize it for me": a proposed layout plus the widgets marked high priority
-  const [organized, setOrganized] = useState<{ priority: Set<string>; order: string[] } | null>(null);
+  const [organized, setOrganized] = useState<{ priority: Set<string>; order: string[]; sizes: Record<string, { w: number; h: number }> } | null>(null);
   // the screen height in grid rows, so the organized block can fill it evenly and sit in the middle
   const { height: screenH } = useWindowDimensions();
   const pitchY = rowH + gap;
@@ -63,7 +63,7 @@ export default function HomeScreen() {
     () =>
       organized
         ? organizeLayout(
-            Object.values(active.widgets).map((w) => ({ id: w.id, type: w.type, priority: organized.priority.has(w.id) })),
+            Object.values(active.widgets).map((w) => ({ id: w.id, type: w.type, priority: organized.priority.has(w.id), size: organized.sizes[w.id] })),
             cols,
             { order: organized.order, availableRows },
           )
@@ -73,7 +73,7 @@ export default function HomeScreen() {
   const startOrganize = () => {
     playEntry('rise');
     const widgets = Object.values(active.widgets).map((w) => ({ id: w.id, type: w.type, priority: !!w.priority }));
-    setOrganized({ priority: new Set(widgets.filter((w) => w.priority).map((w) => w.id)), order: defaultOrder(widgets) });
+    setOrganized({ priority: new Set(widgets.filter((w) => w.priority).map((w) => w.id)), order: defaultOrder(widgets), sizes: {} });
   };
   const togglePriority = (id: string) =>
     setOrganized((o) => {
@@ -82,13 +82,16 @@ export default function HomeScreen() {
       const on = !priority.has(id);
       if (on) priority.add(id);
       else priority.delete(id);
-      // a widget that becomes high priority moves up front
-      return { priority, order: on ? [id, ...o.order.filter((x) => x !== id)] : o.order };
+      // a widget that becomes high priority moves up front, and takes the preset size again
+      const { [id]: _drop, ...sizes } = o.sizes;
+      void _drop;
+      return { priority, order: on ? [id, ...o.order.filter((x) => x !== id)] : o.order, sizes };
     });
   // organized layouts sit in the middle of the screen vertically as well
   const centerVertically = !!organizeItems || (!!active.centered?.[bp] && !editing);
   const gridRows = useMemo(() => rows(organizeItems ?? layoutFor(active, bp, cols)), [organizeItems, active, bp, cols]);
   const centerOffset = centerVertically ? Math.max(0, (availableH - (gridRows * pitchY - gap)) / 2) : 0;
+  const resizeOrganized = (id: string, w: number, h: number) => setOrganized((o) => (o ? { ...o, sizes: { ...o.sizes, [id]: { w, h } } } : o));
   const reorderOrganized = (id: string, targetId: string) => setOrganized((o) => (o ? { ...o, order: reorder(o.order, id, targetId) } : o));
   const saveOrganized = () => {
     if (!organized || !organizeItems) return;
@@ -128,7 +131,7 @@ export default function HomeScreen() {
         <View style={{ flex: isPhone ? undefined : 1 }} accessibilityLiveRegion="polite">
           <T v="heading">Suggested layout · {breakpointLabel[bp]}</T>
           <T v="caption">
-            Tap a widget to make it high priority (bigger, up front); tap again to undo. Hold and drag to change the order.
+            Tap a widget to make it high priority (bigger, up front); tap again to undo. Hold and drag to change the order, or drag the corner handle to resize.
             {organized.priority.size ? ` ${organized.priority.size} high priority.` : ''}
           </T>
         </View>
@@ -209,7 +212,7 @@ export default function HomeScreen() {
             editing={editing}
             onEnterEdit={() => setEditing(true)}
             onInteracting={setInteracting}
-            organize={organizeItems && organized ? { items: organizeItems, priority: organized.priority, onToggle: togglePriority, onReorder: reorderOrganized } : undefined}
+            organize={organizeItems && organized ? { items: organizeItems, priority: organized.priority, onToggle: togglePriority, onReorder: reorderOrganized, onResize: resizeOrganized } : undefined}
           />
           </View>
         )}
