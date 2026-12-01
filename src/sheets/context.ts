@@ -3,12 +3,14 @@ import { createContext, useContext } from 'react';
 
 export type SheetSpec =
   | { kind: 'light'; entityIds: string[]; groupId?: string; title?: string; selected?: string }
-  | { kind: 'camera'; entityId: string }
+  | { kind: 'camera'; entityId: string; reason?: string; autoCloseSec?: number }
   | { kind: 'panel'; title: string; path: string; color?: string; icon?: string }
   | { kind: 'addWidget' }
   | { kind: 'tileSettings'; widgetId: string }
   | { kind: 'newEvent'; date?: string }
-  | { kind: 'event'; event: CalEvent };
+  | { kind: 'event'; event: CalEvent }
+  | { kind: 'alert'; title: string; message?: string; icon?: string; color?: string; autoCloseSec?: number }
+  | { kind: 'notifications' };
 
 export interface SheetsApi {
   open: (spec: SheetSpec) => void;

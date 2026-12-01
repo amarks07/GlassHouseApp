@@ -6,6 +6,7 @@ import { Button, Chip, IconButton, T } from '@/components/controls';
 import { Glass } from '@/components/Glass';
 import { domainOf } from '@/ha/format';
 import { useAllEntities, useHass } from '@/ha/HomeAssistantProvider';
+import { NotificationBell } from '@/alerts/NotificationBell';
 import { DashboardGrid } from '@/grid/DashboardGrid';
 import { breakpointLabel, useLayoutMetrics } from '@/layout/useLayoutMetrics';
 import { useSheets } from '@/sheets/context';
@@ -93,6 +94,7 @@ export default function HomeScreen() {
           ))}
         </View>
       )}
+      <NotificationBell />
       <IconButton icon="pencil" onPress={() => setEditing(true)} accessibilityLabel="Edit layout" />
     </View>
   );

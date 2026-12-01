@@ -1,6 +1,7 @@
 import { Dimensions } from 'react-native';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
+import type { AlertRule } from '@/alerts/rules';
 import type { GlassStyle, ThemeMode } from '@/theme';
 import { DEFAULT_COLUMNS, MAX_COLUMNS, MIN_COLUMNS } from '@/layout/engine';
 import { loadJSON, saveJSON } from './storage';
@@ -54,6 +55,20 @@ export interface Settings {
   hiddenTabs: string[];
   /** camera entity ids in the order shown on the Cameras tab; new cameras go at the end */
   cameraOrder: string[];
+  // Pop-ups & alerts (doorbell → camera, appliance finished → alert, …)
+  alertRules: AlertRule[];
+  // Presence chime (hub): chime when someone walks up and there's something unseen
+  presenceChime: boolean;
+  presenceSource: 'camera' | 'sensor';
+  presenceSensor: string;
+  presenceSensitivity: 'low' | 'medium' | 'high';
+  chimeForNotifications: boolean;
+  chimeForEvents: boolean;
+  chimeCooldownMin: number;
+  chimeVolume: number; // 0–1
+  quietHours: boolean;
+  quietStart: number; // hour 0–23
+  quietEnd: number;
 }
 
 export const defaultSettings: Settings = {
@@ -90,6 +105,18 @@ export const defaultSettings: Settings = {
   tabOrder: [],
   hiddenTabs: [],
   cameraOrder: [],
+  alertRules: [],
+  presenceChime: false,
+  presenceSource: 'camera',
+  presenceSensor: '',
+  presenceSensitivity: 'medium',
+  chimeForNotifications: true,
+  chimeForEvents: true,
+  chimeCooldownMin: 30,
+  chimeVolume: 0.7,
+  quietHours: true,
+  quietStart: 22,
+  quietEnd: 7,
 };
 
 /** unchanged since the rename so existing installs keep their settings */

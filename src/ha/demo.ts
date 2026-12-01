@@ -82,6 +82,10 @@ export function createDemoEntities(): HassEntities {
     entity('scene.away', 'scening', { friendly_name: 'Away', icon: 'home' }),
     entity('scene.bedtime', 'scening', { friendly_name: 'Bedtime', icon: 'moon' }),
     entity('alarm_control_panel.home', 'armed_home', { friendly_name: 'Alarm' }),
+    entity('event.front_doorbell', new Date(Date.now() - 5 * 3600e3).toISOString(), { friendly_name: 'Front Doorbell', device_class: 'doorbell', event_type: 'ring', event_types: ['ring'] }),
+    entity('binary_sensor.porch_motion', 'off', { friendly_name: 'Porch Motion', device_class: 'motion' }),
+    entity('binary_sensor.hallway_presence', 'off', { friendly_name: 'Hallway Presence', device_class: 'occupancy' }),
+    entity('sensor.washer_status', 'running', { friendly_name: 'Washer', options: ['idle', 'running', 'rinsing', 'complete'] }),
     entity('sensor.indoor_temperature', '68', { friendly_name: 'Inside', unit_of_measurement: '°F', device_class: 'temperature' }),
   ];
   return Object.fromEntries(list.map((e) => [e.entity_id, e]));

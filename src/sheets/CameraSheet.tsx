@@ -9,7 +9,7 @@ import { CameraFeed, FeedShade, LiveBadge } from '@/widgets/CameraFeed';
 
 export const CAMERA_ASPECT_RATIO = 16 / 9;
 
-export function CameraSheet({ entityId, onClose }: { entityId: string; onClose: () => void }) {
+export function CameraSheet({ entityId, reason, onClose }: { entityId: string; reason?: string; onClose: () => void }) {
   const [current, setCurrent] = useState(entityId);
   const e = useEntity(current);
   const all = useAllEntities();
@@ -19,12 +19,12 @@ export function CameraSheet({ entityId, onClose }: { entityId: string; onClose: 
     <View style={{ flex: 1, backgroundColor: '#111' }}>
       <CameraFeed entity={e} live refreshMs={1500} contentFit="contain" />
       <FeedShade />
-      <View style={{ position: 'absolute', top: 16, left: 16, right: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <View style={{ position: 'absolute', top: 52, left: 16, right: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <View style={{ flex: 1 }}>
-          <T v="title" numberOfLines={1}>{nameOf(e, current)}</T>
-          <T v="caption">{e?.state === 'unavailable' ? 'Unavailable' : 'Live view'}</T>
+          <T v="title" media numberOfLines={1}>{nameOf(e, current)}</T>
+          <T v="caption" media>{e?.state === 'unavailable' ? 'Unavailable' : reason ? `${reason} · live view` : 'Live view'}</T>
         </View>
-        <IconButton icon="x" size={38} onPress={onClose} accessibilityLabel="Close" />
+        <IconButton icon="x" size={44} onPress={onClose} accessibilityLabel="Close camera" />
       </View>
       <LiveBadge />
       {cameras.length > 1 && (

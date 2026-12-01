@@ -9,6 +9,7 @@ import { usePalette } from '@/state/theme';
 import { setCameraOpen, SheetsContext, type SheetSpec } from './context';
 import { LightSheet } from './LightSheet';
 import { PanelSheet } from './PanelSheet';
+import { AlertSheet, NotificationsSheet } from '@/alerts/AlertSheets';
 import { EventSheet, NewEventSheet } from '@/calendar/CalendarSheets';
 import { AddWidgetSheet, TileSettingsSheet } from './WidgetSheets';
 
@@ -68,6 +69,14 @@ export function SheetHost({ children }: { children: ReactNode }) {
     },
   });
 
+  // pop-ups from alerts can close themselves (e.g. the doorbell camera after 60 s)
+  const autoClose = spec && 'autoCloseSec' in spec ? (spec.autoCloseSec ?? 0) : 0;
+  useEffect(() => {
+    if (!autoClose) return;
+    const t = setTimeout(close, autoClose * 1000);
+    return () => clearTimeout(t);
+  }, [spec, autoClose, close]);
+
   const api = useMemo(() => ({ open, close }), [open, close]);
   const isFlexibleSheet = isPanel || isCamera;
 
@@ -78,7 +87,7 @@ export function SheetHost({ children }: { children: ReactNode }) {
         content = <LightSheet {...spec} isPhone={isPhone} width={width} onClose={close} />;
         break;
       case 'camera':
-        content = <CameraSheet entityId={spec.entityId} onClose={close} />;
+        content = <CameraSheet entityId={spec.entityId} reason={spec.reason} onClose={close} />;
         break;
       case 'panel':
         content = <PanelSheet {...spec} onClose={close} />;
@@ -94,6 +103,12 @@ export function SheetHost({ children }: { children: ReactNode }) {
         break;
       case 'event':
         content = <EventSheet event={spec.event} onClose={close} />;
+        break;
+      case 'alert':
+        content = <AlertSheet {...spec} onClose={close} />;
+        break;
+      case 'notifications':
+        content = <NotificationsSheet onClose={close} />;
         break;
     }
   }

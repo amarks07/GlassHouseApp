@@ -1,0 +1,42 @@
+import type { ReactNode } from 'react';
+import { View } from 'react-native';
+
+import { T } from './controls';
+import { Glass } from './Glass';
+import { Divider } from './rows';
+
+/* Building blocks shared by the Settings sections. */
+
+export function Card({ title, children }: { title?: string; children: ReactNode }) {
+  return (
+    <Glass radius={26} style={{ padding: 20, marginBottom: 16 }}>
+      {title && <T v="heading" style={{ marginBottom: 12 }}>{title}</T>}
+      {children}
+    </Glass>
+  );
+}
+
+export function Row({ title, hint, right, first, stack }: { title: string; hint?: string; right: ReactNode; first?: boolean; stack?: boolean }) {
+  const text = (
+    <View style={{ flex: stack ? undefined : 1 }}>
+      <T v="body">{title}</T>
+      {hint && <T v="caption" style={{ marginTop: 2 }}>{hint}</T>}
+    </View>
+  );
+  return (
+    <>
+      {!first && <Divider />}
+      {stack ? (
+        <View style={{ gap: 10, paddingVertical: 12 }}>
+          {text}
+          {right}
+        </View>
+      ) : (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 60, paddingVertical: 10 }}>
+          {text}
+          {right}
+        </View>
+      )}
+    </>
+  );
+}

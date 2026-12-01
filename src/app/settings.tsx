@@ -11,8 +11,10 @@ import { PresetGradient } from '@/components/Background';
 import { Button, IconButton, Segmented, Slider, Spinner, T, Toggle } from '@/components/controls';
 import { Glass } from '@/components/Glass';
 import { Icon, type IconName } from '@/components/Icon';
-import { Divider } from '@/components/rows';
 import { PageTitle, Screen } from '@/components/Screen';
+import { Divider } from '@/components/rows';
+import { Card, Row } from '@/components/SettingsKit';
+import { AlertsSection } from '@/settings/AlertsSection';
 import {
   geofenceSupported,
   hasGeofencePermission,
@@ -32,10 +34,11 @@ import { useSettings, type Orientation } from '@/state/settings';
 import { usePalette } from '@/state/theme';
 import { backgroundPresets, colors, type GlassStyle, type ThemeMode } from '@/theme';
 
-type SectionId = 'ha' | 'garage' | 'calendar' | 'tabs' | 'appearance' | 'display' | 'touch' | 'dashboards' | 'about';
+type SectionId = 'ha' | 'alerts' | 'garage' | 'calendar' | 'tabs' | 'appearance' | 'display' | 'touch' | 'dashboards' | 'about';
 
 const SECTIONS: { id: SectionId; label: string; icon: IconName; hint: string }[] = [
   { id: 'ha', label: 'Home Assistant', icon: 'home', hint: 'Server and access token' },
+  { id: 'alerts', label: 'Pop-ups & chimes', icon: 'bell', hint: 'Doorbell camera, appliance alerts, welcome chime' },
   { id: 'garage', label: 'Garage automation', icon: 'garage', hint: 'Open and close by location' },
   { id: 'calendar', label: 'Calendars', icon: 'calendar', hint: 'Names, colors and who is who' },
   { id: 'tabs', label: 'Tabs', icon: 'tabs', hint: 'Choose and order the tabs' },
@@ -43,44 +46,10 @@ const SECTIONS: { id: SectionId; label: string; icon: IconName; hint: string }[]
   { id: 'display', label: 'Display & app', icon: 'expand', hint: 'Fullscreen, keep awake, screensaver' },
   { id: 'touch', label: 'Touch & gestures', icon: 'zap', hint: 'Editing, haptics, swipes' },
   { id: 'dashboards', label: 'Dashboards & layout', icon: 'grid', hint: 'Pages and saved layouts' },
-  { id: 'about', label: 'About', icon: 'bell', hint: 'Version and source' },
+  { id: 'about', label: 'About', icon: 'sparkles', hint: 'Version and source' },
 ];
 
 /* ---------- building blocks ---------- */
-
-function Card({ title, children }: { title?: string; children: ReactNode }) {
-  return (
-    <Glass radius={26} style={{ padding: 20, marginBottom: 16 }}>
-      {title && <T v="heading" style={{ marginBottom: 12 }}>{title}</T>}
-      {children}
-    </Glass>
-  );
-}
-
-function Row({ title, hint, right, first, stack }: { title: string; hint?: string; right: ReactNode; first?: boolean; stack?: boolean }) {
-  const text = (
-    <View style={{ flex: stack ? undefined : 1 }}>
-      <T v="body">{title}</T>
-      {hint && <T v="caption" style={{ marginTop: 2 }}>{hint}</T>}
-    </View>
-  );
-  return (
-    <>
-      {!first && <Divider />}
-      {stack ? (
-        <View style={{ gap: 10, paddingVertical: 12 }}>
-          {text}
-          {right}
-        </View>
-      ) : (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 60, paddingVertical: 10 }}>
-          {text}
-          {right}
-        </View>
-      )}
-    </>
-  );
-}
 
 /* ---------- sections ---------- */
 
@@ -770,6 +739,7 @@ function TabsSection() {
 
 const CONTENT: Record<SectionId, () => ReactNode> = {
   ha: HomeAssistantSection,
+  alerts: AlertsSection,
   garage: GarageSection,
   calendar: CalendarSection,
   tabs: TabsSection,

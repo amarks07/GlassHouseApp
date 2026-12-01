@@ -10,6 +10,7 @@ import {
   View,
   type LayoutChangeEvent,
   type StyleProp,
+  type TextProps,
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
@@ -63,6 +64,7 @@ export function T({
   media,
   style,
   numberOfLines,
+  ...a11y
 }: {
   children: ReactNode;
   v?: Variant;
@@ -70,7 +72,7 @@ export function T({
   media?: boolean;
   style?: StyleProp<TextStyle>;
   numberOfLines?: number;
-}) {
+} & Pick<TextProps, 'accessibilityRole' | 'accessibilityLiveRegion' | 'accessibilityLabel' | 'maxFontSizeMultiplier'>) {
   const p = usePalette();
   const dim = v === 'caption' || v === 'section';
   const color = media
@@ -87,7 +89,14 @@ export function T({
           ? p.textDim
           : p.text;
   return (
-    <Text numberOfLines={numberOfLines} style={[variants[v], { color }, style]}>
+    <Text
+      numberOfLines={numberOfLines}
+      // titles are headings for screen readers; big display text shouldn't scale past the layout
+      accessibilityRole={a11y.accessibilityRole ?? (v === 'hero' || v === 'title' ? 'header' : undefined)}
+      maxFontSizeMultiplier={a11y.maxFontSizeMultiplier ?? (v === 'hero' ? 1.4 : 2)}
+      accessibilityLiveRegion={a11y.accessibilityLiveRegion}
+      accessibilityLabel={a11y.accessibilityLabel}
+      style={[variants[v], { color }, style]}>
       {children}
     </Text>
   );

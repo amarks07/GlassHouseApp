@@ -43,6 +43,8 @@ interface HaContextValue {
   callService: (domain: string, service: string, data?: Record<string, unknown>) => Promise<void>;
   /** raw websocket command (throws in demo mode / when not connected) */
   sendMessage: <T = unknown>(msg: Record<string, unknown>) => Promise<T>;
+  /** subscribe to a websocket feed; returns an unsubscribe function (no-op in demo mode) */
+  subscribeMessage: <T = unknown>(onMessage: (msg: T) => void, msg: Record<string, unknown>) => Promise<() => void>;
   /** authenticated GET against the REST API, e.g. "/api/calendars" */
   apiGet: <T = unknown>(path: string) => Promise<T>;
   /** HLS URL for a camera, or null in demo mode / when unsupported. */
@@ -198,6 +200,20 @@ export function HomeAssistantProvider({ children }: { children: ReactNode }) {
     return connRef.current.sendMessagePromise<T>(msg as never);
   }, [useDemo]);
 
+  const subscribeMessage = useCallback(
+    async <T,>(onMessage: (msg: T) => void, msg: Record<string, unknown>) => {
+      const c = connRef.current;
+      if (useDemo || !c) return () => {};
+      const unsub = await c.subscribeMessage<T>(onMessage, msg as never);
+      return () => {
+        unsub().catch(() => {});
+      };
+    },
+    // re-created when the connection changes so subscribers resubscribe
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [useDemo, conn.key, conn.status],
+  );
+
   const apiGet = useCallback(
     async <T,>(path: string): Promise<T> => {
       if (useDemo || !haUrl) throw new Error('Not connected to Home Assistant');
@@ -235,8 +251,8 @@ export function HomeAssistantProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ store, status, error, haUrl, token, reconnect, callService, sendMessage, apiGet, getCameraStream, cameraSnapshotUrl }),
-    [store, status, error, haUrl, token, reconnect, callService, sendMessage, apiGet, getCameraStream, cameraSnapshotUrl],
+    () => ({ store, status, error, haUrl, token, reconnect, callService, sendMessage, subscribeMessage, apiGet, getCameraStream, cameraSnapshotUrl }),
+    [store, status, error, haUrl, token, reconnect, callService, sendMessage, subscribeMessage, apiGet, getCameraStream, cameraSnapshotUrl],
   );
   return <HaContext.Provider value={value}>{children}</HaContext.Provider>;
 }

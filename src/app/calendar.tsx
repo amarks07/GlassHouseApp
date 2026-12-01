@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 
+import { markCalendarSeen } from '@/alerts/seen';
 import { addDays, dayKey, eventsByDay, monthGrid, sameDay, startOfDay, type CalEvent } from '@/calendar/dates';
 import { fmtTime, relativeDay } from '@/calendar/CalendarSheets';
 import { useCalendarEvents, useCalendars, type CalendarInfo } from '@/calendar/useCalendar';
@@ -165,6 +166,8 @@ export default function CalendarScreen() {
   const calendars = useCalendars();
   const [today] = useState(() => startOfDay(new Date()));
   const [selected, setSelected] = useState(today);
+  // opening the calendar counts as having seen today's events (for the welcome chime)
+  useEffect(() => markCalendarSeen(), []);
   const [month, setMonth] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
 
   const visible = calendars.filter((c) => !c.hidden);

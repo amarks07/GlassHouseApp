@@ -10,6 +10,12 @@ import { useLayoutMetrics } from '@/layout/useLayoutMetrics';
 import { useSettings } from '@/state/settings';
 import { colors } from '@/theme';
 
+/* Anything (a doorbell pop-up, someone walking up to the hub) can wake the screen. */
+const wakeListeners = new Set<() => void>();
+export function requestWake() {
+  wakeListeners.forEach((l) => l());
+}
+
 /** Dims to a clock + weather after the configured idle time. Any touch wakes it. */
 export function useIdleScreensaver() {
   const { settings } = useSettings();
@@ -33,6 +39,13 @@ export function useIdleScreensaver() {
     setAsleep(false);
     poke();
   }, [poke]);
+
+  useEffect(() => {
+    wakeListeners.add(wake);
+    return () => {
+      wakeListeners.delete(wake);
+    };
+  }, [wake]);
 
   return { asleep, poke, wake };
 }

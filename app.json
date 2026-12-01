@@ -72,6 +72,15 @@
           "locationAlwaysAndWhenInUsePermission": "Glass House uses your location in the background to open and close your garage door when you arrive or leave home.",
           "locationWhenInUsePermission": "Glass House uses your location to set your home position for garage automation."
         }
+      ],
+      "expo-audio",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Glass House can use this tablet's front camera to notice when someone walks up, so it can chime about unread notifications. Frames are analyzed on the device and never saved or sent.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
       ]
     ],
     "experiments": {

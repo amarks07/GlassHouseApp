@@ -11,6 +11,8 @@ import { HomeAssistantProvider } from '@/ha/HomeAssistantProvider';
 import { AppShell } from '@/shell/AppShell';
 import { Screensaver, useIdleScreensaver } from '@/shell/Screensaver';
 import { SystemEffects } from '@/shell/SystemEffects';
+import { AlertsEngine, PresenceEngine } from '@/alerts/engines';
+import { NotificationsFeed } from '@/alerts/seen';
 import { Onboarding } from '@/shell/Onboarding';
 import { SheetHost } from '@/sheets/SheetHost';
 import { DashboardsProvider } from '@/state/dashboards';
@@ -45,7 +47,10 @@ function Root() {
           <>
             <SheetHost>
               <AppShell />
+              <AlertsEngine />
+              <PresenceEngine />
             </SheetHost>
+            <NotificationsFeed />
             <Screensaver visible={asleep} onWake={wake} />
           </>
         ) : (
