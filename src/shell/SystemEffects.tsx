@@ -22,18 +22,18 @@ export function SystemEffects() {
   // light-coloured bar icons on the dark theme, dark icons on the light theme
   const barStyle = usePalette().scheme === 'light' ? 'dark' : 'light';
 
-  // Phones stay upright, except while a camera is open full-screen (turn it sideways for a bigger picture).
-  // Tablets and wall displays follow the orientation setting.
+  // A camera opens full screen in landscape on every device. Otherwise phones stay upright and
+  // tablets / wall displays follow the orientation setting.
   const { isPhone } = useLayoutMetrics();
   const cameraOpen = useSyncExternalStore(cameraOpenStore.subscribe, cameraOpenStore.get, cameraOpenStore.get);
   useEffect(() => {
     if (!loaded || Platform.OS === 'web') return;
     const O = ScreenOrientation.OrientationLock;
-    const lock = isPhone
-      ? cameraOpen
-        ? null
-        : O.PORTRAIT_UP
-      : settings.orientation === 'landscape'
+    const lock = cameraOpen
+      ? O.LANDSCAPE
+      : isPhone
+        ? O.PORTRAIT_UP
+        : settings.orientation === 'landscape'
         ? O.LANDSCAPE
         : settings.orientation === 'portrait'
           ? O.PORTRAIT_UP

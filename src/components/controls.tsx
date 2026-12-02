@@ -22,6 +22,7 @@ import { GestureDetector, useExclusiveGestures, usePanGesture, useTapGesture } f
 import { useSettings } from '@/state/settings';
 import { usePalette } from '@/state/theme';
 import { colors } from '@/theme';
+import { Enter } from './Enter';
 import { Icon, type IconName } from './Icon';
 
 /* ---------- haptics ---------- */
@@ -394,32 +395,51 @@ export function Chip({
   onPress,
   dot,
   icon,
+  index = 0,
 }: {
   label: string;
   active?: boolean;
   onPress?: () => void;
   dot?: string;
   icon?: IconName;
+  /** position in its row, so a row of chips cascades in */
+  index?: number;
 }) {
   const haptic = useHaptic();
   const p = usePalette();
+  // selecting fades the fill instead of snapping
+  const [t] = useState(() => new Animated.Value(active ? 1 : 0));
+  useEffect(() => {
+    Animated.timing(t, { toValue: active ? 1 : 0, duration: 200, easing: Easing.out(Easing.quad), useNativeDriver: false }).start();
+  }, [active, t]);
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ selected: !!active }}
-      aria-pressed={!!active}
-      hitSlop={{ top: 2, bottom: 2 }}
-      onPress={() => {
-        haptic('select');
-        onPress?.();
-      }}
-      style={[styles.chip, { backgroundColor: active ? p.selected : p.surface, borderColor: active ? p.selected : p.border }]}>
-      {dot && <View style={[styles.dot, { backgroundColor: dot }]} />}
-      {icon && <Icon name={icon} size={16} color={active ? p.onSelected : p.icon} />}
-      <Text style={[variants.label, { color: active ? p.onSelected : p.text }]}>{label}</Text>
-    </Pressable>
+    // every chip animates in with its page (and out when the page or its list changes)
+    <Enter index={Math.min(index, 8)}>
+      <AnimatedPressable
+        accessibilityRole="button"
+        accessibilityState={{ selected: !!active }}
+        aria-pressed={!!active}
+        hitSlop={{ top: 2, bottom: 2 }}
+        onPress={() => {
+          haptic('select');
+          onPress?.();
+        }}
+        style={[
+          styles.chip,
+          {
+            backgroundColor: t.interpolate({ inputRange: [0, 1], outputRange: [p.surface, p.selected] }),
+            borderColor: t.interpolate({ inputRange: [0, 1], outputRange: [p.border, p.selected] }),
+          },
+        ]}>
+        {dot && <View style={[styles.dot, { backgroundColor: dot }]} />}
+        {icon && <Icon name={icon} size={16} color={active ? p.onSelected : p.icon} />}
+        <Text style={[variants.label, { color: active ? p.onSelected : p.text }]}>{label}</Text>
+      </AnimatedPressable>
+    </Enter>
   );
 }
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 export function Segmented<V extends string>({
   options,

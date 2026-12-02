@@ -154,7 +154,7 @@ function Agenda({ from, byDay, calById, onOpen, onAdd }: { from: Date; byDay: Ma
                 <IconButton icon="plus" size={34} onPress={() => onAdd(d)} accessibilityLabel={`Add event on ${d.toDateString()}`} />
               </View>
               {evs.length === 0 && <T v="caption" style={{ paddingVertical: 6 }}>Nothing scheduled</T>}
-              <Presence items={evs} keyOf={eventKey}>
+              <Presence items={evs} keyOf={eventKey} appearOnMount stagger={55} delay={140 + i * 40}>
                 {(e, j) => (
                   <View style={{ borderTopWidth: j > 0 ? 1 : 0, borderTopColor: p.divider }}>
                     <EventRow e={e} cal={calById.get(e.calendarId)} onPress={() => onOpen(e)} />
@@ -204,8 +204,8 @@ export default function CalendarScreen() {
 
   const chips = calendars.length > 1 && (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-      {calendars.map((c) => (
-        <Chip key={c.id} label={c.name} dot={c.hidden ? undefined : c.color} active={!c.hidden} onPress={() => toggleCal(c)} />
+      {calendars.map((c, ci) => (
+        <Chip key={c.id} index={ci + 1} label={c.name} dot={c.hidden ? undefined : c.color} active={!c.hidden} onPress={() => toggleCal(c)} />
       ))}
     </ScrollView>
   );

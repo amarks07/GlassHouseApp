@@ -4,7 +4,7 @@ import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 
 import { Glass } from '@/components/Glass';
 import { useLayoutMetrics } from '@/layout/useLayoutMetrics';
-import { CAMERA_ASPECT_RATIO, CameraSheet } from './CameraSheet';
+import { CameraSheet } from './CameraSheet';
 import { usePalette } from '@/state/theme';
 import { setCameraOpen, SheetsContext, type SheetSpec } from './context';
 import { RoomsEditorSheet } from './RoomsEditorSheet';
@@ -136,8 +136,9 @@ export function SheetHost({ children }: { children: ReactNode }) {
   }
 
   const sheetMaxH = isPhone ? height - insets.top - 24 : height - 64;
-  const cameraWidth = Math.min(width * 0.9, height * 0.9 * CAMERA_ASPECT_RATIO);
-  const cameraHeight = cameraWidth / CAMERA_ASPECT_RATIO;
+  // a camera opens full screen (and the device turns it landscape — see SystemEffects)
+  const cameraWidth = width;
+  const cameraHeight = height;
   const sheetWidth = isCamera ? cameraWidth : isPhone ? width : Math.min(isPanel ? 1180 : spec?.kind === 'light' || spec?.kind === 'rooms' ? 940 : 620, width - 64);
   const translateY = isBottomSheet
     ? Animated.add(anim.interpolate({ inputRange: [0, 1], outputRange: [height, 0] }), dragY)
@@ -156,17 +157,15 @@ export function SheetHost({ children }: { children: ReactNode }) {
             <Animated.View
               style={{
                 width: sheetWidth,
-                maxWidth: isCamera ? width * 0.9 : undefined,
                 // tall popups scroll inside the screen instead of running off it
-                maxHeight: isCamera ? height * 0.9 : sheetMaxH,
+                maxHeight: isCamera ? undefined : sheetMaxH,
                 height: isCamera ? cameraHeight : isPanel ? sheetMaxH : undefined,
-                aspectRatio: isCamera ? CAMERA_ASPECT_RATIO : undefined,
                 opacity: isBottomSheet ? 1 : anim,
                 transform: [{ translateY }, { scale }],
               }}>
               <Glass
                 elevated
-                radius={isCamera ? 24 : isPhone ? 0 : 34}
+                radius={isCamera ? 0 : isPhone ? 0 : 34}
                 style={[
                   isFlexibleSheet ? { flex: 1 } : { maxHeight: sheetMaxH },
                   isBottomSheet && { borderTopLeftRadius: 34, borderTopRightRadius: 34, borderBottomWidth: 0 },

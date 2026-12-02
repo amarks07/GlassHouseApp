@@ -48,7 +48,7 @@ export default function SecurityScreen() {
     <>
       <Enter index={0}>
       <Glass radius={26} style={{ padding: 20, flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-        <Bubble size={58} icon="shield" color={secure ? 'rgba(52,199,89,0.9)' : 'rgba(255,159,10,0.95)'} />
+        <Bubble size={58} icon="shield" color={secure ? undefined : 'rgba(255,159,10,0.95)'} />
         <View style={{ flex: 1 }}>
           <T v="title">{secure ? 'Home is secure' : 'Needs attention'}</T>
           <T v="caption" style={{ fontSize: 13.5 }}>{status}</T>

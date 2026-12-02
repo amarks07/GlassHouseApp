@@ -10,7 +10,7 @@ import type { GroupButton } from '@/state/dashboards';
 import { usePalette } from '@/state/theme';
 import { colors } from '@/theme';
 import { buttonCommand, buttonIsOn, needsHold } from './groupActions';
-import { LockButton, lockLabel } from './LockButton';
+import { LockButton, lockLabel, UNLOCK_HOLD_MS, useLockAction } from './LockButton';
 import { TileShell, type WidgetProps } from './TileShell';
 
 /** A sensible icon for an entity when the button doesn't set one. */
@@ -50,17 +50,37 @@ function GroupLockView({ button, width }: { button: GroupButton; width: string }
   const p = usePalette();
   const [hint, setHint] = useState<string | null>(null);
   const label = button.label?.trim() || nameOf(entity, button.entityId ?? '');
+  const action = useLockAction(button.entityId, setHint);
+  // the whole cell is the lock button, like the lock tile
   return (
-    <View style={{ width: width as `${number}%`, flexGrow: 1, minHeight: 44, borderRadius: 16, padding: 8, paddingLeft: 10, justifyContent: 'space-between', backgroundColor: p.surface, opacity: entity ? 1 : 0.45 }}>
+    <Pressable
+      onPress={action.press}
+      onLongPress={action.locked ? action.longPress : undefined}
+      delayLongPress={UNLOCK_HOLD_MS}
+      disabled={!entity}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}, ${entity ? lockLabel(entity.state, pending).toLowerCase() : 'not found'}`}
+      accessibilityHint={action.hint}
+      style={({ pressed }) => ({
+        width: width as `${number}%`,
+        flexGrow: 1,
+        minHeight: 44,
+        borderRadius: 16,
+        padding: 8,
+        paddingLeft: 10,
+        justifyContent: 'space-between',
+        backgroundColor: pressed ? p.surfaceStrong : p.surface,
+        opacity: entity ? 1 : 0.45,
+      })}>
       {/* the lock button takes the icon's place, on the right */}
       <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
-        {button.entityId && entity && <LockButton entityId={button.entityId} size={34} onHint={setHint} />}
+        {button.entityId && entity && <LockButton insideTile entityId={button.entityId} size={34} onHint={setHint} />}
       </View>
       <View>
         <T v="label" numberOfLines={1}>{label}</T>
         <T v="caption" numberOfLines={1}>{entity ? (hint ?? lockLabel(entity.state, pending)) : 'Not found'}</T>
       </View>
-    </View>
+    </Pressable>
   );
 }
 

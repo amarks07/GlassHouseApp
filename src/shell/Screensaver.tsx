@@ -110,7 +110,8 @@ function doorStatus(e: HassEntity): DoorStatus | null {
 }
 
 function DoorChip({ door, compact }: { door: DoorStatus; compact: boolean }) {
-  const tone = door.secure ? colors.green : door.busy ? colors.orange : colors.red;
+  // secure doors stay plain; only open / unlocked / moving ones get color
+  const tone = door.secure ? 'rgba(255,255,255,0.85)' : door.busy ? colors.orange : colors.red;
   return (
     <View
       accessibilityLabel={`${door.name} ${door.label}`}

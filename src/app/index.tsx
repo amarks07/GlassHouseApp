@@ -4,6 +4,7 @@ import { GestureDetector, ScrollView, usePanGesture } from 'react-native-gesture
 
 import { Button, Chip, IconButton, T } from '@/components/controls';
 import { Enter, playEntry, playExit } from '@/components/Enter';
+import { Presence } from '@/components/Presence';
 import { Glass } from '@/components/Glass';
 import { domainOf } from '@/ha/format';
 import { useAllEntities, useHass } from '@/ha/HomeAssistantProvider';
@@ -40,6 +41,8 @@ function useSummary() {
     return parts.filter(Boolean).join(' · ');
   }, [entities]);
 }
+
+const noDashboards: never[] = [];
 
 export default function HomeScreen() {
   const { bp, cols, cell, rowH, gap, pad, insets, topInset, isPhone } = useLayoutMetrics();
@@ -128,6 +131,13 @@ export default function HomeScreen() {
     },
   });
 
+  const goDashboard = (id: string) => {
+    const k = dashboards.findIndex((d) => d.id === id) > index ? 'from-right' : 'from-left';
+    playExit(k, () => {
+      playEntry(k);
+      setActive(id);
+    });
+  };
   const header = organized ? (
     <Glass radius={24} style={{ padding: 14, paddingLeft: 20, marginBottom: 20 }}>
       <View style={{ flexDirection: isPhone ? 'column' : 'row', alignItems: isPhone ? 'stretch' : 'center', gap: 12 }}>
@@ -169,9 +179,9 @@ export default function HomeScreen() {
       </View>
       {!isPhone && dashboards.length > 1 && (
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          {dashboards.map((d) => (
-            <Chip key={d.id} label={d.name} active={d.id === active.id} onPress={() => { const k = dashboards.indexOf(d) > index ? 'from-right' : 'from-left'; playExit(k, () => { playEntry(k); setActive(d.id); }); }} />
-          ))}
+          <Presence items={dashboards} keyOf={(d) => d.id}>
+            {(d, i) => <Chip index={i + 1} label={d.name} active={d.id === active.id} onPress={() => goDashboard(d.id)} />}
+          </Presence>
         </View>
       )}
       <NotificationBell />
@@ -191,11 +201,12 @@ export default function HomeScreen() {
           paddingBottom: (isPhone ? TAB_BAR_HEIGHT + 30 : 32) + insets.bottom,
         }}>
         <Enter index={0}>{header}</Enter>
-        {isPhone && dashboards.length > 1 && !editing && (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, marginBottom: 16 }}>
-            {dashboards.map((d) => (
-              <Chip key={d.id} label={d.name} active={d.id === active.id} onPress={() => { const k = dashboards.indexOf(d) > index ? 'from-right' : 'from-left'; playExit(k, () => { playEntry(k); setActive(d.id); }); }} />
-            ))}
+        {isPhone && dashboards.length > 1 && (
+          // stays mounted so the chips can animate out when editing starts, and back in after
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, marginBottom: editing ? 0 : 16 }}>
+            <Presence items={editing ? noDashboards : dashboards} keyOf={(d) => d.id}>
+              {(d, i) => <Chip index={i + 1} label={d.name} active={d.id === active.id} onPress={() => goDashboard(d.id)} />}
+            </Presence>
           </ScrollView>
         )}
         {Object.keys(active.widgets).length === 0 && !editing ? (

@@ -20,13 +20,21 @@ export function Presence<T>({
   keyOf,
   children: render,
   itemStyle,
+  appearOnMount,
+  stagger = 0,
+  delay = 0,
 }: {
   items: T[];
   keyOf: (item: T) => string;
   children: (item: T, index: number) => ReactNode;
   itemStyle?: StyleProp<ViewStyle>;
+  /** animate the first items in too (one after another with `stagger` ms), not just later ones */
+  appearOnMount?: boolean;
+  stagger?: number;
+  /** wait before the first item starts (e.g. until its card has risen in) */
+  delay?: number;
 }) {
-  const [list, setList] = useState<Entry<T>[]>(() => items.map((item) => ({ key: keyOf(item), item, leaving: false, appear: false })));
+  const [list, setList] = useState<Entry<T>[]>(() => items.map((item) => ({ key: keyOf(item), item, leaving: false, appear: !!appearOnMount })));
   const [prev, setPrev] = useState(items);
   // derive the rendered list when the items change (setState during render, not in an effect)
   if (prev !== items) {
@@ -48,7 +56,7 @@ export function Presence<T>({
   return (
     <>
       {list.map((x) => (
-        <PresenceItem key={x.key} leaving={x.leaving} appear={x.appear} onGone={() => gone(x.key)} style={itemStyle}>
+        <PresenceItem key={x.key} leaving={x.leaving} appear={x.appear} wait={x.leaving ? 0 : delay + Math.min(shown, 10) * stagger} onGone={() => gone(x.key)} style={itemStyle}>
           {render(x.item, x.leaving ? -1 : shown++)}
         </PresenceItem>
       ))}
@@ -56,7 +64,7 @@ export function Presence<T>({
   );
 }
 
-function PresenceItem({ leaving, appear, onGone, children, style }: { leaving: boolean; appear: boolean; onGone: () => void; children: ReactNode; style?: StyleProp<ViewStyle> }) {
+function PresenceItem({ leaving, appear, wait, onGone, children, style }: { leaving: boolean; appear: boolean; wait: number; onGone: () => void; children: ReactNode; style?: StyleProp<ViewStyle> }) {
   // items there from the start are already in place (the page's own entry animation covers them)
   const [v] = useState(() => new Animated.Value(appear ? 0 : 1));
   const [height, setHeight] = useState<number | null>(null);
@@ -65,6 +73,7 @@ function PresenceItem({ leaving, appear, onGone, children, style }: { leaving: b
     const anim = Animated.timing(v, {
       toValue: leaving ? 0 : 1,
       duration: reduceMotion ? 120 : leaving ? 260 : 340,
+      delay: reduceMotion || leaving ? 0 : wait,
       easing: leaving ? Easing.in(Easing.cubic) : Easing.out(Easing.cubic),
       // height can't use the native driver; keep everything on JS so they stay in sync
       useNativeDriver: false,

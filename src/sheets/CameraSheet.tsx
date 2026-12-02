@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ScrollView, View } from 'react-native';
 
 import { Chip, IconButton, T } from '@/components/controls';
@@ -14,12 +15,13 @@ export function CameraSheet({ entityId, reason, onClose }: { entityId: string; r
   const e = useEntity(current);
   const all = useAllEntities();
   const cameras = useOrderedCameras();
+  const insets = useSafeAreaInsets();
 
   return (
     <View style={{ flex: 1, backgroundColor: '#111' }}>
       <CameraFeed entity={e} live refreshMs={1500} contentFit="contain" />
       <FeedShade />
-      <View style={{ position: 'absolute', top: 52, left: 16, right: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <View style={{ position: 'absolute', top: insets.top + 16, left: insets.left + 20, right: insets.right + 20, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <View style={{ flex: 1 }}>
           <T v="title" media numberOfLines={1}>{nameOf(e, current)}</T>
           {e?.state === 'unavailable' ? (
@@ -34,8 +36,8 @@ export function CameraSheet({ entityId, reason, onClose }: { entityId: string; r
         <IconButton icon="x" size={44} onPress={onClose} accessibilityLabel="Close camera" />
       </View>
       {cameras.length > 1 && (
-        <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingVertical: 12 }}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}>
+        <View style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom, paddingVertical: 14 }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingLeft: insets.left + 20, paddingRight: insets.right + 20 }}>
             {cameras.map((id) => (
               <Chip key={id} icon="cam" label={nameOf(all[id], id)} active={id === current} onPress={() => setCurrent(id)} />
             ))}

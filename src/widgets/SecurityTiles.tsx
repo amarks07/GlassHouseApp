@@ -7,7 +7,7 @@ import { useEntity, useHass, useIsPending } from '@/ha/HomeAssistantProvider';
 import { usePalette } from '@/state/theme';
 import { colors } from '@/theme';
 import { TILE_CONTENT_SCALE, useTileContentScale } from '@/components/tileScale';
-import { LockButton, lockLabel } from './LockButton';
+import { LockButton, lockLabel, UNLOCK_HOLD_MS, useLockAction } from './LockButton';
 import { styles, TilePlaceholder, TileShell, tileScale, useTileStatus, type WidgetProps } from './TileShell';
 
 /* ---------------- Lock ---------------- */
@@ -21,6 +21,15 @@ export function LockTile({ config, w, h, width, height, editing }: WidgetProps) 
   const state = e?.state;
   const locked = state === 'locked';
   const battery = e?.attributes.battery_level as number | undefined;
+  // the whole tile is the lock button: tap to lock, press and hold to unlock
+  const action = useLockAction(config.entityId, setHint);
+  const tileProps = {
+    onPress: action.press,
+    onLongPress: locked ? action.longPress : undefined,
+    delayLongPress: UNLOCK_HOLD_MS,
+    accessibilityLabel: `${name}, ${lockLabel(state, pending).toLowerCase()}${battery !== undefined ? `, battery ${battery}%` : ''}`,
+    accessibilityHint: action.hint,
+  };
   const label = hint ?? lockLabel(state, pending);
   const scale = tileScale(width, height);
   if (status !== 'ok') return <TilePlaceholder status={status} title={config.title ?? 'lock'} entityId={config.entityId} editing={editing} w={w} h={h} />;
@@ -29,13 +38,13 @@ export function LockTile({ config, w, h, width, height, editing }: WidgetProps) 
   // Big tiles: the lock button is the centrepiece.
   if (w >= 2 && h >= 2) {
     return (
-      <TileShell editing={editing}>
+      <TileShell editing={editing} {...tileProps}>
         <View style={styles.between}>
           <T v="body" numberOfLines={1} style={{ flex: 1 }}>{name}</T>
           {battery !== undefined && <T v="caption">{battery}%</T>}
         </View>
         <View style={[styles.grow, { alignItems: 'center', justifyContent: 'center' }]}>
-          <LockButton entityId={config.entityId} size={Math.min(84 * scale, width * 0.36, height * 0.36)} onHint={setHint} />
+          <LockButton insideTile entityId={config.entityId} size={Math.min(84 * scale, width * 0.36, height * 0.36)} onHint={setHint} />
         </View>
         <T v="heading" style={{ textAlign: 'center' }}>{label}</T>
         <T v="caption" style={{ textAlign: 'center' }}>{locked ? 'Hold to unlock' : 'Tap to lock'}</T>
@@ -46,7 +55,7 @@ export function LockTile({ config, w, h, width, height, editing }: WidgetProps) 
   // Wide tiles: name and state on the left, the lock button on the right.
   if (w >= 2) {
     return (
-      <TileShell editing={editing}>
+      <TileShell editing={editing} {...tileProps}>
         <View style={[styles.row, { flex: 1 }]}>
           <View style={styles.grow}>
             <T v="body" numberOfLines={1}>{name}</T>
@@ -55,7 +64,7 @@ export function LockTile({ config, w, h, width, height, editing }: WidgetProps) 
               {battery !== undefined ? ` · ${battery}%` : ''}
             </T>
           </View>
-          <LockButton entityId={config.entityId} size={Math.min(52 * scale, height * 0.5)} onHint={setHint} />
+          <LockButton insideTile entityId={config.entityId} size={Math.min(52 * scale, height * 0.5)} onHint={setHint} />
         </View>
       </TileShell>
     );
@@ -63,9 +72,9 @@ export function LockTile({ config, w, h, width, height, editing }: WidgetProps) 
 
   // Small tiles: the button sits top-right, name and state underneath.
   return (
-    <TileShell editing={editing}>
+    <TileShell editing={editing} {...tileProps}>
       <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
-        <LockButton entityId={config.entityId} size={42} onHint={setHint} />
+        <LockButton insideTile entityId={config.entityId} size={42} onHint={setHint} />
       </View>
       <View style={styles.grow} />
       <T v="body" numberOfLines={1}>{name}</T>

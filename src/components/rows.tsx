@@ -21,7 +21,7 @@ export function LockRow({ entity }: { entity: HassEntity }) {
   const battery = entity.attributes.battery_level as number | undefined;
   return (
     <View style={rowStyle}>
-      <Bubble size={40} icon={locked ? 'lock' : 'unlock'} loading={pending} color={locked ? 'rgba(52,199,89,0.9)' : 'rgba(255,159,10,0.95)'} />
+      <Bubble size={40} icon={locked ? 'lock' : 'unlock'} loading={pending} color={locked ? undefined : 'rgba(255,159,10,0.95)'} />
       <View style={{ flex: 1 }}>
         <T v="body" numberOfLines={1}>{nameOf(entity)}</T>
         <T v="caption" style={!locked ? { color: colors.orange } : undefined}>

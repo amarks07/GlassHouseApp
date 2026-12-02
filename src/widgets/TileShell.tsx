@@ -32,6 +32,8 @@ export function TileShell({
   flush,
   style,
   accessibilityLabel,
+  accessibilityHint,
+  delayLongPress = 450,
 }: {
   children: ReactNode;
   active?: boolean;
@@ -41,14 +43,18 @@ export function TileShell({
   flush?: boolean;
   style?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
+  accessibilityHint?: string;
+  delayLongPress?: number;
 }) {
   const haptic = useHaptic();
   return (
     <Glass active={active} radius={24} style={[StyleSheet.absoluteFill, style]}>
       <Pressable
         accessibilityLabel={accessibilityLabel}
+        accessibilityHint={accessibilityHint}
+        accessibilityRole={onPress || onLongPress ? 'button' : undefined}
         disabled={editing}
-        delayLongPress={450}
+        delayLongPress={delayLongPress}
         onPress={onPress}
         onLongPress={
           onLongPress
@@ -63,7 +69,7 @@ export function TileShell({
           <>
             {/* press feedback is a light wash on top, never an opacity change: Android's blur
                 re-samples (and can lose its glass look) when opacity changes around it */}
-            {pressed && !editing && onPress && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 24 }]} />}
+            {pressed && !editing && (onPress || onLongPress) && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 24 }]} />}
             <View pointerEvents={editing ? 'none' : 'box-none'} style={{ flex: 1 }}>
               <TileContentScale.Provider value={TILE_CONTENT_SCALE}>{children}</TileContentScale.Provider>
             </View>
