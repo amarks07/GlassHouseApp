@@ -363,7 +363,19 @@ const GridTile = memo(function GridTile({
       )}
       {organizing && (
         <GestureDetector gesture={resize}>
-          <View style={styles.handleHit} accessibilityLabel="Resize" accessibilityHint="Drag to change this widget's size">
+          <View
+            style={styles.handleHit}
+            accessible
+            accessibilityRole="adjustable"
+            accessibilityLabel="Resize"
+            accessibilityHint="Drag to change this widget's size, or swipe up or down"
+            accessibilityValue={{ text: `${item.w} by ${item.h}` }}
+            aria-valuetext={`${item.w} by ${item.h}`}
+            accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+            onAccessibilityAction={(e) => {
+              const d = e.nativeEvent.actionName === 'increment' ? 1 : -1;
+              onResize(item.id, Math.max(1, Math.min(cols, item.w + d)), Math.max(1, Math.min(maxTileRows(cols), item.h + d)));
+            }}>
             <View style={[styles.handle, { borderColor: handleColor }]} />
           </View>
         </GestureDetector>
@@ -385,11 +397,23 @@ const GridTile = memo(function GridTile({
               </View>
             </Pressable>
           </GestureDetector>
-          <Pressable onPress={onRemove} hitSlop={10} style={styles.remove} accessibilityLabel="Remove tile">
+          <Pressable onPress={onRemove} hitSlop={10} style={styles.remove} accessibilityRole="button" accessibilityLabel="Remove tile">
             <Icon name="minus" size={16} strokeWidth={3} />
           </Pressable>
           <GestureDetector gesture={resize}>
-            <View style={styles.handleHit} accessibilityLabel="Resize">
+            <View
+            style={styles.handleHit}
+            accessible
+            accessibilityRole="adjustable"
+            accessibilityLabel="Resize"
+            accessibilityHint="Drag to change this widget's size, or swipe up or down"
+            accessibilityValue={{ text: `${item.w} by ${item.h}` }}
+            aria-valuetext={`${item.w} by ${item.h}`}
+            accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+            onAccessibilityAction={(e) => {
+              const d = e.nativeEvent.actionName === 'increment' ? 1 : -1;
+              onResize(item.id, Math.max(1, Math.min(cols, item.w + d)), Math.max(1, Math.min(maxTileRows(cols), item.h + d)));
+            }}>
               <View style={[styles.handle, { borderColor: handleColor }]} />
             </View>
           </GestureDetector>

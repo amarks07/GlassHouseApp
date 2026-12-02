@@ -7,6 +7,8 @@ import { useSettings } from './settings';
 export type WidgetType =
   | 'light'
   | 'lightGroup'
+  | 'lightFaders'
+  | 'buttonList'
   | 'camera'
   | 'lock'
   | 'cover'

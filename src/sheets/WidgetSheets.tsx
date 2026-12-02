@@ -16,12 +16,19 @@ import { GroupEditor } from './GroupEditor';
 const APP_COLORS = ['#3b82f6', '#e5484d', '#34c759', '#ff9f0a', '#bf5af2', '#2a2d34'];
 const APP_ICONS: IconName[] = ['cam', 'flow', 'zap', 'grid', 'tv', 'external'];
 
-function Header({ title, onClose, onBack }: { title: string; onClose: () => void; onBack?: () => void }) {
+function Header({ title, subtitle, onClose, onBack }: { title: string; subtitle?: string; onClose: () => void; onBack?: () => void }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 }}>
-      {onBack && <IconButton icon="chevronLeft" size={38} onPress={onBack} accessibilityLabel="Back" />}
-      <T v="title" style={{ flex: 1 }}>{title}</T>
-      <IconButton icon="x" size={38} onPress={onClose} accessibilityLabel="Close" />
+    <View style={{ marginBottom: 16 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        {onBack && <IconButton icon="chevronLeft" size={38} onPress={onBack} accessibilityLabel="Back" />}
+        <T v="title" style={{ flex: 1 }} accessibilityRole="header">{title}</T>
+        <IconButton icon="x" size={38} onPress={onClose} accessibilityLabel="Close" />
+      </View>
+      {subtitle ? (
+        <T v="caption" style={{ fontSize: 14, marginTop: 6, marginLeft: onBack ? 50 : 0 }}>
+          {subtitle}
+        </T>
+      ) : null}
     </View>
   );
 }
@@ -97,7 +104,7 @@ export function AddWidgetSheet({ onClose }: { onClose: () => void }) {
 
   return (
     <View style={{ gap: 14 }}>
-      <Header title={meta.label} onClose={onClose} onBack={() => setType(null)} />
+      <Header title={meta.label} subtitle={meta.details ?? meta.description} onClose={onClose} onBack={() => setType(null)} />
       <TextInput
         value={title}
         onChangeText={setTitle}
