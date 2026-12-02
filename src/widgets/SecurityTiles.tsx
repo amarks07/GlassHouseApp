@@ -27,8 +27,9 @@ export function LockTile({ config, w, h, width, height, editing }: WidgetProps) 
     onPress: action.press,
     onLongPress: locked ? action.longPress : undefined,
     delayLongPress: UNLOCK_HOLD_MS,
-    accessibilityLabel: `${name}, ${lockLabel(state, pending).toLowerCase()}${battery !== undefined ? `, battery ${battery}%` : ''}`,
+    // the name comes from the visible text (name + state); the hint says what tap / hold do
     accessibilityHint: action.hint,
+    asButton: true,
   };
   const label = hint ?? lockLabel(state, pending);
   const scale = tileScale(width, height);

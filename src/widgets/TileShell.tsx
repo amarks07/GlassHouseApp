@@ -34,6 +34,7 @@ export function TileShell({
   accessibilityLabel,
   accessibilityHint,
   delayLongPress = 450,
+  asButton,
 }: {
   children: ReactNode;
   active?: boolean;
@@ -45,6 +46,8 @@ export function TileShell({
   accessibilityLabel?: string;
   accessibilityHint?: string;
   delayLongPress?: number;
+  /** the whole tile is one control (e.g. a lock): announce it as a button */
+  asButton?: boolean;
 }) {
   const haptic = useHaptic();
   return (
@@ -52,7 +55,7 @@ export function TileShell({
       <Pressable
         accessibilityLabel={accessibilityLabel}
         accessibilityHint={accessibilityHint}
-        accessibilityRole={onPress || onLongPress ? 'button' : undefined}
+        accessibilityRole={asButton ? 'button' : undefined}
         disabled={editing}
         delayLongPress={delayLongPress}
         onPress={onPress}

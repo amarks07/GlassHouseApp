@@ -68,7 +68,7 @@ export function LockButton({
   entityId: string;
   size?: number;
   onHint?: (hint: string | null) => void;
-  /** the whole tile already acts as this button: hide the duplicate from screen readers */
+  /** the whole tile is the button: draw just the picture (no second control inside it) */
   insideTile?: boolean;
 }) {
   const action = useLockAction(entityId, onHint);
@@ -81,11 +81,36 @@ export function LockButton({
   const fg = locked ? p.icon : '#fff';
   const name = nameOf(e, entityId);
 
+  const face = {
+    width: s,
+    height: s,
+    borderRadius: s / 2,
+    backgroundColor: tint,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    borderWidth: Math.max(3, s * 0.07),
+    borderColor: locked ? p.border : state === 'jammed' ? 'rgba(255,69,58,0.45)' : 'rgba(255,159,10,0.45)',
+  };
+  const glyph = busy ? (
+    <Spinner color={fg} />
+  ) : (
+    <View pointerEvents="none">
+      {/* sized against the raw size: Icon applies the tile scale itself */}
+      <Icon name={locked ? 'lock' : 'unlock'} size={size * 0.46} color={fg} strokeWidth={2.1} />
+    </View>
+  );
+
+  // inside a lock tile the whole tile is the button, so this is just its picture
+  if (insideTile) {
+    return (
+      <View pointerEvents="none" accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={face}>
+        {glyph}
+      </View>
+    );
+  }
+
   return (
     <Pressable
-      accessible={!insideTile}
-      importantForAccessibility={insideTile ? 'no-hide-descendants' : 'auto'}
-      accessibilityElementsHidden={insideTile}
       accessibilityRole="button"
       accessibilityLabel={`${name}, ${lockLabel(state, pending).toLowerCase()}`}
       accessibilityHint={action.hint}
@@ -97,25 +122,8 @@ export function LockButton({
       onPressOut={() => setPressing(false)}
       onPress={action.press}
       onLongPress={locked ? action.longPress : undefined}
-      style={{
-        width: s,
-        height: s,
-        borderRadius: s / 2,
-        backgroundColor: tint,
-        alignItems: 'center',
-        justifyContent: 'center',
-        transform: [{ scale: pressing ? 0.92 : 1 }],
-        borderWidth: Math.max(3, s * 0.07),
-        borderColor: locked ? p.border : state === 'jammed' ? 'rgba(255,69,58,0.45)' : 'rgba(255,159,10,0.45)',
-      }}>
-      {busy ? (
-        <Spinner color={fg} />
-      ) : (
-        <View pointerEvents="none">
-          {/* sized against the raw size: Icon applies the tile scale itself */}
-          <Icon name={locked ? 'lock' : 'unlock'} size={size * 0.46} color={fg} strokeWidth={2.1} />
-        </View>
-      )}
+      style={[face, { transform: [{ scale: pressing ? 0.92 : 1 }] }]}>
+      {glyph}
     </Pressable>
   );
 }
