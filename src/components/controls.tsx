@@ -537,6 +537,10 @@ export function Button({
   style,
   loading,
   disabled,
+  onLongPress,
+  delayLongPress,
+  accessibilityLabel,
+  accessibilityHint,
 }: {
   label: string;
   onPress?: () => void;
@@ -546,6 +550,11 @@ export function Button({
   style?: StyleProp<ViewStyle>;
   loading?: boolean;
   disabled?: boolean;
+  /** e.g. press-and-hold to unlock */
+  onLongPress?: () => void;
+  delayLongPress?: number;
+  accessibilityLabel?: string;
+  accessibilityHint?: string;
 }) {
   const haptic = useHaptic();
   const p = usePalette();
@@ -557,11 +566,15 @@ export function Button({
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ disabled: !!inactive, busy: !!loading }}
+      accessibilityLabel={accessibilityLabel}
+      accessibilityHint={accessibilityHint}
       disabled={inactive}
       onPress={() => {
         haptic();
         onPress?.();
       }}
+      onLongPress={onLongPress}
+      delayLongPress={delayLongPress}
       style={({ pressed }) => [
         styles.button,
         {

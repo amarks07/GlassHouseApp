@@ -1,4 +1,5 @@
 import type { HassEntity } from 'home-assistant-js-websocket';
+import { useState } from 'react';
 import { View } from 'react-native';
 
 import { Bubble, Button, T, Toggle } from '@/components/controls';
@@ -7,7 +8,7 @@ import { domainOf, nameOf, relativeTime } from '@/ha/format';
 import { useEntities, useHass, useIsPending } from '@/ha/HomeAssistantProvider';
 import { usePalette } from '@/state/theme';
 import { colors } from '@/theme';
-import { LockButton, lockLabel } from './LockButton';
+import { lockLabel, UNLOCK_HOLD_MS, useLockAction } from './LockButton';
 import { styles, TilePlaceholder, TileShell, useTileStatus, type WidgetProps } from './TileShell';
 
 export const BUTTON_LIST_DOMAINS = ['lock', 'cover', 'switch', 'light', 'fan', 'input_boolean', 'scene', 'script', 'button', 'input_button'];
@@ -30,8 +31,26 @@ function stateText(e: HassEntity, pending: boolean) {
   return e.state === 'on' ? 'On' : e.state === 'off' ? 'Off' : e.state;
 }
 
+/** "Lock" / "Unlock" as a text pill: tap locks; unlocking needs a press and hold */
+function LockPill({ entityId, name, onHint }: { entityId: string; name: string; onHint: (h: string | null) => void }) {
+  const action = useLockAction(entityId, onHint);
+  return (
+    <Button
+      label={action.locked ? 'Unlock' : 'Lock'}
+      scale={0.85}
+      loading={action.busy}
+      onPress={action.press}
+      onLongPress={action.locked ? action.longPress : undefined}
+      delayLongPress={UNLOCK_HOLD_MS}
+      accessibilityLabel={`${action.locked ? 'Unlock' : 'Lock'} ${name}`}
+      accessibilityHint={action.hint}
+    />
+  );
+}
+
 function Row({ entity, first }: { entity: HassEntity; first: boolean }) {
   const { callService } = useHass();
+  const [hint, setHint] = useState<string | null>(null);
   const p = usePalette();
   const pending = useIsPending(entity.entity_id);
   const d = domainOf(entity.entity_id);
@@ -42,7 +61,7 @@ function Row({ entity, first }: { entity: HassEntity; first: boolean }) {
   // the action on the right, like the Security tab's lock rows
   const action =
     d === 'lock' ? (
-      <LockButton entityId={id} size={36} />
+      <LockPill entityId={id} name={name} onHint={setHint} />
     ) : d === 'cover' ? (
       <Button
         label={entity.state === 'closed' ? 'Open' : 'Close'}
@@ -71,7 +90,7 @@ function Row({ entity, first }: { entity: HassEntity; first: boolean }) {
       <View style={{ flex: 1, minWidth: 0 }}>
         <T v="body" numberOfLines={1}>{name}</T>
         <T v="caption" numberOfLines={1} style={attention ? { color: colors.orange, fontWeight: '600' } : undefined}>
-          {stateText(entity, pending)}
+          {hint ?? stateText(entity, pending)}
         </T>
       </View>
       {action}
