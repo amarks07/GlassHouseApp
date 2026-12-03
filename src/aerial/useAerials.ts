@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 
 import { useSettings } from '@/state/settings';
-import { AERIAL_SOURCES, decodeUtf8, needsRefresh, parseAerialEntries, untarFile, type AerialVideo } from './feed';
+import { AERIAL_SOURCES, aerialUrlForPlatform, decodeUtf8, needsRefresh, parseAerialEntries, untarFile, type AerialVideo } from './feed';
 
 const CACHE_KEY = 'glass-home/aerial-catalog/v1';
 
@@ -15,7 +15,7 @@ interface Catalog {
 }
 
 async function fetchCatalog(source: string, quality: '1080' | '4k'): Promise<AerialVideo[]> {
-  const res = await fetch(source);
+  const res = await fetch(aerialUrlForPlatform(source, Platform.OS));
   if (!res.ok) throw new Error(`${new URL(source).host} answered ${res.status}`);
   let json: unknown;
   if (/\.json(\?|$)/i.test(source)) json = await res.json();
@@ -44,6 +44,7 @@ export async function loadAerialCatalog(feedUrl: string, quality: '1080' | '4k')
     }
   }
   const msg = last instanceof Error ? last.message : String(last);
+  if (/ssl|certif|trust anchor/i.test(msg)) throw new Error('Couldn’t get the Aerial catalog: this device doesn’t trust the server’s certificate. If you use a catalog address, make sure it has a valid certificate (or use http on your own network).');
   throw new Error(
     Platform.OS === 'web' && /fetch|network|load failed|cors/i.test(msg)
       ? 'A browser can’t read Apple’s catalog directly (it blocks cross-site requests). Aerials work in the Android app, or point “Catalog address” at a copy that allows it.'

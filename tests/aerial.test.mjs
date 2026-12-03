@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { needsRefresh, parseAerialEntries, untarFile, decodeUtf8 } from '../src/aerial/feed.ts';
+import { aerialUrlForPlatform, needsRefresh, parseAerialEntries, untarFile, decodeUtf8 } from '../src/aerial/feed.ts';
 
 /** Minimal ustar writer for the test. */
 function tar(files) {
@@ -69,4 +69,13 @@ test('refresh schedule', () => {
   assert.equal(needsRefresh(0, 6 * day, 7), false);
   assert.equal(needsRefresh(0, 7 * day, 7), true);
   assert.equal(needsRefresh(0, 20 * day, 30), false);
+});
+
+test('Android uses http for Apple’s Aerial hosts only (their certificate isn’t trusted there)', () => {
+  const u = 'https://sylvan.apple.com/Aerials/resources-16.tar';
+  assert.equal(aerialUrlForPlatform(u, 'android'), 'http://sylvan.apple.com/Aerials/resources-16.tar');
+  assert.equal(aerialUrlForPlatform(u, 'web'), u);
+  assert.equal(aerialUrlForPlatform(u, 'ios'), u);
+  assert.equal(aerialUrlForPlatform('https://nas.local/entries.json', 'android'), 'https://nas.local/entries.json');
+  assert.equal(aerialUrlForPlatform('https://sylvan.apple.com.evil.com/x', 'android'), 'https://sylvan.apple.com.evil.com/x');
 });

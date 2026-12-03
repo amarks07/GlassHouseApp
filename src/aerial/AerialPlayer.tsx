@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 
 import { slideOrder } from '@/slideshow/sources';
-import type { AerialVideo } from './feed';
+import { aerialUrlForPlatform, type AerialVideo } from './feed';
 
 const native = Platform.OS !== 'web';
 
@@ -22,7 +22,7 @@ function AerialLayer({
   onFailed: () => void;
 }) {
   const [opacity] = useState(() => new Animated.Value(0));
-  const player = useVideoPlayer({ uri: video.url, useCaching: cache }, (p) => {
+  const player = useVideoPlayer({ uri: aerialUrlForPlatform(video.url, Platform.OS), useCaching: cache }, (p) => {
     p.muted = true;
     p.loop = false;
     p.play();

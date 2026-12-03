@@ -84,6 +84,17 @@ export function parseAerialEntries(json: unknown, quality: AerialQuality = '1080
   return out;
 }
 
+/**
+ * Apple's Aerial server presents a certificate from Apple's own certificate authority, which
+ * Android doesn't trust ("Trust anchor for certification path not found"). Apple serves the same
+ * files over plain http, which is what other Android Aerial apps use; this switches only Apple's
+ * Aerial hosts. (The videos are public; nothing personal is sent.)
+ */
+export function aerialUrlForPlatform(url: string, platform: string): string {
+  if (platform !== 'android') return url;
+  return url.replace(/^https:\/\/(sylvan\.apple\.com|a1\.phobos\.apple\.com)\//, 'http://$1/');
+}
+
 /** Whether the cached catalog is old enough to check Apple again. */
 export function needsRefresh(fetchedAt: number | undefined, now: number, everyDays: number): boolean {
   if (fetchedAt === undefined || !Number.isFinite(fetchedAt)) return true;
