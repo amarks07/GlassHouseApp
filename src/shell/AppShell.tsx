@@ -1,6 +1,6 @@
 import { Slot, usePathname, useRouter } from 'expo-router';
-import { useRef, useState, type ReactNode } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useEffect, useRef, useState, type ComponentRef, type ComponentType, type ReactNode } from 'react';
+import { Animated, Easing, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { GestureDetector, ScrollView, usePanGesture } from 'react-native-gesture-handler';
 
 import { T, useHaptic } from '@/components/controls';
@@ -59,53 +59,81 @@ export function useVisibleTabs(): NavItem[] {
   return orderedTabs(settings.tabOrder, settings.hiddenTabs, isPhone ? [] : extraTabs(settings)).filter((t) => !t.hidden);
 }
 
-/** where a swipe would land: the next / previous dashboard on Home, else the next tab */
-type SwipeTarget = { label: string; icon: NavItem['icon']; go: () => void } | null;
+/** the screen for each phone tab, rendered by the pager (loaded lazily to avoid an import cycle) */
+function pageFor(href: string): ComponentType | null {
+  /* eslint-disable @typescript-eslint/no-require-imports */
+  switch (href) {
+    case '/':
+      return require('@/app/index').default;
+    case '/rooms':
+      return require('@/app/rooms').default;
+    case '/cameras':
+      return require('@/app/cameras').default;
+    case '/calendar':
+      return require('@/app/calendar').default;
+    case '/security':
+      return require('@/app/security').default;
+    case '/apps':
+      return require('@/app/apps/index').default;
+    case '/settings':
+      return require('@/app/settings').default;
+    default:
+      return null;
+  }
+  /* eslint-enable @typescript-eslint/no-require-imports */
+}
+
+/** One page in the pager; the ones beside the current page are visible while swiping but inert. */
+function PagerPage({ here, left, width, children }: { here: boolean; left: number; width: number; children: ReactNode }) {
+  const ref = useRef<ComponentRef<typeof View>>(null);
+  // browsers: `inert` keeps keyboard focus and clicks out of the off-screen pages
+  useEffect(() => {
+    const el = ref.current as unknown as { inert?: boolean } | null;
+    if (Platform.OS === 'web' && el) el.inert = !here;
+  }, [here]);
+  return (
+    <View
+      ref={ref}
+      pointerEvents={here ? 'auto' : 'none'}
+      importantForAccessibility={here ? 'auto' : 'no-hide-descendants'}
+      accessibilityElementsHidden={!here}
+      style={{ position: 'absolute', top: 0, bottom: 0, left, width }}>
+      {children}
+    </View>
+  );
+}
 
 /**
- * Phones: drag sideways to move between tabs. The page follows your finger with a peek at the
- * next one, then clicks into place (a quarter of the way, or a flick) or springs back.
- * A deadzone keeps scrolling and taps from turning into tab changes. On Home it first steps
- * through your dashboards (if dashboard swiping is on).
+ * Phones: the tabs are pages side by side. The pages either side of the current one are already
+ * rendered, so dragging shows the real next page, and on release it glides the rest of the way
+ * and stops exactly where that page lives — the tab then changes underneath with no jump.
+ * Past a quarter of the width (or a flick) it moves on, otherwise it springs back. A deadzone keeps
+ * scrolling and taps from turning into swipes. On Home it first steps through your dashboards
+ * (if dashboard swiping is on).
  */
-function TabSwipe({
-  tabs,
-  current,
-  onGo,
-  children,
-}: {
-  tabs: NavItem[];
-  current: number;
-  onGo: (href: string, kind?: 'from-right' | 'from-left', swiped?: boolean) => void;
-  children: ReactNode;
-}) {
+function TabPager({ tabs, current, onSettle }: { tabs: NavItem[]; current: number; onSettle: (href: string) => void }) {
   const { settings } = useSettings();
   const { dashboards, active, setActive } = useDashboards();
-  const { width } = useWindowDimensions();
-  const p = usePalette();
+  const { width: W } = useWindowDimensions();
   const haptic = useHaptic();
-  const [dx] = useState(() => new Animated.Value(0));
+  const [pos] = useState(() => new Animated.Value(-current * W));
   const blocked = useRef(false);
+  const settlingTo = useRef<number | null>(null);
 
-  const target = (dir: 1 | -1): SwipeTarget => {
-    const kind = dir > 0 ? 'from-right' : 'from-left';
-    if (tabs[current]?.href === '/' && settings.swipeDashboards && dashboards.length > 1) {
-      const d = dashboards[dashboards.findIndex((x) => x.id === active.id) + dir];
-      if (d)
-        return {
-          label: d.name,
-          icon: 'home',
-          go: () => {
-            playEntry(kind);
-            setActive(d.id);
-          },
-        };
+  // the tab changed some other way (tab bar, a link, rotation): line the pages up again
+  useEffect(() => {
+    if (settlingTo.current === current) {
+      settlingTo.current = null;
+      return;
     }
-    const t = tabs[current + dir];
-    return t ? { label: t.label, icon: t.icon, go: () => onGo(t.href, kind, true) } : null;
+    pos.stopAnimation();
+    pos.setValue(-current * W);
+  }, [current, W, pos]);
+
+  const dashStep = (dir: 1 | -1) => {
+    if (tabs[current]?.href !== '/' || !settings.swipeDashboards || dashboards.length < 2) return null;
+    return dashboards[dashboards.findIndex((d) => d.id === active.id) + dir] ?? null;
   };
-  const next = target(1);
-  const prev = target(-1);
 
   const swipe = usePanGesture({
     runOnJS: true,
@@ -114,65 +142,60 @@ function TabSwipe({
     failOffsetY: [-14, 14],
     onActivate: () => {
       blocked.current = isTabSwipeBlocked();
+      pos.stopAnimation();
     },
     onUpdate: (e) => {
       if (blocked.current) return;
-      const t = e.translationX < 0 ? next : prev;
-      // past the first / last page it only gives a little, like a rubber band
-      dx.setValue(t ? e.translationX : e.translationX * 0.25);
+      const dir: 1 | -1 = e.translationX < 0 ? 1 : -1;
+      const hasPage = !!tabs[current + dir];
+      // a dashboard step or the first / last page only give a little, like a rubber band
+      const k = dashStep(dir) ? 0.45 : hasPage ? 1 : 0.25;
+      pos.setValue(-current * W + e.translationX * k);
     },
     onDeactivate: (e) => {
       if (blocked.current) return;
       const dir: 1 | -1 = e.translationX < 0 ? 1 : -1;
-      const t = dir > 0 ? next : prev;
-      const far = Math.abs(e.translationX) > width * 0.25;
+      const far = Math.abs(e.translationX) > W * 0.25;
       const flick = Math.abs(e.velocityX) > 650 && Math.abs(e.translationX) > 40;
-      if (!t || !(far || flick)) {
-        Animated.spring(dx, { toValue: 0, useNativeDriver: true, speed: 22, bounciness: 6 }).start();
+      const base = -current * W;
+      const dash = dashStep(dir);
+      if ((far || flick) && dash) {
+        haptic('select');
+        const kind = dir > 0 ? 'from-right' : 'from-left';
+        playEntry(kind);
+        setActive(dash.id);
+        Animated.spring(pos, { toValue: base, useNativeDriver: true, speed: 18, bounciness: 4 }).start();
         return;
       }
-      haptic('select');
-      // slide the rest of the way out, switch, then the new page clicks in from the other side
-      Animated.timing(dx, { toValue: -dir * width, duration: 160, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(() => {
-        t.go();
-        dx.setValue(dir * width * 0.22);
-        Animated.spring(dx, { toValue: 0, useNativeDriver: true, speed: 16, bounciness: 7 }).start();
+      const target = (far || flick) && tabs[current + dir] ? current + dir : current;
+      if (target !== current) haptic('select');
+      // glide at the finger's speed, a little quicker the further it already is
+      const remaining = Math.abs(-target * W - (base + e.translationX));
+      const duration = Math.max(140, Math.min(300, (remaining / Math.max(Math.abs(e.velocityX), 900)) * 1000));
+      Animated.timing(pos, { toValue: -target * W, duration, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(({ finished }) => {
+        if (!finished || target === current) return;
+        settlingTo.current = target;
+        onSettle(tabs[target].href);
       });
     },
   });
 
-  const peek = (t: SwipeTarget, side: 1 | -1) =>
-    t && (
-      <View
-        pointerEvents="none"
-        importantForAccessibility="no-hide-descendants"
-        accessibilityElementsHidden
-        // the peek hugs the edge that slides into view
-        style={{
-          position: 'absolute',
-          top: 0,
-          bottom: 0,
-          width,
-          left: side * width,
-          alignItems: side > 0 ? 'flex-start' : 'flex-end',
-          justifyContent: 'center',
-          paddingHorizontal: 28,
-          gap: 10,
-        }}>
-        <View style={{ width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: p.surfaceStrong }}>
-          <Icon name={t.icon} size={28} color={p.icon} />
-        </View>
-        <T v="title">{t.label}</T>
-      </View>
-    );
-
   return (
     <GestureDetector gesture={swipe}>
       <View style={{ flex: 1, overflow: 'hidden' }}>
-        <Animated.View style={{ flex: 1, transform: [{ translateX: dx }] }}>
-          {children}
-          {peek(next, 1)}
-          {peek(prev, -1)}
+        <Animated.View style={{ flex: 1, transform: [{ translateX: pos }] }}>
+          {tabs.map((t, i) => {
+            if (Math.abs(i - current) > 1) return null;
+            const Page = pageFor(t.href);
+            if (!Page) return null;
+            const here = i === current;
+            const content = <Page />;
+            return (
+              <PagerPage key={t.href} here={here} left={i * W} width={W}>
+                {t.href === '/settings' ? content : <ConnectionGate>{content}</ConnectionGate>}
+              </PagerPage>
+            );
+          })}
         </Animated.View>
       </View>
     </GestureDetector>
@@ -257,9 +280,12 @@ export function AppShell() {
 
   return (
     <View style={{ flex: 1 }}>
-      <TabSwipe tabs={tabs} current={current} onGo={go}>
-        {page}
-      </TabSwipe>
+      {/* on a tab page: the swipeable pager; on anything deeper (an app, a panel): just the page */}
+      {match && pathname === match.href && pageFor(match.href) ? (
+        <TabPager tabs={tabs} current={current} onSettle={(href) => router.navigate(href as never)} />
+      ) : (
+        page
+      )}
       <View pointerEvents="box-none" style={[styles.tabWrap, { bottom: Math.max(insets.bottom, 10) }]}>
         <Glass radius={34} style={{ height: big ? 78 : TAB_BAR_HEIGHT }}>
           <View accessibilityRole="tablist" style={[styles.tabBar, { flex: 1 }]}>
