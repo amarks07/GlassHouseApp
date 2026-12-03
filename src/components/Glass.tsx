@@ -50,9 +50,9 @@ export function Glass({ children, style, radius = 24, active, elevated, pointerE
       pointerEvents={pointerEvents}
       style={[
         styles.base,
-        { borderRadius: radius, borderColor: active ? 'rgba(255,255,255,0.9)' : g.border },
-        // depth: the pane floats a little above the background
-        { boxShadow: light ? '0 8px 24px rgba(58,58,90,0.14)' : elevated ? '0 30px 60px rgba(0,0,0,0.4)' : '0 10px 30px rgba(8,8,30,0.22)' },
+        { borderRadius: radius },
+        // depth: the pane is lifted off the background by a soft shadow (no outline)
+        { boxShadow: light ? '0 12px 30px rgba(58,58,90,0.16)' : elevated ? '0 30px 60px rgba(0,0,0,0.42)' : '0 14px 34px rgba(8,8,30,0.28)' },
         style,
       ]}>
       {!solid && !active && (
@@ -75,14 +75,20 @@ export function Glass({ children, style, radius = 24, active, elevated, pointerE
           style={[StyleSheet.absoluteFill, { borderRadius: radius }]}
         />
       )}
-      {/* the lit edge: a 1px inner highlight that follows the rounded corners (Figma: inset 0 1px 0) */}
+      {/* "liquid" edge: no stroke — the light lives inside the glass. A crisp top
+          highlight, a soft inner glow around the rim and a darker bottom inner edge
+          give the pane thickness. */}
       <View
         pointerEvents="none"
         style={[
           StyleSheet.absoluteFill,
           {
             borderRadius: radius,
-            boxShadow: `inset 0 1px 0 ${active ? 'rgba(255,255,255,0.95)' : light ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.42)'}, inset 0 -1px 0 ${light ? 'rgba(255,255,255,0.25)' : 'rgba(255,255,255,0.06)'}`,
+            boxShadow: [
+              `inset 0 1.5px 0 ${active ? 'rgba(255,255,255,0.95)' : light ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.55)'}`,
+              `inset 0 0 14px ${active ? 'rgba(255,255,255,0.5)' : light ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.14)'}`,
+              `inset 0 -2px 4px ${light ? 'rgba(58,58,90,0.12)' : active ? 'rgba(0,0,0,0.12)' : 'rgba(0,0,0,0.28)'}`,
+            ].join(', '),
           },
         ]}
       />
@@ -94,6 +100,5 @@ export function Glass({ children, style, radius = 24, active, elevated, pointerE
 const styles = StyleSheet.create({
   base: {
     overflow: 'hidden',
-    borderWidth: StyleSheet.hairlineWidth * 2,
   },
 });
