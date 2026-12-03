@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import { addItem, BREAKPOINTS, compact, DEFAULT_COLUMNS, findFreeSpot, PHONE_COLUMNS, reflow, removeItem, resizeItem, scaleLayout, scaleSize, type Breakpoint, type GridItem } from '@/layout/engine';
+import { addItem, BREAKPOINTS, collides, compact, DEFAULT_COLUMNS, findFreeSpot, PHONE_COLUMNS, reflow, removeItem, resizeItem, scaleLayout, scaleSize, type Breakpoint, type GridItem } from '@/layout/engine';
 import { loadJSON, saveJSON } from './storage';
 import { useSettings } from './settings';
 
@@ -190,7 +190,8 @@ interface DashboardsContextValue {
   setActive: (id: string) => void;
   setLayout: (bp: Breakpoint, items: GridItem[], opts?: { centered?: boolean }) => void;
   resetLayout: (bp: Breakpoint) => void;
-  addWidget: (config: Omit<WidgetConfig, 'id'>, size: { w: number; h: number }) => string;
+  /** `at`: put it in this spot on that layout if it fits (e.g. you tapped an empty cell) */
+  addWidget: (config: Omit<WidgetConfig, 'id'>, size: { w: number; h: number }, at?: { bp: Breakpoint; x: number; y: number }) => string;
   updateWidget: (id: string, patch: Partial<WidgetConfig>) => void;
   removeWidget: (id: string) => void;
   resizeWidget: (bp: Breakpoint, id: string, size: { w: number; h: number }) => void;
@@ -250,7 +251,7 @@ export function DashboardsProvider({ children }: { children: ReactNode }) {
               }
             : { ...d, layouts: { ...d.layouts, [bp]: undefined }, centered: { ...d.centered, [bp]: false } },
         ),
-      addWidget: (config, size) => {
+      addWidget: (config, size, at) => {
         const id = `${config.type}_${Date.now().toString(36)}`;
         mutateActive((d) => {
           let next: Dashboard = { ...d, widgets: { ...d.widgets, [id]: { ...config, id } } };
@@ -259,7 +260,12 @@ export function DashboardsProvider({ children }: { children: ReactNode }) {
             const c = colsFor(bp);
             const sz = bp === 'phone' ? { w: Math.min(size.w, c), h: size.h } : scaleSize(size, c);
             const current = layoutFor(d, bp, c);
-            const spot = findFreeSpot(current, sz.w, sz.h, c);
+            let spot = findFreeSpot(current, sz.w, sz.h, c);
+            if (at && at.bp === bp) {
+              // the tapped cell, nudged left if the widget would run off the edge
+              const want = { id, x: Math.max(0, Math.min(at.x, c - sz.w)), y: at.y, ...sz };
+              if (!current.some((it) => collides(it, want))) spot = { x: want.x, y: want.y };
+            }
             next = withLayout(next, bp, compact([...current, { id, ...spot, ...sz }], c), c);
           });
           return next;

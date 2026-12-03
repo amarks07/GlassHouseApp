@@ -4,6 +4,7 @@ import { Pressable, TextInput, View } from 'react-native';
 import { Button, Chip, IconButton, Segmented, T } from '@/components/controls';
 import { Icon, type IconName } from '@/components/Icon';
 import { scaleSize } from '@/layout/engine';
+import type { Breakpoint } from '@/layout/engine';
 import { breakpointLabel, useLayoutMetrics } from '@/layout/useLayoutMetrics';
 import { layoutFor, useDashboards, type GroupButton, type TapAction, type WidgetConfig, type WidgetType } from '@/state/dashboards';
 import { colors } from '@/theme';
@@ -35,7 +36,7 @@ function Header({ title, subtitle, onClose, onBack }: { title: string; subtitle?
 
 /* ---------------- Add widget ---------------- */
 
-export function AddWidgetSheet({ onClose }: { onClose: () => void }) {
+export function AddWidgetSheet({ onClose, at }: { onClose: () => void; at?: { bp: Breakpoint; x: number; y: number } }) {
   const { addWidget } = useDashboards();
   const p = usePalette();
   const inputStyle = useInputStyle();
@@ -85,7 +86,7 @@ export function AddWidgetSheet({ onClose }: { onClose: () => void }) {
       return { w: w0, h: h0 };
     })();
     if (isExternal) {
-      addWidget({ type, appId, title: title.trim() || settings.externalApps.find((x) => x.manifest.id === appId)?.manifest.name }, appSize);
+      addWidget({ type, appId, title: title.trim() || settings.externalApps.find((x) => x.manifest.id === appId)?.manifest.name }, appSize, at);
       onClose();
       return;
     }
@@ -98,6 +99,7 @@ export function AddWidgetSheet({ onClose }: { onClose: () => void }) {
           ? { type, entityIds: ids, title: title.trim() || undefined }
           : { type, entityId: ids[0], title: title.trim() || undefined },
       meta.defaultSize,
+      at,
     );
     onClose();
   };

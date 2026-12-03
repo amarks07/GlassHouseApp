@@ -80,6 +80,8 @@ export interface Settings {
   // Display & app
   fullscreen: boolean;
   keepAwake: boolean;
+  /** which round of device defaults this install has had (see SettingsProvider) */
+  defaultsVersion?: number;
   screensaverMinutes: number; // 0 = off
   /** clock = shaded wallpaper with the time; photos = your own pictures as a slideshow */
   screensaverStyle: 'clock' | 'photos' | 'aerial';
@@ -221,14 +223,16 @@ export const defaultSettings: Settings = {
 export function defaultsForDevice(shortestSide: number): Settings {
   const phone = shortestSide < 600;
   return phone
-    ? { ...defaultSettings, fullscreen: false, keepAwake: false, screensaverMinutes: 0 }
-    : { ...defaultSettings, fullscreen: true, keepAwake: true, screensaverMinutes: 5 };
+    ? { ...defaultSettings, fullscreen: false, keepAwake: false, screensaverMinutes: 0, defaultsVersion: DEFAULTS_VERSION }
+    : { ...defaultSettings, fullscreen: true, keepAwake: true, screensaverMinutes: 5, defaultsVersion: DEFAULTS_VERSION };
 }
 
 function deviceDefaults(): Settings {
   const { width, height } = Dimensions.get('screen');
   return defaultsForDevice(Math.min(width, height));
 }
+
+const DEFAULTS_VERSION = 2;
 
 export const SETTINGS_KEY = 'glass-home/settings/v1';
 const KEY = SETTINGS_KEY;
@@ -242,12 +246,21 @@ interface SettingsContextValue {
 const SettingsContext = createContext<SettingsContextValue | null>(null);
 
 export function SettingsProvider({ children }: { children: ReactNode }) {
-  const [settings, setSettings] = useState<Settings>(defaultSettings);
+  const [settings, setSettings] = useState<Settings>(deviceDefaults);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     // anything you've saved wins; anything you haven't comes from the device-appropriate defaults
-    loadJSON(KEY, deviceDefaults()).then((s) => {
+    loadJSON(KEY, deviceDefaults()).then((loadedSettings) => {
+      let s = loadedSettings;
+      // Installs from before phones had their own defaults saved fullscreen + keep awake on.
+      // Turn those off once on phones; anything you change afterwards is kept.
+      if ((s.defaultsVersion ?? 0) < DEFAULTS_VERSION) {
+        const { width, height } = Dimensions.get('screen');
+        if (Math.min(width, height) < 600) s = { ...s, fullscreen: false, keepAwake: false };
+        s = { ...s, defaultsVersion: DEFAULTS_VERSION };
+        saveJSON(KEY, s);
+      }
       const columns = Number.isFinite(s.columns) ? Math.round(s.columns) : DEFAULT_COLUMNS;
       setSettings({
         ...s,

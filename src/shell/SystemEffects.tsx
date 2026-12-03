@@ -51,13 +51,13 @@ export function SystemEffects() {
 
   // Browsers only allow fullscreen after a user gesture: enter it on the first touch.
   useEffect(() => {
-    if (Platform.OS !== 'web' || !settings.fullscreen || typeof document === 'undefined') return;
+    if (!loaded || Platform.OS !== 'web' || !settings.fullscreen || typeof document === 'undefined') return;
     const enter = () => {
       if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
     };
     document.addEventListener('pointerdown', enter, { once: true });
     return () => document.removeEventListener('pointerdown', enter);
-  }, [settings.fullscreen]);
+  }, [loaded, settings.fullscreen]);
 
   return (
     <>

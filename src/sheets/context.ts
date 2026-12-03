@@ -1,3 +1,4 @@
+import type { Breakpoint } from '@/layout/engine';
 import type { CalEvent } from '@/calendar/dates';
 import { createContext, useContext } from 'react';
 
@@ -5,7 +6,7 @@ export type SheetSpec =
   | { kind: 'light'; entityIds: string[]; groupId?: string; title?: string; selected?: string }
   | { kind: 'camera'; entityId: string; reason?: string; autoCloseSec?: number }
   | { kind: 'panel'; title: string; path: string; color?: string; icon?: string }
-  | { kind: 'addWidget' }
+  | { kind: 'addWidget'; at?: { bp: Breakpoint; x: number; y: number } }
   | { kind: 'tileSettings'; widgetId: string }
   | { kind: 'newEvent'; date?: string }
   | { kind: 'event'; event: CalEvent }

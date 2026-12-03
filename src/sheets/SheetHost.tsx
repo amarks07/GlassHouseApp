@@ -106,7 +106,7 @@ export function SheetHost({ children }: { children: ReactNode }) {
         content = <PanelSheet {...spec} onClose={close} />;
         break;
       case 'addWidget':
-        content = <AddWidgetSheet onClose={close} />;
+        content = <AddWidgetSheet onClose={close} at={spec.at} />;
         break;
       case 'tileSettings':
         content = <TileSettingsSheet widgetId={spec.widgetId} onClose={close} />;

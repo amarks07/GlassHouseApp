@@ -58,6 +58,12 @@ export function DashboardGrid({ bp, cols, cell, rowH, gap, editing: editMode, on
   const pitchY = rowH + gap;
   const totalRows = rows(items) + (editing ? 2 : 0);
   const height = Math.max(0, totalRows * pitchY - gap);
+  // cells covered by a tile (the rest are tappable "add here" spots in edit mode)
+  const occupied = useMemo(() => {
+    const set = new Set<number>();
+    for (const it of items) for (let yy = it.y; yy < it.y + it.h; yy++) for (let xx = it.x; xx < it.x + it.w; xx++) set.add(yy * cols + xx);
+    return set;
+  }, [items, cols]);
 
   const update = useCallback((next: GridItem[]) => {
     previewRef.current = next;
@@ -136,13 +142,29 @@ export function DashboardGrid({ bp, cols, cell, rowH, gap, editing: editMode, on
         onLongPress={settings.longPressToEdit && !editing ? () => (haptic('medium'), onEnterEdit()) : undefined}
       />
       {editing &&
-        Array.from({ length: totalRows * cols }).map((_, i) => (
-          <View
-            key={`cell-${i}`}
-            pointerEvents="none"
-            style={[styles.cell, { borderColor: p.dashed, width: cell, height: rowH, left: (i % cols) * (cell + gap), top: Math.floor(i / cols) * pitchY }]}
-          />
-        ))}
+        Array.from({ length: totalRows * cols }).map((_, i) => {
+          const x = i % cols;
+          const y = Math.floor(i / cols);
+          const style = [styles.cell, { borderColor: p.dashed, width: cell, height: rowH, left: x * (cell + gap), top: y * pitchY }];
+          // empty outlined spots are buttons: tap one to add a widget right there
+          if (occupied.has(i)) return <View key={`cell-${i}`} pointerEvents="none" style={style} />;
+          return (
+            <Pressable
+              key={`cell-${i}`}
+              onPress={() => sheets.open({ kind: 'addWidget', at: { bp, x, y } })}
+              accessibilityRole="button"
+              accessibilityLabel={`Add a widget here, row ${y + 1}, column ${x + 1}`}
+              style={({ pressed }) => [style, pressed && { backgroundColor: p.surface }]}>
+              {({ pressed }) =>
+                pressed ? (
+                  <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+                    <Icon name="plus" size={20} color={p.iconDim} />
+                  </View>
+                ) : null
+              }
+            </Pressable>
+          );
+        })}
       {/* Render in a stable order: re-ordering views mid-drag would cancel the gesture. */}
       {Object.keys(active.widgets).map((id) => {
         const item = byId.get(id);
