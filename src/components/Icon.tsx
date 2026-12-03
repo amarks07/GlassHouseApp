@@ -1,3 +1,4 @@
+import { LightSlidersIcon, WidgetGroupIcon, WidgetListIcon } from './customIcons';
 import {
   Bell,
   Camera,
@@ -97,6 +98,9 @@ const icons = {
   image: ImageIcon,
   lamp: Lamp,
   grid: LayoutGrid,
+  widgetList: WidgetListIcon,
+  widgetGroup: WidgetGroupIcon,
+  lightSliders: LightSlidersIcon,
   tabs: LayoutList,
   bulb: Lightbulb,
   lock: Lock,
