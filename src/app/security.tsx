@@ -2,7 +2,9 @@ import { useMemo } from 'react';
 import { TextInput, View } from 'react-native';
 
 import { ALARM_SERVICE, describeAction, type AlarmAction } from '@/automation/schedules';
-import { Bubble, T } from '@/components/controls';
+import { Bubble, Button, T } from '@/components/controls';
+import { CameraAlertsCard } from '@/security/CameraAlertsCard';
+import { useSecurity } from '@/security/useSecurity';
 import { ModeButtons, type ModeOption } from '@/components/ModeButtons';
 import { ScheduleList } from '@/components/ScheduleList';
 import { useInputStyle } from '@/sheets/EntityPicker';
@@ -28,14 +30,22 @@ export default function SecurityScreen() {
   const { callService } = useHass();
   const { isPhone } = useLayoutMetrics();
   const input = useInputStyle();
-  const { locks, covers, alarm } = useMemo(() => {
+  const sec = useSecurity();
+  const { locks, covers } = useMemo(() => {
     const all = Object.values(entities);
     return {
       locks: all.filter((e) => domainOf(e.entity_id) === 'lock'),
       covers: all.filter((e) => domainOf(e.entity_id) === 'cover' && ['garage', 'gate', 'door', undefined].includes(e.attributes.device_class as string | undefined)),
-      alarm: all.find((e) => domainOf(e.entity_id) === 'alarm_control_panel'),
     };
   }, [entities]);
+
+  // the alarm panel, or the Glass House helper for homes with cameras but no panel
+  const alarm = sec.modeEntity ? entities[sec.modeEntity] : undefined;
+  const isHelper = sec.modeEntity.startsWith('input_select.');
+  const setMode = (v: AlarmMode) =>
+    isHelper
+      ? callService('input_select', 'select_option', { entity_id: sec.modeEntity, option: v })
+      : callService('alarm_control_panel', ALARM_SERVICE[v], { entity_id: sec.modeEntity });
 
   const unlocked = locks.filter((l) => l.state !== 'locked');
   const open = covers.filter((c) => c.state !== 'closed');
@@ -57,16 +67,16 @@ export default function SecurityScreen() {
       </Enter>
       {alarm && (
         <>
-          <SectionTitle>Alarm</SectionTitle>
+          <SectionTitle>{isHelper ? 'Security mode' : 'Alarm'}</SectionTitle>
           <Enter index={1}>
             <ModeButtons<AlarmMode>
-              label="Alarm mode"
+              label={isHelper ? 'Security mode' : 'Alarm mode'}
               value={alarm.state as AlarmMode}
               options={ALARM_MODES}
-              onChange={(v) => callService('alarm_control_panel', ALARM_SERVICE[v], { entity_id: alarm.entity_id })}
+              onChange={setMode}
             />
           </Enter>
-          <SectionTitle>Alarm schedule</SectionTitle>
+          <SectionTitle>{isHelper ? 'Schedule' : 'Alarm schedule'}</SectionTitle>
           <Enter index={2}>
             <Glass radius={24} style={{ padding: 16 }}>
               <ScheduleList
@@ -75,7 +85,7 @@ export default function SecurityScreen() {
                 defaults={{ time: '22:30', alarm: { mode: 'armed_night' } }}
                 renderAction={(d, set) => (
                   <View style={{ gap: 10 }}>
-                    <T v="section">Set the alarm to</T>
+                    <T v="section">{isHelper ? 'Set security to' : 'Set the alarm to'}</T>
                     <ModeButtons<AlarmMode>
                       label="Scheduled alarm mode"
                       value={d.alarm?.mode}
@@ -94,6 +104,9 @@ export default function SecurityScreen() {
                       />
                     ) : null}
                     <T v="caption">{describeAction(d)}</T>
+                    {sec.prefs.presence && d.alarm?.mode === 'armed_away' ? (
+                      <T v="caption">Phone locations are on, so this is skipped while anyone is home.</T>
+                    ) : null}
                   </View>
                 )}
               />
@@ -101,6 +114,25 @@ export default function SecurityScreen() {
           </Enter>
         </>
       )}
+      {!alarm && (sec.found.length > 0 || sec.candidates.length > 0) && (
+        <>
+          <SectionTitle>Security mode</SectionTitle>
+          <Enter index={1}>
+            <Glass radius={24} style={{ padding: 16, gap: 12 }}>
+              <T v="body">No alarm panel found. Glass House can add a security mode to Home Assistant (Off, Home, Away, Night) so your cameras, schedules and phone locations have something to follow.</T>
+              {sec.live ? (
+                <Button label="Add security mode" icon="shield" kind="primary" loading={sec.busy} onPress={sec.createHelper} />
+              ) : (
+                <T v="caption">Connect to Home Assistant to add it.</T>
+              )}
+            </Glass>
+          </Enter>
+        </>
+      )}
+      <SectionTitle>Cameras & presence</SectionTitle>
+      <Enter index={3}>
+        <CameraAlertsCard sec={sec} />
+      </Enter>
     </>
   );
 

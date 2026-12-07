@@ -1,0 +1,213 @@
+import { TextInput, View } from 'react-native';
+
+import { Bubble, Chip, Segmented, T, Toggle } from '@/components/controls';
+import { Glass } from '@/components/Glass';
+import { Row } from '@/components/SettingsKit';
+import { useAllEntities } from '@/ha/HomeAssistantProvider';
+import { useInputStyle } from '@/sheets/EntityPicker';
+import { colors } from '@/theme';
+import type { SecurityMode, SwitchKind } from './automation';
+import type { useSecurity } from './useSecurity';
+
+const MODE_CHIPS: { value: SecurityMode; label: string }[] = [
+  { value: 'armed_home', label: 'Home' },
+  { value: 'armed_away', label: 'Away' },
+  { value: 'armed_night', label: 'Night' },
+];
+const KIND_LABEL: Record<SwitchKind, string> = { record: 'Recording', push: 'Push alerts' };
+
+/**
+ * Security tab: Reolink recording + push notifications follow the security mode, and (with
+ * phone locations on) go quiet while anyone is home. Everything here is saved to Home
+ * Assistant as automations by useSecurity.
+ */
+export function CameraAlertsCard({ sec }: { sec: ReturnType<typeof useSecurity> }) {
+  const { prefs, apply, found, people, candidates, name, now, live, busy, error, alarm, modeEntity } = sec;
+  const entities = useAllEntities();
+  const input = useInputStyle();
+  const modeNoun = alarm ? 'alarm' : 'security mode';
+
+  // a camera's switches, grouped: { camera: "switch.front_door", record?, push? }
+  const cameras = [...new Set(found.map((f) => f.camera))].map((camera) => ({
+    camera,
+    label: name(found.find((f) => f.camera === camera)!.entityId).replace(/\s+(record|push notifications|push)$/i, ''),
+    switches: found.filter((f) => f.camera === camera),
+  }));
+  const selected = new Set(prefs.switches ?? found.map((f) => f.entityId));
+  const toggleSwitch = (id: string) => {
+    const next = new Set(selected);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    apply({ switches: found.map((f) => f.entityId).filter((x) => next.has(x)) });
+  };
+  const toggleMode = (m: SecurityMode) =>
+    apply({ alertModes: prefs.alertModes.includes(m) ? prefs.alertModes.filter((x) => x !== m) : [...prefs.alertModes, m] });
+  const peopleSet = new Set(people.map((p) => p.id));
+  const togglePerson = (id: string) => {
+    const next = peopleSet.has(id) ? people.map((p) => p.id).filter((x) => x !== id) : [...people.map((p) => p.id), id];
+    apply({ people: next });
+  };
+  const active = prefs.camerasFollow && found.length > 0;
+
+  return (
+    <Glass radius={24} style={{ padding: 16 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingBottom: 6 }} accessibilityLiveRegion="polite">
+        <Bubble size={46} icon="cctv" color={active && now.on ? colors.blueStrong : undefined} />
+        <View style={{ flex: 1 }}>
+          <T v="heading">{!active ? 'Camera alerts' : now.on ? 'Recording & alerts on' : 'Recording & alerts off'}</T>
+          <T v="caption">{!active ? 'Cameras record and alert on their own schedule' : `${now.reason} · live view keeps working`}</T>
+        </View>
+      </View>
+
+      {found.length === 0 ? (
+        <T v="caption" style={{ paddingVertical: 10 }}>
+          No Reolink recording or push switches found. Add your cameras with Home Assistant&apos;s Reolink integration and they&apos;ll show up here.
+        </T>
+      ) : (
+        <>
+          <Row
+            first
+            title={`Follow the ${modeNoun}`}
+            hint={`Recording and push notifications turn on when the ${modeNoun} is armed and off when it's off. Cameras keep streaming.`}
+            right={<Toggle value={prefs.camerasFollow} onChange={(v) => apply({ camerasFollow: v })} loading={busy} />}
+          />
+          {prefs.camerasFollow && (
+            <>
+              <Row
+                stack
+                title="On in these modes"
+                hint="Off always turns them off."
+                right={
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                    {MODE_CHIPS.map((m, i) => (
+                      <Chip key={m.value} index={i} label={m.label} active={prefs.alertModes.includes(m.value)} onPress={() => toggleMode(m.value)} />
+                    ))}
+                  </View>
+                }
+              />
+              <Row
+                stack
+                title="Cameras"
+                hint="What each camera turns on and off."
+                right={
+                  <View style={{ gap: 10 }}>
+                    {cameras.map((c) => (
+                      <View key={c.camera} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                        <T v="body" style={{ flex: 1, minWidth: 110 }}>{c.label}</T>
+                        {c.switches.map((s, i) => (
+                          <Chip
+                            key={s.entityId}
+                            index={i}
+                            icon={s.kind === 'record' ? 'cam' : 'bell'}
+                            label={KIND_LABEL[s.kind]}
+                            active={selected.has(s.entityId)}
+                            onPress={() => toggleSwitch(s.entityId)}
+                          />
+                        ))}
+                      </View>
+                    ))}
+                  </View>
+                }
+              />
+            </>
+          )}
+        </>
+      )}
+
+      <Row
+        first={found.length === 0}
+        title="Use phone locations"
+        hint={
+          candidates.length
+            ? 'From the Home Assistant app on your phones. While anyone is home, recording and push alerts stay off.'
+            : 'No people with the Home Assistant app found. Add the app to your phones and link them to people in Home Assistant.'
+        }
+        right={<Toggle value={prefs.presence} onChange={(v) => apply({ presence: v })} loading={busy} />}
+      />
+      {prefs.presence && candidates.length > 0 && (
+        <>
+          <Row
+            stack
+            title="Whose phones count"
+            right={
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {candidates.map((id, i) => {
+                  const home = entities[id]?.state === 'home';
+                  return (
+                    <Chip key={id} index={i} icon={home ? 'home' : 'pin'} label={`${name(id)} · ${home ? 'home' : 'away'}`} active={peopleSet.has(id)} onPress={() => togglePerson(id)} />
+                  );
+                })}
+              </View>
+            }
+          />
+          {modeEntity ? (
+            <>
+              <Row
+                stack
+                title="When someone gets home"
+                right={
+                  <Segmented<SecurityMode | 'keep'>
+                    value={prefs.onArrive}
+                    onChange={(onArrive) => apply({ onArrive })}
+                    options={[
+                      { value: 'disarmed', label: 'Turn off' },
+                      { value: 'armed_home', label: 'Arm Home' },
+                      { value: 'keep', label: "Don't change" },
+                    ]}
+                  />
+                }
+              />
+              <Row
+                stack
+                title="When everyone has left"
+                right={
+                  <Segmented<SecurityMode | 'keep'>
+                    value={prefs.onLeave}
+                    onChange={(onLeave) => apply({ onLeave })}
+                    options={[
+                      { value: 'armed_away', label: 'Arm Away' },
+                      { value: 'keep', label: "Don't change" },
+                    ]}
+                  />
+                }
+              />
+              <Row
+                stack
+                title="Wait before arming"
+                hint="Everyone has to be gone this long, so a GPS blip doesn't arm the house."
+                right={
+                  <Segmented<string>
+                    value={String(prefs.leaveDelay)}
+                    onChange={(v) => apply({ leaveDelay: Number(v) })}
+                    options={['0', '5', '10', '15'].map((v) => ({ value: v, label: v === '0' ? 'Now' : `${v} min` }))}
+                  />
+                }
+              />
+              {alarm && entities[alarm]?.attributes.code_format ? (
+                <TextInput
+                  value={prefs.code ?? ''}
+                  onChangeText={(code) => apply({ code: code || undefined })}
+                  placeholder="Alarm code (needed by your panel)"
+                  secureTextEntry
+                  keyboardType="number-pad"
+                  accessibilityLabel="Alarm code for arming by location"
+                  style={[input, { marginTop: 8 }]}
+                />
+              ) : null}
+            </>
+          ) : null}
+        </>
+      )}
+
+      {error ? (
+        <T v="caption" style={{ color: colors.red, marginTop: 8 }} accessibilityLiveRegion="polite">
+          Couldn&apos;t save to Home Assistant: {error}
+        </T>
+      ) : (prefs.camerasFollow || prefs.presence) ? (
+        <T v="caption" style={{ marginTop: 8 }}>
+          {live ? 'Saved to Home Assistant as automations, so this works even when the hub is asleep.' : 'Demo mode: kept in the app only.'}
+        </T>
+      ) : null}
+    </Glass>
+  );
+}

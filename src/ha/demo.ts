@@ -82,6 +82,17 @@ export function createDemoEntities(): HassEntities {
     entity('scene.away', 'scening', { friendly_name: 'Away', icon: 'home' }),
     entity('scene.bedtime', 'scening', { friendly_name: 'Bedtime', icon: 'moon' }),
     entity('alarm_control_panel.home', 'armed_home', { friendly_name: 'Alarm' }),
+    // people whose phones run the Home Assistant app
+    entity('person.alex', 'home', { friendly_name: 'Alex', source: 'device_tracker.alex_phone' }),
+    entity('person.sam', 'not_home', { friendly_name: 'Sam', source: 'device_tracker.sam_phone' }),
+    // Reolink's per-camera recording / push switches
+    ...['front_door', 'driveway', 'backyard', 'garage'].flatMap((c) => {
+      const name = c.split('_').map((w) => w[0].toUpperCase() + w.slice(1)).join(' ');
+      return [
+        entity(`switch.${c}_record`, 'on', { friendly_name: `${name} Record`, icon: 'mdi:record-rec' }),
+        entity(`switch.${c}_push_notifications`, 'on', { friendly_name: `${name} Push notifications`, icon: 'mdi:message-badge' }),
+      ];
+    }),
     entity('event.front_doorbell', new Date(Date.now() - 5 * 3600e3).toISOString(), { friendly_name: 'Front Doorbell', device_class: 'doorbell', event_type: 'ring', event_types: ['ring'] }),
     entity('binary_sensor.porch_motion', 'off', { friendly_name: 'Porch Motion', device_class: 'motion' }),
     entity('binary_sensor.hallway_presence', 'off', { friendly_name: 'Hallway Presence', device_class: 'occupancy' }),
@@ -179,6 +190,18 @@ export function applyDemoService(
         break;
       case 'scene.turn_on':
         touch(now());
+        break;
+      case 'switch.turn_on':
+        touch('on');
+        break;
+      case 'switch.turn_off':
+        touch('off');
+        break;
+      case 'switch.toggle':
+        touch(e.state === 'on' ? 'off' : 'on');
+        break;
+      case 'input_select.select_option':
+        touch(String(data.option));
         break;
       case 'alarm_control_panel.alarm_disarm':
         touch('disarmed');

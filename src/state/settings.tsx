@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 
 import type { AlertRule } from '@/alerts/rules';
 import type { Schedule } from '@/automation/schedules';
+import { DEFAULT_SECURITY, type SecurityPrefs } from '@/security/automation';
 import type { PersonProfile } from '@/people/match';
 import type { ClimatePrefs } from '@/widgets/climate';
 import type { InstalledApp } from '@/apps/manifest';
@@ -120,6 +121,10 @@ export interface Settings {
   alertRules: AlertRule[];
   /** alarm + thermostat schedules (mirrored to Home Assistant automations) */
   schedules: Schedule[];
+  /** cameras follow the security mode / phone locations (mirrored to Home Assistant automations) */
+  security: SecurityPrefs;
+  /** what was last saved to Home Assistant for `security` (to notice when it needs saving again) */
+  securitySynced?: string;
   /** per thermostat: which modes / fan speeds / presets it offers in the app */
   climatePrefs: Record<string, ClimatePrefs>;
   // People: switch the look when Home Assistant's face recognition sees someone at the hub
@@ -192,6 +197,7 @@ export const defaultSettings: Settings = {
   cameraOrder: [],
   alertRules: [],
   schedules: [],
+  security: DEFAULT_SECURITY,
   climatePrefs: {},
   personThemesEnabled: false,
   faceEntity: '',

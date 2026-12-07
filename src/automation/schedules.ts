@@ -90,14 +90,19 @@ export function modeLabel(m: string): string {
 }
 
 /** Automation config for Home Assistant's /api/config/automation/config/<id>. */
-export function toAutomation(s: Schedule): Record<string, unknown> {
+export function toAutomation(s: Schedule, guard?: { awayOnlyWhenEmpty?: string }): Record<string, unknown> {
   const { h, m } = parseTime(s.time);
   const at = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00`;
   const days = [...new Set(s.days)].sort();
-  const conditions = days.length && days.length < 7 ? [{ condition: 'time', weekday: days.map((d) => WEEKDAYS[d]) }] : [];
+  const conditions: Record<string, unknown>[] = days.length && days.length < 7 ? [{ condition: 'time', weekday: days.map((d) => WEEKDAYS[d]) }] : [];
+  // with phone locations on, arming Away waits until nobody is home
+  if (s.kind === 'alarm' && s.alarm?.mode === 'armed_away' && guard?.awayOnlyWhenEmpty) conditions.push({ condition: 'template', value_template: guard.awayOnlyWhenEmpty });
   const target = { entity_id: s.entityId };
   const actions: Record<string, unknown>[] = [];
-  if (s.kind === 'alarm' && s.alarm) {
+  if (s.kind === 'alarm' && s.alarm && s.entityId.startsWith('input_select.')) {
+    // the Glass House security helper (homes with cameras but no alarm panel)
+    actions.push({ action: 'input_select.select_option', target, data: { option: s.alarm.mode } });
+  } else if (s.kind === 'alarm' && s.alarm) {
     actions.push({ action: `alarm_control_panel.${ALARM_SERVICE[s.alarm.mode]}`, target, ...(s.alarm.code ? { data: { code: s.alarm.code } } : {}) });
   }
   if (s.kind === 'climate' && s.climate) {

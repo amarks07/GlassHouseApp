@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
-import { useHass } from '@/ha/HomeAssistantProvider';
+import { useAllEntities, useHass } from '@/ha/HomeAssistantProvider';
+import { DEFAULT_SECURITY, scheduleGuard, trackedPeople } from '@/security/automation';
 import { useSettings } from '@/state/settings';
 import { automationId, toAutomation, type Schedule, type ScheduleKind } from './schedules';
 
@@ -19,10 +20,13 @@ export function useSchedules(kind: ScheduleKind, entityId: string | undefined) {
   const all = settings.schedules ?? [];
   const list = all.filter((s) => s.kind === kind && s.entityId === entityId).sort((a, b) => a.time.localeCompare(b.time));
   const live = status === 'connected';
+  const entities = useAllEntities();
+  const security = { ...DEFAULT_SECURITY, ...settings.security };
+  const guard = scheduleGuard(security, trackedPeople(security, Object.keys(entities)));
 
   const sync = async (s: Schedule | null, removeId?: string) => {
     if (!live) return;
-    if (s && s.enabled) await apiSend('POST', `/api/config/automation/config/${automationId(s)}`, toAutomation(s));
+    if (s && s.enabled) await apiSend('POST', `/api/config/automation/config/${automationId(s)}`, toAutomation(s, guard));
     else {
       const id = removeId ?? (s ? automationId(s) : '');
       // deleting an automation that isn't there is fine
