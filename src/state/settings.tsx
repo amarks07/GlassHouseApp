@@ -117,6 +117,8 @@ export interface Settings {
   hiddenTabs: string[];
   /** camera entity ids in the order shown on the Cameras tab; new cameras go at the end */
   cameraOrder: string[];
+  /** camera tiles play live video (instead of refreshing snapshots) while on screen */
+  liveCameras: boolean;
   // Pop-ups & alerts (doorbell → camera, appliance finished → alert, …)
   alertRules: AlertRule[];
   /** alarm + thermostat schedules (mirrored to Home Assistant automations) */
@@ -195,6 +197,7 @@ export const defaultSettings: Settings = {
   tabOrder: [],
   hiddenTabs: [],
   cameraOrder: [],
+  liveCameras: true,
   alertRules: [],
   schedules: [],
   security: DEFAULT_SECURITY,

@@ -47,7 +47,7 @@ export default function CamerasScreen() {
             onReorder={(order) => update({ cameraOrder: order })}
             renderItem={(id, { index, dragging }) => (
               <View style={{ flex: 1, borderRadius: 22, overflow: 'hidden', backgroundColor: '#111', borderWidth: dragging ? 2 : 0, borderColor: 'rgba(255,255,255,0.8)' }}>
-                <CameraFeed entity={entities[id]} refreshMs={3000} />
+                <CameraFeed entity={entities[id]} live="auto" refreshMs={3000} />
                 <FeedShade />
                 <View style={{ position: 'absolute', left: 14, right: 14, bottom: 12, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <Icon name="grid" size={18} color="#fff" />
@@ -72,7 +72,7 @@ export default function CamerasScreen() {
               onPress={() => sheets.open({ kind: 'camera', entityId: id })}
               accessibilityLabel={`${nameOf(e, id)} camera`}
               style={{ width: tileW, aspectRatio: 16 / 9, borderRadius: 22, overflow: 'hidden', backgroundColor: '#111' }}>
-              <CameraFeed entity={e} refreshMs={3000} />
+              <CameraFeed entity={e} live="auto" refreshMs={3000} />
               <FeedShade />
               <LiveBadge />
               <View style={{ position: 'absolute', left: 14, right: 14, bottom: 12, flexDirection: 'row', alignItems: 'center', gap: 8 }}>

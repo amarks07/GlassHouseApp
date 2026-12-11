@@ -129,7 +129,7 @@ function RoomDetail({ room, onBack }: { room: Room; onBack?: () => void }) {
                 accessibilityRole="button"
                 accessibilityLabel={`${nameOf(c)} camera`}
                 style={{ aspectRatio: 16 / 10, borderRadius: 20, overflow: 'hidden' }}>
-                <CameraFeed entity={c} />
+                <CameraFeed entity={c} live="auto" />
                 <FeedShade />
                 <LiveBadge />
                 <T v="body" style={{ position: 'absolute', left: 14, bottom: 12 }}>{nameOf(c)}</T>

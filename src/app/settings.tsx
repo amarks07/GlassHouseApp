@@ -285,6 +285,11 @@ function DisplaySection() {
         right={<Toggle value={settings.keepAwake} onChange={(v) => update({ keepAwake: v })} />}
       />
       <Row
+        title="Live camera tiles"
+        hint="Camera tiles play live video instead of refreshing snapshots. Uses Reolink's lighter Fluent stream when available, and pauses when the tiles aren't on screen."
+        right={<Toggle value={settings.liveCameras} onChange={(v) => update({ liveCameras: v })} />}
+      />
+      <Row
         title="Screensaver when idle"
         hint={settings.screensaverStyle === 'photos' ? 'Shows your photos as a slideshow' : settings.screensaverStyle === 'aerial' ? 'Plays Apple-style Aerial videos' : 'Dims to a clock and weather'}
         right={

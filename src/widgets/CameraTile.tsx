@@ -29,7 +29,7 @@ export function CameraTile({ config, w, h, editing }: WidgetProps) {
 
   return (
     <TileShell flush editing={editing} onPress={open} onLongPress={open} accessibilityLabel={`${name} camera`}>
-      <CameraFeed entity={e} refreshMs={big ? 3000 : 10000} />
+      <CameraFeed entity={e} live="auto" refreshMs={big ? 3000 : 10000} />
       <FeedShade />
       <LiveBadge />
       <View style={{ position: 'absolute', left: 14, bottom: 12, right: big ? 170 : 14 }}>

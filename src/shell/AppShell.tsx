@@ -9,6 +9,7 @@ import { iconForMdi } from '@/apps/haPanels';
 import { Icon, iconNames, type IconName } from '@/components/Icon';
 import { RAIL_WIDTH, useLayoutMetrics } from '@/layout/useLayoutMetrics';
 import { useSettings, type Settings } from '@/state/settings';
+import { FeedVisible } from '@/widgets/feedVisibility';
 import { usePalette } from '@/state/theme';
 
 import { playEntry, playExit } from '@/components/Enter';
@@ -98,7 +99,8 @@ function PagerPage({ here, left, width, children }: { here: boolean; left: numbe
       importantForAccessibility={here ? 'auto' : 'no-hide-descendants'}
       accessibilityElementsHidden={!here}
       style={{ position: 'absolute', top: 0, bottom: 0, left, width }}>
-      {children}
+      {/* pages beside the current one don't play live camera video */}
+      <FeedVisible visible={here}>{children}</FeedVisible>
     </View>
   );
 }
