@@ -20,6 +20,7 @@ import {
 } from 'react';
 
 import { useSettings } from '@/state/settings';
+import { explainProbe, probeHa } from './diagnose';
 import { applyDemoService, createDemoEntities, demoAreas, demoEntityAreas } from './demo';
 import { EntityStore, type Area } from './store';
 
@@ -83,6 +84,16 @@ export function describeError(err: unknown, url: string): string {
   return `Connection failed (${String(err)}).`;
 }
 
+/** describeError, but when nothing connected, probe over plain HTTP to say why. */
+export async function diagnoseError(err: unknown, url: string): Promise<string> {
+  if (err !== ERR_CANNOT_CONNECT) return describeError(err, url);
+  try {
+    return explainProbe(url, await probeHa(url));
+  } catch {
+    return describeError(err, url);
+  }
+}
+
 /** Try a connection without saving anything. Used by first-run setup. */
 export async function testConnection(url: string, token: string): Promise<{ ok: true } | { ok: false; error: string }> {
   try {
@@ -90,7 +101,7 @@ export async function testConnection(url: string, token: string): Promise<{ ok: 
     conn.close();
     return { ok: true };
   } catch (err) {
-    return { ok: false, error: describeError(err, url) };
+    return { ok: false, error: await diagnoseError(err, url) };
   }
 }
 
@@ -149,6 +160,7 @@ export function HomeAssistantProvider({ children }: { children: ReactNode }) {
         loadAreas((m) => c.sendMessagePromise(m as never), store).catch(() => {});
       } catch (err) {
         set('error', describeError(err, haUrl));
+        diagnoseError(err, haUrl).then((msg) => set('error', msg)).catch(() => {});
         // keep trying in the background (a rejected token won't fix itself, so don't hammer it)
         if (err !== ERR_INVALID_AUTH) retry = setTimeout(() => !cancelled && setAttempt((n) => n + 1), RETRY_MS);
       }
