@@ -20,7 +20,7 @@ import {
 } from 'react';
 
 import { useSettings } from '@/state/settings';
-import { explainProbe, probeHa } from './diagnose';
+import { addressCandidates, explainProbe, probeHa } from './diagnose';
 import { applyDemoService, createDemoEntities, demoAreas, demoEntityAreas } from './demo';
 import { EntityStore, type Area } from './store';
 
@@ -94,14 +94,31 @@ export async function diagnoseError(err: unknown, url: string): Promise<string> 
   }
 }
 
+/**
+ * Find Home Assistant for what someone typed: a bare host tries port 8123, then port 80.
+ * Returns the address that worked (to save), or the most useful error.
+ */
+export async function findConnection(input: string, token: string): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
+  const urls = addressCandidates(input);
+  let first: { ok: false; error: string } | null = null;
+  for (const url of urls) {
+    const res = await testConnection(url, token);
+    if (res.ok) return { ok: true, url };
+    // Home Assistant answered here but refused the token: that's the error that matters
+    if (res.authFailed) return { ok: false, error: res.error };
+    first ??= { ok: false, error: res.error };
+  }
+  return first ?? { ok: false, error: 'Enter the address of your Home Assistant.' };
+}
+
 /** Try a connection without saving anything. Used by first-run setup. */
-export async function testConnection(url: string, token: string): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function testConnection(url: string, token: string): Promise<{ ok: true } | { ok: false; error: string; authFailed: boolean }> {
   try {
     const conn = await createConnection({ auth: createLongLivedTokenAuth(url, token) });
     conn.close();
     return { ok: true };
   } catch (err) {
-    return { ok: false, error: await diagnoseError(err, url) };
+    return { ok: false, error: await diagnoseError(err, url), authFailed: err === ERR_INVALID_AUTH };
   }
 }
 

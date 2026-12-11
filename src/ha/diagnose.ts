@@ -56,3 +56,19 @@ export async function probeHa(url: string, fetchImpl: typeof fetch = fetch): Pro
     clearTimeout(timer);
   }
 }
+
+/**
+ * Addresses to try for what someone typed. A bare host ("192.168.1.50") tries Home
+ * Assistant's default port 8123 first, then plain port 80 (some installs move it there).
+ * Anything with a scheme or a port is used as typed.
+ */
+export function addressCandidates(input: string): string[] {
+  const s = input.trim().replace(/\/+$/, '');
+  if (!s) return [];
+  if (/^https?:\/\//i.test(s)) return [s.replace(/^(https?)/i, (m) => m.toLowerCase())];
+  const m = s.match(/^([^/:?#]+)(:\d+)?(.*)$/);
+  if (!m) return [`http://${s}`];
+  const [, host, port, rest] = m;
+  if (port) return [`http://${host}${port}${rest}`];
+  return [`http://${host}:8123${rest}`, `http://${host}${rest}`];
+}

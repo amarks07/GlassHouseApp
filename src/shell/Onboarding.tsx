@@ -4,7 +4,8 @@ import { KeyboardAvoidingView, Platform, ScrollView, TextInput, View } from 'rea
 import { Button, Segmented, T } from '@/components/controls';
 import { Glass } from '@/components/Glass';
 import { Icon } from '@/components/Icon';
-import { normalizeHaAddress, testConnection } from '@/ha/HomeAssistantProvider';
+import { addressCandidates } from '@/ha/diagnose';
+import { findConnection } from '@/ha/HomeAssistantProvider';
 import { useLayoutMetrics } from '@/layout/useLayoutMetrics';
 import { useInputStyle } from '@/sheets/EntityPicker';
 import { useSettings } from '@/state/settings';
@@ -25,20 +26,19 @@ export function Onboarding() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const url = normalizeHaAddress(address);
   const canConnect = address.trim() !== '' && token.trim() !== '' && !busy;
 
   const connect = async () => {
     if (!canConnect) return;
     setBusy(true);
     setError(null);
-    const res = await testConnection(url, token.trim());
+    const res = await findConnection(address, token.trim());
     setBusy(false);
     if (!res.ok) {
       setError(res.error);
       return;
     }
-    update({ haUrl: url, haToken: token.trim(), demoMode: false, onboarded: true });
+    update({ haUrl: res.url, haToken: token.trim(), demoMode: false, onboarded: true });
   };
 
   return (
@@ -79,7 +79,7 @@ export function Onboarding() {
             style={inputStyle}
           />
           <T v="caption" style={{ marginTop: 6 }}>
-            {address.trim() ? `Will connect to ${url}` : 'Port 8123 is added automatically if you leave it off.'}
+            {address.trim() ? tryText(address) : 'Leave the port off and port 8123, then port 80, are tried.'}
           </T>
 
           <T v="section" style={{ marginTop: 16, marginBottom: 6 }}>Long-lived access token</T>
@@ -140,4 +140,9 @@ export function Onboarding() {
       </ScrollView>
     </KeyboardAvoidingView>
   );
+}
+
+function tryText(input: string): string {
+  const c = addressCandidates(input);
+  return c.length > 1 ? `Will try ${c[0]}, then ${c.slice(1).join(', ')}` : `Will connect to ${c[0] ?? ''}`;
 }

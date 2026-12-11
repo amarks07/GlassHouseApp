@@ -26,3 +26,11 @@ test('probeHa hits /api/ and maps results', async () => {
   assert.equal(hit, url + '/api/');
   assert.deepEqual(await probeHa(url, async () => { throw new Error('Network request failed'); }), { kind: 'error', message: 'Network request failed' });
 });
+import { addressCandidates } from '../src/ha/diagnose.ts';
+test('bare host tries 8123 then port 80; explicit forms are kept', () => {
+  assert.deepEqual(addressCandidates('192.168.8.228'), ['http://192.168.8.228:8123', 'http://192.168.8.228']);
+  assert.deepEqual(addressCandidates('192.168.8.228:80'), ['http://192.168.8.228:80']);
+  assert.deepEqual(addressCandidates('http://192.168.8.228/'), ['http://192.168.8.228']);
+  assert.deepEqual(addressCandidates('HTTPS://my.duckdns.org'), ['https://my.duckdns.org']);
+  assert.deepEqual(addressCandidates('  '), []);
+});

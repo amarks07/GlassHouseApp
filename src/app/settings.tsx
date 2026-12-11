@@ -32,7 +32,8 @@ import {
 } from '@/automation/garage';
 import { CALENDAR_COLORS, useCalendars } from '@/calendar/useCalendar';
 import { nameOf, relativeTime } from '@/ha/format';
-import { normalizeHaAddress, testConnection, useAllEntities, useHass } from '@/ha/HomeAssistantProvider';
+import { addressCandidates } from '@/ha/diagnose';
+import { findConnection, normalizeHaAddress, useAllEntities, useHass } from '@/ha/HomeAssistantProvider';
 import { BREAKPOINTS, MAX_COLUMNS, MIN_COLUMNS, type Breakpoint } from '@/layout/engine';
 import { breakpointLabel, useLayoutMetrics } from '@/layout/useLayoutMetrics';
 import { useInputStyle } from '@/sheets/EntityPicker';
@@ -87,13 +88,13 @@ function HomeAssistantSection() {
   const connect = async () => {
     setTesting(true);
     setTestError(null);
-    const res = await testConnection(normalized, token.trim());
+    const res = await findConnection(url, token.trim());
     setTesting(false);
     if (!res.ok) {
       setTestError(res.error);
       return;
     }
-    update({ haUrl: normalized, haToken: token.trim(), demoMode: false, onboarded: true });
+    update({ haUrl: res.url, haToken: token.trim(), demoMode: false, onboarded: true });
   };
 
   return (
@@ -119,7 +120,7 @@ function HomeAssistantSection() {
           keyboardType="url"
           style={inputStyle}
         />
-        {url.trim() !== '' && normalized !== url.trim() && <T v="caption" style={{ marginTop: 6 }}>Will connect to {normalized}</T>}
+        {url.trim() !== '' && normalized !== url.trim() && <T v="caption" style={{ marginTop: 6 }}>{tryText(url)}</T>}
         <T v="section" style={{ marginTop: 14, marginBottom: 6 }}>Long-lived access token</T>
         <TextInput
           value={token}
@@ -931,4 +932,9 @@ export default function SettingsScreen() {
       </View>
     </View>
   );
+}
+
+function tryText(input: string): string {
+  const c = addressCandidates(input);
+  return c.length > 1 ? `Will try ${c[0]}, then ${c.slice(1).join(', ')}` : `Will connect to ${c[0] ?? ''}`;
 }
