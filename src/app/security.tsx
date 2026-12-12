@@ -4,6 +4,7 @@ import { TextInput, View } from 'react-native';
 import { ALARM_SERVICE, describeAction, type AlarmAction } from '@/automation/schedules';
 import { Bubble, Button, T } from '@/components/controls';
 import { CameraAlertsCard } from '@/security/CameraAlertsCard';
+import { DetectionAlertsCard } from '@/security/DetectionAlertsCard';
 import { useSecurity } from '@/security/useSecurity';
 import { ModeButtons, type ModeOption } from '@/components/ModeButtons';
 import { ScheduleList } from '@/components/ScheduleList';
@@ -144,6 +145,10 @@ export default function SecurityScreen() {
       <SectionTitle>When armed</SectionTitle>
       <Enter index={3}>
         <CameraAlertsCard sec={sec} />
+      </Enter>
+      <SectionTitle>Detection alerts</SectionTitle>
+      <Enter index={4}>
+        <DetectionAlertsCard sec={sec} />
       </Enter>
     </>
   );

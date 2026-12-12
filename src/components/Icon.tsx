@@ -58,6 +58,12 @@ import {
   Workflow,
   X,
   Zap,
+  PersonStanding,
+  Car,
+  PawPrint,
+  Package,
+  Activity,
+  Smartphone,
 } from 'lucide-react-native';
 
 import { usePalette } from '@/state/theme';
@@ -126,6 +132,12 @@ const icons = {
   flow: Workflow,
   x: X,
   zap: Zap,
+  person: PersonStanding,
+  car: Car,
+  paw: PawPrint,
+  box: Package,
+  motion: Activity,
+  phone: Smartphone,
 } as const;
 
 export type IconName = keyof typeof icons;

@@ -14,6 +14,7 @@ import { usePalette } from '@/state/theme';
 
 import { playEntry, playExit } from '@/components/Enter';
 
+import { CameraLink } from './CameraLink';
 import { ConnectionGate, ConnectionScreen } from './ConnectionGate';
 import { isTabSwipeBlocked } from './tabSwipe';
 
@@ -259,6 +260,7 @@ export function AppShell() {
         </View>
         <View style={{ flex: 1 }}>{page}</View>
         <ConnectionScreen hidden={pathname.startsWith('/settings')} />
+        <CameraLink />
       </View>
     );
   }
@@ -295,6 +297,7 @@ export function AppShell() {
         </Glass>
       </View>
       <ConnectionScreen hidden={pathname.startsWith('/settings')} />
+        <CameraLink />
     </View>
   );
 }

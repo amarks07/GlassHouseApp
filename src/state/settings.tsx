@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { AlertRule } from '@/alerts/rules';
 import type { Schedule } from '@/automation/schedules';
 import { DEFAULT_SECURITY, type SecurityPrefs } from '@/security/automation';
+import { DEFAULT_DETECTIONS, type DetectionPrefs } from '@/security/detections';
 import type { PersonProfile } from '@/people/match';
 import type { ClimatePrefs } from '@/widgets/climate';
 import type { InstalledApp } from '@/apps/manifest';
@@ -127,6 +128,10 @@ export interface Settings {
   security: SecurityPrefs;
   /** what was last saved to Home Assistant for `security` (to notice when it needs saving again) */
   securitySynced?: string;
+  /** camera detection push notifications (Security tab) */
+  detections: DetectionPrefs;
+  /** detection automation ids last saved to Home Assistant (to remove ones no longer wanted) */
+  detectionIds?: string[];
   /** per thermostat: which modes / fan speeds / presets it offers in the app */
   climatePrefs: Record<string, ClimatePrefs>;
   // People: switch the look when Home Assistant's face recognition sees someone at the hub
@@ -201,6 +206,7 @@ export const defaultSettings: Settings = {
   alertRules: [],
   schedules: [],
   security: DEFAULT_SECURITY,
+  detections: DEFAULT_DETECTIONS,
   climatePrefs: {},
   personThemesEnabled: false,
   faceEntity: '',

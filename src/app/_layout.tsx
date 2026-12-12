@@ -2,7 +2,7 @@ import { BlurTargetView } from 'expo-blur';
 import { useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Platform, StyleSheet, View } from 'react-native';
+import { Animated, Linking, Platform, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -32,6 +32,11 @@ function Root() {
   const p = usePalette();
   const { asleep, poke, wake } = useIdleScreensaver();
   const appActive = useAppActive();
+  // a link into the app (e.g. tapping a camera alert) wakes it from the screensaver
+  useEffect(() => {
+    const sub = Linking.addEventListener('url', () => wake());
+    return () => sub.remove();
+  }, [wake]);
   // The screensaver hides the whole interface: only the shaded background, clock and status remain.
   const [ui] = useState(() => new Animated.Value(1));
   const wasAsleep = useRef(false);
