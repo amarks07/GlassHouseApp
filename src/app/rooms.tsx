@@ -17,7 +17,7 @@ import { useAllEntities, useAreas, useHass } from '@/ha/HomeAssistantProvider';
 import { useLayoutMetrics } from '@/layout/useLayoutMetrics';
 import { useSheets } from '@/sheets/context';
 import { colors } from '@/theme';
-import { CameraFeed, FeedShade, LiveBadge } from '@/widgets/CameraFeed';
+import { CameraFeed, FeedShade } from '@/widgets/CameraFeed';
 import { oneTilePerCamera } from '@/widgets/cameraStreams';
 
 const SHOWN = ['light', 'climate', 'lock', 'cover', 'camera'];
@@ -140,9 +140,8 @@ function RoomDetail({ room, onBack }: { room: Room; onBack?: () => void }) {
                 accessibilityRole="button"
                 accessibilityLabel={`${nameOf(c)} camera`}
                 style={{ aspectRatio: 16 / 10, borderRadius: 20, overflow: 'hidden' }}>
-                <CameraFeed entity={c} live="auto" />
+                <CameraFeed entity={c} live="auto" badge />
                 <FeedShade />
-                <LiveBadge />
                 <T v="body" style={{ position: 'absolute', left: 14, bottom: 12 }}>{nameOf(c)}</T>
               </Pressable>
               </Enter>

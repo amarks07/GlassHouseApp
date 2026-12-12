@@ -106,8 +106,14 @@ export function CameraFeed({
   refreshMs = 10000,
   contentFit = 'cover',
   style,
+  badge,
+  onLiveChange,
 }: {
   entity: HassEntity | undefined;
+  /** show the LIVE badge in the corner — only while live video is actually playing */
+  badge?: boolean;
+  /** told whether live video is playing (for a LIVE badge drawn elsewhere) */
+  onLiveChange?: (live: boolean) => void;
   live?: boolean | 'auto';
   refreshMs?: number;
   contentFit?: 'cover' | 'contain';
@@ -163,6 +169,9 @@ export function CameraFeed({
     return () => clearTimeout(t);
   }, [failedKey, key, failures]);
   const onFailed = useCallback(() => setFailedKey(key), [key]);
+  useEffect(() => {
+    onLiveChange?.(playing);
+  }, [playing, onLiveChange]);
   const onPlaying = useCallback((p: boolean) => setPlayingKey(p ? key : null), [key]);
 
   if (status === 'demo' || !entity) {
@@ -195,6 +204,7 @@ export function CameraFeed({
         />
       ) : null}
       {stream ? <LiveVideo key={key} url={stream} style={[StyleSheet.absoluteFill, style]} contentFit={contentFit} onPlaying={onPlaying} onFailed={onFailed} /> : null}
+      {badge && playing ? <LiveBadge /> : null}
       {!playing && (loadedFor !== entity.entity_id || waitingForStream) && <FeedSpinner label={waitingForStream ? 'Starting live view…' : undefined} />}
     </>
   );

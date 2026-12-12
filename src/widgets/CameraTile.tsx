@@ -5,7 +5,7 @@ import { IconButton, T } from '@/components/controls';
 import { nameOf } from '@/ha/format';
 import { useEntity } from '@/ha/HomeAssistantProvider';
 import { useSheets } from '@/sheets/context';
-import { CameraFeed, FeedShade, LiveBadge } from './CameraFeed';
+import { CameraFeed, FeedShade } from './CameraFeed';
 import { TilePlaceholder, TileShell, useTileStatus, type WidgetProps } from './TileShell';
 
 function useClock() {
@@ -29,9 +29,8 @@ export function CameraTile({ config, w, h, editing }: WidgetProps) {
 
   return (
     <TileShell flush editing={editing} onPress={open} onLongPress={open} accessibilityLabel={`${name} camera`}>
-      <CameraFeed entity={e} live="auto" refreshMs={big ? 3000 : 10000} />
+      <CameraFeed entity={e} live="auto" badge refreshMs={big ? 3000 : 10000} />
       <FeedShade />
-      <LiveBadge />
       <View style={{ position: 'absolute', left: 14, bottom: 12, right: big ? 170 : 14 }}>
         <T v="body" media numberOfLines={1}>{name}</T>
         <T v="caption" media>{now.toLocaleTimeString()}</T>

@@ -6,13 +6,16 @@ import { ScrollView } from 'react-native-gesture-handler';
 import { Chip, IconButton, T } from '@/components/controls';
 import { useOrderedCameras } from '@/ha/cameras';
 import { nameOf } from '@/ha/format';
-import { useAllEntities, useEntity } from '@/ha/HomeAssistantProvider';
+import { useAllEntities, useEntity, useHass } from '@/ha/HomeAssistantProvider';
 import { CameraFeed, FeedShade, LiveBadge } from '@/widgets/CameraFeed';
 
 export const CAMERA_ASPECT_RATIO = 16 / 9;
 
 export function CameraSheet({ entityId, reason, onClose }: { entityId: string; reason?: string; onClose: () => void }) {
   const [current, setCurrent] = useState(entityId);
+  // the LIVE badge only shows while live video is playing
+  const [live, setLive] = useState(false);
+  const { status } = useHass();
   const e = useEntity(current);
   const all = useAllEntities();
   const cameras = useOrderedCameras();
@@ -20,7 +23,7 @@ export function CameraSheet({ entityId, reason, onClose }: { entityId: string; r
 
   return (
     <View style={{ flex: 1, backgroundColor: '#111' }}>
-      <CameraFeed entity={e} live refreshMs={1500} contentFit="contain" />
+      <CameraFeed entity={e} live refreshMs={1500} contentFit="contain" onLiveChange={setLive} />
       <FeedShade />
       <View style={{ position: 'absolute', top: insets.top + 16, left: insets.left + 20, right: insets.right + 20, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <View style={{ flex: 1 }}>
@@ -29,7 +32,7 @@ export function CameraSheet({ entityId, reason, onClose }: { entityId: string; r
             <T v="caption" media>Unavailable</T>
           ) : (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}>
-              <LiveBadge inline />
+              {live ? <LiveBadge inline /> : <T v="caption" media>{status === 'connected' ? 'Starting live view…' : 'Not connected'}</T>}
               {reason ? <T v="caption" media>{reason}</T> : null}
             </View>
           )}

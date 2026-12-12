@@ -12,7 +12,7 @@ import { useAllEntities } from '@/ha/HomeAssistantProvider';
 import { useLayoutMetrics } from '@/layout/useLayoutMetrics';
 import { useSheets } from '@/sheets/context';
 import { useSettings } from '@/state/settings';
-import { CameraFeed, FeedShade, LiveBadge } from '@/widgets/CameraFeed';
+import { CameraFeed, FeedShade } from '@/widgets/CameraFeed';
 
 export default function CamerasScreen() {
   const entities = useAllEntities();
@@ -72,9 +72,8 @@ export default function CamerasScreen() {
               onPress={() => sheets.open({ kind: 'camera', entityId: id })}
               accessibilityLabel={`${nameOf(e, id)} camera`}
               style={{ width: tileW, aspectRatio: 16 / 9, borderRadius: 22, overflow: 'hidden', backgroundColor: '#111' }}>
-              <CameraFeed entity={e} live="auto" refreshMs={3000} />
+              <CameraFeed entity={e} live="auto" badge refreshMs={3000} />
               <FeedShade />
-              <LiveBadge />
               <View style={{ position: 'absolute', left: 14, right: 14, bottom: 12, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <T v="heading" media numberOfLines={1} style={{ flex: 1 }}>
                   {nameOf(e, id)}
