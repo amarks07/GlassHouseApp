@@ -21,6 +21,8 @@ export class EntityStore {
   entityDevice: Record<string, string> = {};
   /** entities whose room is set on the entity itself rather than inherited from its device */
   entityOverride: Record<string, true> = {};
+  /** entity registry category ("config" / "diagnostic") — device settings, not room devices */
+  entityCategory: Record<string, string> = {};
   /** true once the first full entity list has arrived */
   loaded = false;
   /** entities with a service call in flight → last_updated when the call was made */
@@ -97,6 +99,11 @@ export class EntityStore {
     this.entityAreas = entityAreas;
     this.entityDevice = entityDevice;
     this.entityOverride = entityOverride;
+    this.emit();
+  }
+
+  setEntityCategories(categories: Record<string, string>) {
+    this.entityCategory = categories;
     this.emit();
   }
 

@@ -8,7 +8,8 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Spinner, T } from '@/components/controls';
 import { useHass } from '@/ha/HomeAssistantProvider';
 import { useSettings } from '@/state/settings';
-import { streamEntityFor, retryDelay } from './cameraStreams';
+import { cameraInfos } from '@/ha/cameras';
+import { retryDelay, streamEntityFor } from './cameraStreams';
 import { useFeedVisible } from './feedVisibility';
 
 const demoScenes: Record<
@@ -54,7 +55,12 @@ function LiveVideo({
   const [playing, setPlaying] = useState(false);
   useEffect(() => {
     const status = player.addListener('statusChange', ({ status: st }) => {
-      if (st === 'readyToPlay') player.play();
+      if (st === 'readyToPlay') {
+        player.play();
+        // some Android players never report playingChange for live HLS: ready means frames
+        setPlaying(true);
+        onPlaying(true);
+      }
       if (st === 'error') onFailed();
     });
     // a live stream never really ends: if it does, the stream dropped
@@ -117,22 +123,14 @@ export function CameraFeed({
   } | null>(null);
   const [playingKey, setPlayingKey] = useState<string | null>(null);
   const [failures, setFailures] = useState(0);
+  const [failedKey, setFailedKey] = useState<string | null>(null);
   // which snapshot URL has finished loading (spinner until the first frame shows)
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
 
   const id = entity?.entity_id;
   const wantLive = live === true || (live === 'auto' && settings.liveCameras !== false);
   const liveNow = wantLive && visible && status === 'connected' && !!id;
-  const streamId = id
-    ? streamEntityFor(
-        id,
-        (x) => {
-          const e = store.get(x);
-          return !!e && e.state !== 'unavailable';
-        },
-        live === true ? 'clear' : 'fluent',
-      )
-    : '';
+  const streamId = id ? streamEntityFor(id, cameraInfos(store.getAll(), store.entityDevice), live === true ? 'clear' : 'fluent') : '';
   const key = `${streamId}#${failures}`;
   const stream = liveNow && streamState?.key === key ? streamState.url : null;
   const playing = !!stream && playingKey === key;
@@ -147,14 +145,18 @@ export function CameraFeed({
   useEffect(() => {
     if (!liveNow) return;
     let cancelled = false;
-    getCameraStream(streamId).then((url) => !cancelled && setStreamState({ key, url }));
+    getCameraStream(streamId).then((url) => {
+      if (cancelled) return;
+      setStreamState({ key, url });
+      // Home Assistant couldn't start a stream (yet): keep the snapshot and ask again
+      if (!url) setFailedKey(key);
+    });
     return () => {
       cancelled = true;
     };
   }, [liveNow, streamId, key, getCameraStream]);
 
   // a stream that fails or drops is asked for again, backing off
-  const [failedKey, setFailedKey] = useState<string | null>(null);
   useEffect(() => {
     if (failedKey !== key) return;
     const t = setTimeout(() => setFailures((n) => n + 1), retryDelay(failures));

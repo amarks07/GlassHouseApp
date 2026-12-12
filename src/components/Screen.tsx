@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ComponentRef, ReactNode, RefObject } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 
@@ -12,16 +12,25 @@ export function Screen({
   children,
   scrollEnabled = true,
   contentStyle,
+  scrollRef,
+  onScrollY,
 }: {
   children: ReactNode;
   scrollEnabled?: boolean;
   contentStyle?: StyleProp<ViewStyle>;
+  /** to restore a scroll position */
+  scrollRef?: RefObject<ComponentRef<typeof ScrollView> | null>;
+  /** reports the scroll position as it changes */
+  onScrollY?: (y: number) => void;
 }) {
   const { insets, topInset, pad, isPhone } = useLayoutMetrics();
   return (
     // the top inset is a fixed band (status bar / camera cutout); content scrolls beneath it, not under it
     <View style={{ flex: 1, paddingTop: topInset }}>
     <ScrollView
+      ref={scrollRef}
+      onScroll={onScrollY ? (e) => onScrollY(e.nativeEvent.contentOffset.y) : undefined}
+      scrollEventThrottle={onScrollY ? 32 : undefined}
       scrollEnabled={scrollEnabled}
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"

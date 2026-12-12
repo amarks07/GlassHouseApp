@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 
 import { Button, Chip, IconButton, Segmented, T } from '@/components/controls';
+import { useConfirm } from '@/components/Confirm';
 import { Icon, type IconName } from '@/components/Icon';
 import { scaleSize } from '@/layout/engine';
 import type { Breakpoint } from '@/layout/engine';
@@ -174,6 +175,7 @@ export function AddWidgetSheet({ onClose, at }: { onClose: () => void; at?: { bp
 /* ---------------- Tile settings ---------------- */
 
 export function TileSettingsSheet({ widgetId, onClose }: { widgetId: string; onClose: () => void }) {
+  const confirm = useConfirm();
   const { active, updateWidget, removeWidget, resizeWidget } = useDashboards();
   const p = usePalette();
   const inputStyle = useInputStyle();
@@ -283,7 +285,8 @@ export function TileSettingsSheet({ widgetId, onClose }: { widgetId: string; onC
         label="Remove from dashboard"
         kind="danger"
         icon="trash"
-        onPress={() => {
+        onPress={async () => {
+          if (!(await confirm({ title: 'Remove this widget?', message: 'It\'s removed from this dashboard on every screen size.', confirmLabel: 'Remove widget' }))) return;
           removeWidget(widgetId);
           onClose();
         }}

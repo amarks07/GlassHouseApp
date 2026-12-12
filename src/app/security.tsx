@@ -50,9 +50,16 @@ export default function SecurityScreen() {
   const unlocked = locks.filter((l) => l.state !== 'locked');
   const open = covers.filter((c) => c.state !== 'closed');
   const secure = unlocked.length === 0 && open.length === 0;
-  const status = secure
-    ? `${locks.length ? 'All doors locked' : 'No locks'}${covers.length ? ' · Garage closed' : ''}`
-    : [unlocked.length && `${unlocked.length} unlocked`, open.length && `${open.length} open`].filter(Boolean).join(' · ');
+  // cameras: whether they're recording and alerting right now (when they follow the mode)
+  const camerasLine = sec.prefs.camerasFollow && sec.found.length ? (sec.now.on ? 'Cameras recording' : 'Cameras not recording') : null;
+  const status = [
+    secure
+      ? `${locks.length ? 'All doors locked' : 'No locks'}${covers.length ? ' · Garage closed' : ''}`
+      : [unlocked.length && `${unlocked.length} unlocked`, open.length && `${open.length} open`].filter(Boolean).join(' · '),
+    camerasLine,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   const left = (
     <>
@@ -114,14 +121,19 @@ export default function SecurityScreen() {
           </Enter>
         </>
       )}
-      {!alarm && (sec.found.length > 0 || sec.candidates.length > 0) && (
+      {!alarm && (sec.found.length > 0 || sec.lockIds.length > 0 || sec.candidates.length > 0) && (
         <>
           <SectionTitle>Security mode</SectionTitle>
           <Enter index={1}>
             <Glass radius={24} style={{ padding: 16, gap: 12 }}>
-              <T v="body">No alarm panel found. Glass House can add a security mode to Home Assistant (Off, Home, Away, Night) so your cameras, schedules and phone locations have something to follow.</T>
+              <T v="body">
+                {sec.busy
+                  ? 'Adding a security mode to Home Assistant (Off, Home, Away, Night) so camera recording and door locks can follow it and be scheduled…'
+                  : 'No alarm panel found. Glass House adds a security mode to Home Assistant (Off, Home, Away, Night) so your cameras, locks, schedules and phone locations have something to follow.'}
+              </T>
+              {sec.error ? <T v="caption" style={{ color: colors.red }}>{`Couldn't add it: ${sec.error}. Home Assistant needs an administrator token for this.`}</T> : null}
               {sec.live ? (
-                <Button label="Add security mode" icon="shield" kind="primary" loading={sec.busy} onPress={sec.createHelper} />
+                <Button label={sec.error ? 'Try again' : 'Add security mode'} icon="shield" kind="primary" loading={sec.busy} onPress={sec.createHelper} />
               ) : (
                 <T v="caption">Connect to Home Assistant to add it.</T>
               )}
@@ -129,7 +141,7 @@ export default function SecurityScreen() {
           </Enter>
         </>
       )}
-      <SectionTitle>Cameras & presence</SectionTitle>
+      <SectionTitle>When armed</SectionTitle>
       <Enter index={3}>
         <CameraAlertsCard sec={sec} />
       </Enter>

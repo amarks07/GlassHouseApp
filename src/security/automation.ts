@@ -22,6 +22,7 @@ export const HELPER_NAME = 'Glass House security';
 export const HELPER_ENTITY = 'input_select.glass_house_security';
 export const CAMERA_AUTOMATION_ID = 'glass_house_camera_alerts';
 export const PRESENCE_AUTOMATION_ID = 'glass_house_presence';
+export const LOCK_AUTOMATION_ID = 'glass_house_lock_on_arm';
 
 export type SwitchKind = 'record' | 'push';
 
@@ -43,6 +44,10 @@ export interface SecurityPrefs {
   leaveDelay: number;
   /** for alarm panels that need a code to arm/disarm */
   code?: string;
+  /** lock doors when the mode becomes one of the "on" modes */
+  lockOnArm: boolean;
+  /** the locks to lock; null = every lock */
+  locks: string[] | null;
 }
 
 export const DEFAULT_SECURITY: SecurityPrefs = {
@@ -54,6 +59,8 @@ export const DEFAULT_SECURITY: SecurityPrefs = {
   onArrive: 'disarmed',
   onLeave: 'armed_away',
   leaveDelay: 5,
+  lockOnArm: false,
+  locks: null,
 };
 
 export interface ReolinkSwitch {
@@ -155,6 +162,26 @@ export function cameraAutomation(prefs: SecurityPrefs, modeEntity: string, switc
         default: [{ action: 'switch.turn_off', target: { entity_id: switches } }],
       },
     ],
+  };
+}
+
+export function selectedLocks(prefs: SecurityPrefs, all: string[]): string[] {
+  return prefs.locks === null ? all : prefs.locks.filter((l) => all.includes(l));
+}
+
+/** Arming (to one of the "on" modes) locks the chosen doors. Null when off or nothing to lock. */
+export function lockAutomation(prefs: SecurityPrefs, modeEntity: string, locks: string[]): Record<string, unknown> | null {
+  if (!prefs.lockOnArm || !locks.length || !modeEntity) return null;
+  const armed = prefs.alertModes.filter((m) => m !== 'disarmed');
+  const to = armed.length ? armed : SECURITY_MODES.filter((m) => m !== 'disarmed');
+  return {
+    id: LOCK_AUTOMATION_ID,
+    alias: 'Glass House: lock doors when armed',
+    description: 'Made in Glass House. Locks the doors when the security mode is armed. Edit it from the app.',
+    mode: 'single',
+    triggers: [{ trigger: 'state', entity_id: [modeEntity], to }],
+    conditions: [],
+    actions: [{ action: 'lock.lock', target: { entity_id: locks } }],
   };
 }
 

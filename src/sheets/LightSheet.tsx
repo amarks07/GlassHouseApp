@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { ScrollView } from 'react-native-gesture-handler';
 
 import { ColorWheel } from '@/components/ColorWheel';
 import { LightFaders } from '@/components/LightFaders';

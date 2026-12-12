@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 
 import { Button, Chip, IconButton, T, Toggle } from '@/components/controls';
+import { useConfirm } from '@/components/Confirm';
 import { Icon, type IconName } from '@/components/Icon';
 import { Presence } from '@/components/Presence';
 import { domainOf, nameOf } from '@/ha/format';
@@ -26,6 +27,7 @@ const NONE = '__none__';
  * areas and moves devices between them, so nobody needs the Home Assistant settings.
  */
 export function RoomsEditorSheet({ onClose }: { onClose: () => void }) {
+  const confirm = useConfirm();
   const p = usePalette();
   const input = useInputStyle();
   const { isPhone } = useLayoutMetrics();
@@ -172,7 +174,9 @@ export function RoomsEditorSheet({ onClose }: { onClose: () => void }) {
                   {g.area_id !== NONE && (
                     <>
                       <IconButton icon="pencil" size={40} onPress={() => setRenaming({ id: g.area_id, name: g.name })} accessibilityLabel={`Rename ${g.name}`} />
-                      <IconButton icon="trash" size={40} onPress={() => edit.deleteRoom(g.area_id)} accessibilityLabel={`Delete ${g.name}`} accessibilityHint="Its devices move to Not in a room" />
+                      <IconButton icon="trash" size={40} onPress={async () => {
+                        if (await confirm({ title: `Delete the room "${g.name}"?`, message: 'It\'s deleted from Home Assistant. Its devices aren\'t deleted — they move to Not in a room.', confirmLabel: 'Delete room' })) edit.deleteRoom(g.area_id);
+                      }} accessibilityLabel={`Delete ${g.name}`} accessibilityHint="Its devices move to Not in a room" />
                     </>
                   )}
                 </>

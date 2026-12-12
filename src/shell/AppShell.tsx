@@ -13,9 +13,8 @@ import { FeedVisible } from '@/widgets/feedVisibility';
 import { usePalette } from '@/state/theme';
 
 import { playEntry, playExit } from '@/components/Enter';
-import { useDashboards } from '@/state/dashboards';
 
-import { ConnectionGate } from './ConnectionGate';
+import { ConnectionGate, ConnectionScreen } from './ConnectionGate';
 import { isTabSwipeBlocked } from './tabSwipe';
 
 export const NAV: { href: string; label: string; icon: IconName }[] = [
@@ -40,7 +39,7 @@ export function extraTabs(s: Pick<Settings, 'pinnedPanels' | 'externalApps'>): N
   return [
     ...s.pinnedPanels.map((p) => ({ href: panelHref(p.urlPath), label: p.title, icon: iconForMdi(p.icon), extra: true })),
     ...s.externalApps
-      .filter((a) => a.showAsTab && a.manifest.modes.includes('tab'))
+      .filter((a) => a.manifest.modes.includes('tab'))
       .map((a) => ({ href: appHref(a.manifest.id), label: a.manifest.name, icon: (a.manifest.icon && iconNames.includes(a.manifest.icon as IconName) ? a.manifest.icon : 'puzzle') as IconName, extra: true })),
   ];
 }
@@ -55,9 +54,8 @@ export function orderedTabs(tabOrder: string[], hiddenTabs: string[], extra: Nav
 
 export function useVisibleTabs(): NavItem[] {
   const { settings } = useSettings();
-  const { isPhone } = useLayoutMetrics();
-  // phones keep a short tab bar; pinned panels and apps open from the Apps tab there
-  return orderedTabs(settings.tabOrder, settings.hiddenTabs, isPhone ? [] : extraTabs(settings)).filter((t) => !t.hidden);
+  // Settings → Apps & tabs decides what's a tab (per device); the rest open from the Apps tab
+  return orderedTabs(settings.tabOrder, settings.hiddenTabs, extraTabs(settings)).filter((t) => !t.hidden);
 }
 
 /** the screen for each phone tab, rendered by the pager (loaded lazily to avoid an import cycle) */
@@ -110,12 +108,10 @@ function PagerPage({ here, left, width, children }: { here: boolean; left: numbe
  * rendered, so dragging shows the real next page, and on release it glides the rest of the way
  * and stops exactly where that page lives — the tab then changes underneath with no jump.
  * Past a quarter of the width (or a flick) it moves on, otherwise it springs back. A deadzone keeps
- * scrolling and taps from turning into swipes. On Home it first steps through your dashboards
- * (if dashboard swiping is on).
+ * scrolling and taps from turning into swipes. Swipes only move between tabs: dashboards on Home
+ * change only from their chips.
  */
 function TabPager({ tabs, current, onSettle }: { tabs: NavItem[]; current: number; onSettle: (href: string) => void }) {
-  const { settings } = useSettings();
-  const { dashboards, active, setActive } = useDashboards();
   const { width: W } = useWindowDimensions();
   const haptic = useHaptic();
   const [pos] = useState(() => new Animated.Value(-current * W));
@@ -132,11 +128,6 @@ function TabPager({ tabs, current, onSettle }: { tabs: NavItem[]; current: numbe
     pos.setValue(-current * W);
   }, [current, W, pos]);
 
-  const dashStep = (dir: 1 | -1) => {
-    if (tabs[current]?.href !== '/' || !settings.swipeDashboards || dashboards.length < 2) return null;
-    return dashboards[dashboards.findIndex((d) => d.id === active.id) + dir] ?? null;
-  };
-
   const swipe = usePanGesture({
     runOnJS: true,
     // deadzone: 28 dp sideways before it's a swipe; 14 dp up or down first and it's a scroll
@@ -150,8 +141,8 @@ function TabPager({ tabs, current, onSettle }: { tabs: NavItem[]; current: numbe
       if (blocked.current) return;
       const dir: 1 | -1 = e.translationX < 0 ? 1 : -1;
       const hasPage = !!tabs[current + dir];
-      // a dashboard step or the first / last page only give a little, like a rubber band
-      const k = dashStep(dir) ? 0.45 : hasPage ? 1 : 0.25;
+      // the first / last page only gives a little, like a rubber band
+      const k = hasPage ? 1 : 0.25;
       pos.setValue(-current * W + e.translationX * k);
     },
     onDeactivate: (e) => {
@@ -160,15 +151,6 @@ function TabPager({ tabs, current, onSettle }: { tabs: NavItem[]; current: numbe
       const far = Math.abs(e.translationX) > W * 0.25;
       const flick = Math.abs(e.velocityX) > 650 && Math.abs(e.translationX) > 40;
       const base = -current * W;
-      const dash = dashStep(dir);
-      if ((far || flick) && dash) {
-        haptic('select');
-        const kind = dir > 0 ? 'from-right' : 'from-left';
-        playEntry(kind);
-        setActive(dash.id);
-        Animated.spring(pos, { toValue: base, useNativeDriver: true, speed: 18, bounciness: 4 }).start();
-        return;
-      }
       const target = (far || flick) && tabs[current + dir] ? current + dir : current;
       if (target !== current) haptic('select');
       // glide at the finger's speed, a little quicker the further it already is
@@ -224,7 +206,7 @@ export function AppShell() {
     .filter((t) => (t.href === '/' ? pathname === '/' : pathname === t.href || pathname.startsWith(`${t.href}/`)))
     .sort((a, b) => b.href.length - a.href.length)[0];
   const isActive = (href: string) => match?.href === href;
-  const current = tabs.findIndex((t) => t.href === match?.href);
+  const pagerTabs = tabs.filter((t) => pageFor(t.href));
   // the current page animates out, then the next one animates in
   // the current page animates out, then the next one animates in (a swipe has already slid
   // the page out, so it goes straight to the next one)
@@ -276,6 +258,7 @@ export function AppShell() {
           </Glass>
         </View>
         <View style={{ flex: 1 }}>{page}</View>
+        <ConnectionScreen hidden={pathname.startsWith('/settings')} />
       </View>
     );
   }
@@ -284,7 +267,8 @@ export function AppShell() {
     <View style={{ flex: 1 }}>
       {/* on a tab page: the swipeable pager; on anything deeper (an app, a panel): just the page */}
       {match && pathname === match.href && pageFor(match.href) ? (
-        <TabPager tabs={tabs} current={current} onSettle={(href) => router.navigate(href as never)} />
+        // swiping moves between Glass House's own pages; pinned panels and apps open from their tab
+        <TabPager tabs={pagerTabs} current={pagerTabs.findIndex((t) => t.href === match.href)} onSettle={(href) => router.navigate(href as never)} />
       ) : (
         page
       )}
@@ -310,6 +294,7 @@ export function AppShell() {
           </View>
         </Glass>
       </View>
+      <ConnectionScreen hidden={pathname.startsWith('/settings')} />
     </View>
   );
 }

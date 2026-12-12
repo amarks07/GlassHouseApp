@@ -5,6 +5,7 @@ import { fireAlert } from '@/alerts/engines';
 import { playChime } from '@/alerts/chime';
 import { ALERT_PRESETS, type AlertRule } from '@/alerts/rules';
 import { Button, Chip, IconButton, Segmented, Slider, T, Toggle } from '@/components/controls';
+import { useConfirm } from '@/components/Confirm';
 import { Icon } from '@/components/Icon';
 import { Card, Row } from '@/components/SettingsKit';
 import { useOrderedCameras } from '@/ha/cameras';
@@ -146,6 +147,7 @@ export function AlertsSection() {
   const all = useAllEntities();
   const p = usePalette();
   const [editing, setEditing] = useState<AlertRule | null>(null);
+  const confirm = useConfirm();
   const rules = settings.alertRules;
   const save = (r: AlertRule) => {
     update({ alertRules: rules.some((x) => x.id === r.id) ? rules.map((x) => (x.id === r.id ? r : x)) : [...rules, r] });
@@ -183,7 +185,14 @@ export function AlertsSection() {
               <View style={{ flexDirection: 'row', gap: 8, paddingLeft: 30 }}>
                 <Button label="Test" icon="zap" onPress={() => fireAlert(r, sheets, settings)} />
                 <Button label="Edit" icon="pencil" onPress={() => setEditing(r)} />
-                <IconButton icon="trash" size={44} onPress={() => update({ alertRules: rules.filter((x) => x.id !== r.id) })} accessibilityLabel={`Delete ${r.name}`} />
+                <IconButton
+                  icon="trash"
+                  size={44}
+                  onPress={async () => {
+                    if (await confirm({ title: `Delete "${r.name}"?`, confirmLabel: 'Delete pop-up' })) update({ alertRules: rules.filter((x) => x.id !== r.id) });
+                  }}
+                  accessibilityLabel={`Delete ${r.name}`}
+                />
               </View>
             </View>
           ),

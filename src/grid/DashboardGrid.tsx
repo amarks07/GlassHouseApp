@@ -3,6 +3,7 @@ import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 
 import { T, useHaptic } from '@/components/controls';
+import { useConfirm } from '@/components/Confirm';
 import { Enter } from '@/components/Enter';
 import { Icon } from '@/components/Icon';
 import { compact, moveItem, pointToCell, resizeItem, rows, type Breakpoint, type GridItem, DEFAULT_COLUMNS, maxTileRows, PHONE_COLUMNS } from '@/layout/engine';
@@ -43,6 +44,7 @@ export function DashboardGrid({ bp, cols, cell, rowH, gap, editing: editMode, on
   // while previewing an organized layout tiles toggle priority, drag to reorder and resize
   const editing = editMode && !organize;
   const { active, setLayout, removeWidget } = useDashboards();
+  const confirm = useConfirm();
   const { settings } = useSettings();
   const sheets = useSheets();
   const haptic = useHaptic();
@@ -189,9 +191,9 @@ export function DashboardGrid({ bp, cols, cell, rowH, gap, editing: editMode, on
             onMove={moveTo}
             onResize={resizeTo}
             onEnd={end}
-            onRemove={() => {
+            onRemove={async () => {
               haptic('medium');
-              removeWidget(item.id);
+              if (await confirm({ title: 'Remove this widget?', message: 'It\'s removed from this dashboard on every screen size.', confirmLabel: 'Remove widget' })) removeWidget(item.id);
             }}
             onSettings={() => sheets.open({ kind: 'tileSettings', widgetId: item.id })}
           />

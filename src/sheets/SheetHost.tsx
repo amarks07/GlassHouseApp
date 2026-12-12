@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, BackHandler, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 
@@ -24,6 +24,8 @@ import { AddWidgetSheet, TileSettingsSheet } from './WidgetSheets';
 export function SheetHost({ children }: { children: ReactNode }) {
   const [spec, setSpec] = useState<SheetSpec | null>(null);
   const [visible, setVisible] = useState(false);
+  // while the close animation runs, taps go through to what's underneath
+  const [closing, setClosing] = useState(false);
   const [anim] = useState(() => new Animated.Value(0));
   const [dragY] = useState(() => new Animated.Value(0));
   const { isPhone, width, height, insets } = useLayoutMetrics();
@@ -33,8 +35,15 @@ export function SheetHost({ children }: { children: ReactNode }) {
   const isBottomSheet = isPhone && !isCamera;
   const p = usePalette();
 
+  // bumps on every open/close, so a close animation that finishes (or is cut short) after
+  // another popup has opened doesn't clear the new one
+  const generation = useRef(0);
+
   const open = useCallback(
     (s: SheetSpec) => {
+      generation.current += 1;
+      anim.stopAnimation();
+      setClosing(false);
       setSpec(s);
       setVisible(true);
       dragY.setValue(0);
@@ -44,8 +53,12 @@ export function SheetHost({ children }: { children: ReactNode }) {
   );
 
   const close = useCallback(() => {
+    const mine = ++generation.current;
+    setClosing(true);
     Animated.timing(anim, { toValue: 0, duration: 200, useNativeDriver: Platform.OS !== 'web' }).start(() => {
+      if (generation.current !== mine) return;
       setVisible(false);
+      setClosing(false);
       setSpec(null);
       dragY.setValue(0);
     });
@@ -149,7 +162,7 @@ export function SheetHost({ children }: { children: ReactNode }) {
     <SheetsContext.Provider value={api}>
       {children}
       {visible && (
-        <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+        <View style={StyleSheet.absoluteFill} pointerEvents={closing ? 'none' : 'box-none'}>
           <Animated.View style={[StyleSheet.absoluteFill, { opacity: anim }]}>
             <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: p.overlay }]} onPress={close} accessibilityRole="button" accessibilityLabel="Close" />
           </Animated.View>

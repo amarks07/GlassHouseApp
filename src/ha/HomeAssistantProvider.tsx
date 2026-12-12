@@ -59,6 +59,8 @@ interface HaContextValue {
 const HaContext = createContext<HaContextValue | null>(null);
 
 const RETRY_MS = 15_000;
+const HEARTBEAT_MS = 30_000;
+const HEARTBEAT_TIMEOUT_MS = 10_000;
 
 /**
  * Turn what someone typed ("192.168.1.50", "homeassistant.local:8123",
@@ -147,6 +149,7 @@ export function HomeAssistantProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     let unsubEntities: (() => void) | undefined;
     let retry: ReturnType<typeof setTimeout> | undefined;
+    let heartbeat: ReturnType<typeof setInterval> | undefined;
 
     if (useDemo) {
       store.setAll(createDemoEntities());
@@ -175,6 +178,18 @@ export function HomeAssistantProvider({ children }: { children: ReactNode }) {
         c.addEventListener('disconnected', () => set('connecting'));
         set('connected');
         loadAreas((m) => c.sendMessagePromise(m as never), store).catch(() => {});
+        // A connection that dies quietly (Wi-Fi drops, the device sleeps) never reports closing:
+        // ping every 30 s and, if Home Assistant doesn't answer within 10 s, reconnect.
+        heartbeat = setInterval(() => {
+          if (!c.connected) return;
+          let answered = false;
+          c.ping().then(() => (answered = true), () => {});
+          setTimeout(() => {
+            if (answered || cancelled || !c.connected) return;
+            set('connecting');
+            c.reconnect(true);
+          }, HEARTBEAT_TIMEOUT_MS);
+        }, HEARTBEAT_MS);
       } catch (err) {
         set('error', describeError(err, haUrl));
         diagnoseError(err, haUrl).then((msg) => set('error', msg)).catch(() => {});
@@ -186,6 +201,7 @@ export function HomeAssistantProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
       clearTimeout(retry);
+      clearInterval(heartbeat);
       unsubEntities?.();
       connRef.current?.close();
       connRef.current = null;
@@ -311,18 +327,22 @@ export async function loadAreas(send: Send, store: EntityStore) {
   const [areas, devices, entities] = await Promise.all([
     send<Area[]>({ type: 'config/area_registry/list' }),
     send<{ id: string; area_id: string | null }[]>({ type: 'config/device_registry/list' }),
-    send<{ entity_id: string; area_id: string | null; device_id: string | null }[]>({ type: 'config/entity_registry/list' }),
+    send<{ entity_id: string; area_id: string | null; device_id: string | null; entity_category?: string | null; hidden_by?: string | null }[]>({ type: 'config/entity_registry/list' }),
   ]);
   const deviceArea = new Map(devices.map((d) => [d.id, d.area_id]));
   const entityAreas: Record<string, string> = {};
   const entityDevice: Record<string, string> = {};
   const entityOverride: Record<string, true> = {};
+  const entityCategory: Record<string, string> = {};
   for (const e of entities) {
+    if (e.entity_category) entityCategory[e.entity_id] = e.entity_category;
+    else if (e.hidden_by) entityCategory[e.entity_id] = 'hidden';
     const area = e.area_id ?? (e.device_id ? deviceArea.get(e.device_id) : null);
     if (area) entityAreas[e.entity_id] = area;
     if (e.device_id) entityDevice[e.entity_id] = e.device_id;
     if (e.area_id) entityOverride[e.entity_id] = true;
   }
+  store.setEntityCategories(entityCategory);
   store.setAreas(areas, entityAreas, entityDevice, entityOverride);
 }
 
@@ -374,9 +394,10 @@ export function useAllEntities() {
   return useSyncExternalStore(store.subscribe, store.getAll, store.getAll);
 }
 
-export function useAreas(): { areas: Area[]; entityAreas: Record<string, string> } {
+export function useAreas(): { areas: Area[]; entityAreas: Record<string, string>; entityCategory: Record<string, string> } {
   const { store } = useHass();
   const areas = useSyncExternalStore(store.subscribe, () => store.areas, () => store.areas);
   const entityAreas = useSyncExternalStore(store.subscribe, () => store.entityAreas, () => store.entityAreas);
-  return { areas, entityAreas };
+  const entityCategory = useSyncExternalStore(store.subscribe, () => store.entityCategory, () => store.entityCategory);
+  return { areas, entityAreas, entityCategory };
 }

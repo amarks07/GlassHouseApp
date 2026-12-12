@@ -241,7 +241,7 @@ function deviceDefaults(): Settings {
   return defaultsForDevice(Math.min(width, height));
 }
 
-const DEFAULTS_VERSION = 2;
+const DEFAULTS_VERSION = 3;
 
 export const SETTINGS_KEY = 'glass-home/settings/v1';
 const KEY = SETTINGS_KEY;
@@ -266,7 +266,18 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       // Turn those off once on phones; anything you change afterwards is kept.
       if ((s.defaultsVersion ?? 0) < DEFAULTS_VERSION) {
         const { width, height } = Dimensions.get('screen');
-        if (Math.min(width, height) < 600) s = { ...s, fullscreen: false, keepAwake: false };
+        const phone = Math.min(width, height) < 600;
+        if ((s.defaultsVersion ?? 0) < 2 && phone) s = { ...s, fullscreen: false, keepAwake: false };
+        // v3: apps and tabs share one list, where "show as a tab" is just the tab being hidden or
+        // not. Keep what each device showed: apps not shown as tabs, and on phones (which used
+        // to keep pinned panels and apps out of the tab bar) every pinned panel and app.
+        if ((s.defaultsVersion ?? 0) < 3) {
+          const hide = [
+            ...(s.externalApps ?? []).filter((a) => !a.showAsTab || phone).map((a) => `/apps/${encodeURIComponent(a.manifest.id)}`),
+            ...(phone ? (s.pinnedPanels ?? []).map((x) => `/panel/${encodeURIComponent(x.urlPath)}`) : []),
+          ];
+          s = { ...s, hiddenTabs: [...new Set([...(s.hiddenTabs ?? []), ...hide])], externalApps: (s.externalApps ?? []).map((a) => ({ ...a, showAsTab: true })) };
+        }
         s = { ...s, defaultsVersion: DEFAULTS_VERSION };
         saveJSON(KEY, s);
       }

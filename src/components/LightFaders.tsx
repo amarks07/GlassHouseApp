@@ -1,5 +1,6 @@
 import type { HassEntity } from 'home-assistant-js-websocket';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { ScrollView } from 'react-native-gesture-handler';
 
 import { Bubble, Slider, T, Toggle } from '@/components/controls';
 import { brightnessPct, isOn, lightColor, lightSummary, nameOf, supportsBrightness } from '@/ha/format';

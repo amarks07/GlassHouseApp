@@ -103,3 +103,17 @@ test('status on the Security tab', () => {
   assert.deepEqual(cameraStatus(prefs(), 'disarmed', people), { on: false, reason: 'Alarm is Off' });
   assert.deepEqual(cameraStatus(prefs({ presence: true }), 'armed_away', [{ id: 'person.s', name: 'Sam', state: 'not_home' }]), { on: true, reason: 'Everyone is away · Alarm is Away' });
 });
+
+import { lockAutomation, selectedLocks } from '../src/security/automation.ts';
+import { DEFAULT_SECURITY as D2 } from '../src/security/automation.ts';
+
+test('locks: off by default, locks chosen doors when armed into an "on" mode', () => {
+  assert.equal(lockAutomation(D2, 'alarm_control_panel.home', ['lock.front']), null);
+  const p = { ...D2, lockOnArm: true };
+  const a = lockAutomation(p, 'input_select.glass_house_security', ['lock.front', 'lock.back']);
+  assert.deepEqual(a.triggers[0].to, ['armed_away', 'armed_night']);
+  assert.deepEqual(a.actions[0].target.entity_id, ['lock.front', 'lock.back']);
+  assert.equal(lockAutomation(p, 'input_select.glass_house_security', []), null);
+  assert.deepEqual(selectedLocks({ ...p, locks: ['lock.back', 'lock.gone'] }, ['lock.front', 'lock.back']), ['lock.back']);
+  assert.deepEqual(selectedLocks(p, ['lock.front']), ['lock.front']);
+});

@@ -4,6 +4,7 @@ import { Pressable, TextInput, View } from 'react-native';
 import { describeAction, describeDays, formatTime, nextRun, parseTime, type Schedule, type ScheduleKind } from '@/automation/schedules';
 import { newScheduleId, useSchedules } from '@/automation/useSchedules';
 import { Button, IconButton, Segmented, T, Toggle } from '@/components/controls';
+import { useConfirm } from '@/components/Confirm';
 import { Icon, type IconName } from '@/components/Icon';
 import { Presence } from '@/components/Presence';
 import { useInputStyle } from '@/sheets/EntityPicker';
@@ -112,6 +113,7 @@ export function ScheduleList({
   const p = usePalette();
   const sched = useSchedules(kind, entityId);
   const input = useInputStyle();
+  const confirm = useConfirm();
   const [draft, setDraft] = useState<Schedule | null>(null);
   const [now] = useState(() => new Date());
 
@@ -153,6 +155,7 @@ export function ScheduleList({
               kind="danger"
               icon="trash"
               onPress={async () => {
+                if (!(await confirm({ title: 'Delete this schedule?', message: `${describeDays(draft.days)} at ${formatTime(draft.time)} — it's removed from Home Assistant too.`, confirmLabel: 'Delete schedule' }))) return;
                 if (await sched.remove(draft)) setDraft(null);
               }}
             />

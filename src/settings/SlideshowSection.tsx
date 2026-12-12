@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { Platform, Pressable, TextInput, View } from 'react-native';
 
 import { Button, LoadingBlock, Segmented, T, Toggle } from '@/components/controls';
+import { useConfirm } from '@/components/Confirm';
 import { Icon } from '@/components/Icon';
 import { Card, Row } from '@/components/SettingsKit';
 import { useHass } from '@/ha/HomeAssistantProvider';
@@ -115,6 +116,7 @@ export function SlideshowSection() {
 type SectionProps = { cfg: SlideshowSettings; set: (p: Partial<SlideshowSettings>) => void };
 
 function DevicePhotos({ cfg, set }: SectionProps) {
+  const confirm = useConfirm();
   const p = usePalette();
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -182,7 +184,8 @@ function DevicePhotos({ cfg, set }: SectionProps) {
           <Button
             label="Remove all"
             icon="trash"
-            onPress={() => {
+            onPress={async () => {
+              if (!(await confirm({ title: `Remove all ${cfg.photos.length} photos?`, message: 'They\'re deleted from this device (the originals in your gallery stay).', confirmLabel: 'Remove all' }))) return;
               cfg.photos.forEach(deletePhoto);
               set({ photos: [] });
             }}

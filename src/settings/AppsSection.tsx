@@ -6,13 +6,15 @@ import { APPS_GUIDE_URL } from '@/apps/guide';
 import { iconForMdi, useHaPanels } from '@/apps/haPanels';
 import { parseManifest, type AppManifest, type InstalledApp } from '@/apps/manifest';
 import { AppIcon } from '@/apps/AppIcon';
-import { Button, Segmented, Spinner, T, Toggle } from '@/components/controls';
+import { Button, Checkbox, Segmented, Spinner, T } from '@/components/controls';
+import { useConfirm } from '@/components/Confirm';
 import { Icon } from '@/components/Icon';
 import { QrCode } from '@/components/QrCode';
 import { Card, Row } from '@/components/SettingsKit';
 import { useLayoutMetrics } from '@/layout/useLayoutMetrics';
 import { useInputStyle } from '@/sheets/EntityPicker';
-import { appHref, panelHref } from '@/shell/AppShell';
+import { Sortable } from '@/components/Sortable';
+import { appHref, extraTabs, orderedTabs, panelHref } from '@/shell/AppShell';
 import { useSettings } from '@/state/settings';
 import { usePalette } from '@/state/theme';
 import { colors } from '@/theme';
@@ -145,14 +147,131 @@ function AddApp({ onInstall }: { onInstall: (a: InstalledApp) => void }) {
   );
 }
 
+const KIND_LABEL = (href: string) => (href.startsWith('/panel/') ? 'Home Assistant panel' : href.startsWith('/apps/') ? 'App' : 'Glass House');
+
+/**
+ * One list for everything that can be a tab: Glass House's own pages, Home Assistant panels and
+ * installed apps. "On" makes a panel available (in the Apps tab); "Tab" puts it in the tab bar /
+ * side rail on this device. Press and hold a row to drag it into order.
+ */
+function AppsAndTabs({ panels, loading }: { panels: ReturnType<typeof useHaPanels>['panels']; loading: boolean }) {
+  const { settings, update } = useSettings();
+  const { isPhone } = useLayoutMetrics();
+  const p = usePalette();
+  const items = orderedTabs(settings.tabOrder, settings.hiddenTabs, extraTabs(settings));
+  const setTab = (href: string, show: boolean) =>
+    update({ hiddenTabs: show ? settings.hiddenTabs.filter((h) => h !== href) : [...settings.hiddenTabs.filter((h) => h !== href), href] });
+  const pin = (panel: { urlPath: string; title: string; icon?: string }, on: boolean) =>
+    update({
+      pinnedPanels: on
+        ? [...settings.pinnedPanels.filter((x) => x.urlPath !== panel.urlPath), { urlPath: panel.urlPath, title: panel.title, icon: panel.icon ?? '' }]
+        : settings.pinnedPanels.filter((x) => x.urlPath !== panel.urlPath),
+      // turning a panel on always shows its tab, even if that tab was hidden before
+      ...(on ? { hiddenTabs: settings.hiddenTabs.filter((h) => h !== panelHref(panel.urlPath)) } : {}),
+    });
+  const unpinned = panels.filter((x) => !settings.pinnedPanels.some((y) => y.urlPath === x.urlPath));
+
+  const header = (
+    <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingBottom: 4 }}>
+      <T v="section" style={{ flex: 1 }}>Name</T>
+      <T v="section" style={{ width: 44, textAlign: 'center' }}>On</T>
+      <T v="section" style={{ width: 44, textAlign: 'center' }}>Tab</T>
+    </View>
+  );
+
+  return (
+    <>
+      <Card title="Apps & tabs">
+        <T v="caption" style={{ marginBottom: 8, fontSize: 13.5 }}>
+          Check <T v="caption" style={{ fontWeight: '700' }}>Tab</T> to show something {isPhone ? 'in the tab bar' : 'in the side rail'} on this device; everything that&apos;s on is also in the Apps tab. Press and hold a row, then drag it to reorder. Settings always stays.
+        </T>
+        {header}
+        <Sortable
+          data={items.map((t) => t.href)}
+          itemHeight={60}
+          onReorder={(order) => update({ tabOrder: order })}
+          renderItem={(href, { dragging, index, move, canEarlier, canLater }) => {
+            const t = items.find((x) => x.href === href)!;
+            const panelPath = href.startsWith('/panel/') ? decodeURIComponent(href.slice('/panel/'.length)) : null;
+            return (
+              <View
+                style={{
+                  flex: 1,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 8,
+                  paddingHorizontal: 4,
+                  borderRadius: 14,
+                  borderTopWidth: index && !dragging ? 1 : 0,
+                  borderTopColor: p.divider,
+                  backgroundColor: dragging ? p.surfaceStrong : 'transparent',
+                }}>
+                <View
+                  accessible
+                  accessibilityRole="adjustable"
+                  accessibilityLabel={`Reorder ${t.label}`}
+                  accessibilityValue={{ min: 1, max: items.length, now: index + 1, text: `position ${index + 1} of ${items.length}` }}
+                  aria-valuemin={1}
+                  aria-valuemax={items.length}
+                  aria-valuenow={index + 1}
+                  aria-valuetext={`position ${index + 1} of ${items.length}`}
+                  accessibilityHint="Press and hold, then drag. Or swipe up or down to move it."
+                  accessibilityActions={[...(canEarlier ? [{ name: 'decrement' as const, label: 'Move up' }] : []), ...(canLater ? [{ name: 'increment' as const, label: 'Move down' }] : [])]}
+                  onAccessibilityAction={(e) => move(e.nativeEvent.actionName === 'decrement' ? -1 : 1)}
+                  style={{ width: 24, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+                  <Icon name="grid" size={16} color={p.iconDim} />
+                </View>
+                <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: p.bubbleIdle }}>
+                  <Icon name={t.icon} size={19} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <T v="body" numberOfLines={1}>{t.label}</T>
+                  <T v="caption" numberOfLines={1}>{KIND_LABEL(href)}</T>
+                </View>
+                {panelPath !== null ? (
+                  <Checkbox label={`${t.label} on`} value onChange={() => pin({ urlPath: panelPath, title: t.label, icon: '' }, false)} />
+                ) : (
+                  <View style={{ width: 44 }} />
+                )}
+                <Checkbox label={`Show ${t.label} as a tab`} value={!t.hidden} disabled={href === '/settings'} onChange={(v) => setTab(href, v)} />
+              </View>
+            );
+          }}
+        />
+      </Card>
+
+      <Card title="More Home Assistant panels">
+        <T v="caption" style={{ fontSize: 13.5, marginBottom: 4 }}>
+          Dashboards, Energy, Map or add-ons like Frigate and Node-RED. Turn one on to add it above; they open full page and signed in, like Home Assistant itself.
+        </T>
+        {loading ? <Spinner style={{ marginVertical: 12 }} /> : panels.length === 0 && <T v="caption">Connect to Home Assistant to see its panels.</T>}
+        {!loading && panels.length > 0 && unpinned.length === 0 && <T v="caption">All of Home Assistant&apos;s panels are on.</T>}
+        {unpinned.map((panel, i) => (
+          <Row
+            key={panel.urlPath}
+            first={i === 0}
+            title={panel.title}
+            hint={`/${panel.urlPath}`}
+            right={
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Icon name={iconForMdi(panel.icon)} size={18} color={p.iconDim} />
+                <Checkbox label={`Turn on ${panel.title}`} value={false} onChange={() => pin(panel, true)} />
+              </View>
+            }
+          />
+        ))}
+      </Card>
+    </>
+  );
+}
+
 export function AppsSection() {
   const { settings, update } = useSettings();
   const { panels, loading } = useHaPanels();
   const { isPhone } = useLayoutMetrics();
   const p = usePalette();
-  const [confirm, setConfirm] = useState<string | null>(null);
+  const confirm = useConfirm();
   const apps = settings.externalApps;
-  const pinned = (path: string) => settings.pinnedPanels.some((x) => x.urlPath === path);
 
   const install = (a: InstalledApp) =>
     update({
@@ -172,39 +291,7 @@ export function AppsSection() {
 
   return (
     <>
-      <Card title="Home Assistant panels">
-        <T v="caption" style={{ fontSize: 13.5, marginBottom: 4 }}>
-          Pin dashboards, Energy, Map or add-ons like Frigate and Node-RED as tabs. They open full page and signed in, like Home Assistant itself.
-          {isPhone ? ' On phones they live in the Apps tab; pinned tabs appear in the side rail on tablets and wall displays.' : ''}
-        </T>
-        {loading ? <Spinner style={{ marginVertical: 12 }} /> : panels.length === 0 && <T v="caption">Connect to Home Assistant to see its panels.</T>}
-        {panels.map((panel, i) => (
-          <Row
-            key={panel.urlPath}
-            first={i === 0}
-            title={panel.title}
-            hint={`/${panel.urlPath}`}
-            right={
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <Icon name={iconForMdi(panel.icon)} size={18} color={p.iconDim} />
-                <Toggle
-                  label={`Pin ${panel.title} as a tab`}
-                  value={pinned(panel.urlPath)}
-                  onChange={(v) =>
-                    update({
-                      pinnedPanels: v
-                        ? [...settings.pinnedPanels, { urlPath: panel.urlPath, title: panel.title, icon: panel.icon }]
-                        : settings.pinnedPanels.filter((x) => x.urlPath !== panel.urlPath),
-                      // turning a panel on always shows its tab, even if that tab was hidden before
-                      ...(v ? { hiddenTabs: settings.hiddenTabs.filter((h) => h !== panelHref(panel.urlPath)) } : {}),
-                    })
-                  }
-                />
-              </View>
-            }
-          />
-        ))}
-      </Card>
+      <AppsAndTabs panels={panels} loading={loading} />
 
       <Card title="Installed apps">
         {apps.length === 0 && <T v="caption">No apps yet.</T>}
@@ -218,34 +305,14 @@ export function AppsSection() {
               </View>
             </View>
             <PermissionList m={a.manifest} />
-            {a.manifest.modes.includes('tab') && (
-              <Row
-                first
-                title="Show as a tab"
-                hint={isPhone ? 'On tablets and wall displays' : undefined}
-                right={
-                  <Toggle
-                    value={a.showAsTab}
-                    onChange={(v) =>
-                      update({
-                        externalApps: apps.map((x) => (x.manifest.id === a.manifest.id ? { ...x, showAsTab: v } : x)),
-                        ...(v ? { hiddenTabs: settings.hiddenTabs.filter((h) => h !== appHref(a.manifest.id)) } : {}),
-                      })
-                    }
-                  />
-                }
-              />
-            )}
             <View style={{ flexDirection: 'row', gap: 8 }}>
               {a.source && <Button label="Update" icon="refresh" onPress={() => fetch(a.source!).then((r) => r.json()).then((raw) => { const r = parseManifest(raw, a.source); if (r.ok) install({ ...a, manifest: r.manifest }); }).catch(() => {})} />}
               <Button
-                label={confirm === a.manifest.id ? 'Tap again to remove' : 'Remove'}
-                kind={confirm === a.manifest.id ? 'danger' : 'glass'}
+                label="Remove"
                 icon="trash"
-                onPress={() => {
-                  if (confirm !== a.manifest.id) return setConfirm(a.manifest.id);
-                  update({ externalApps: apps.filter((x) => x.manifest.id !== a.manifest.id) });
-                  setConfirm(null);
+                onPress={async () => {
+                  if (await confirm({ title: `Remove ${a.manifest.name}?`, message: 'Its tab and any App widgets showing it go away. You can add it again from its link.', confirmLabel: 'Remove app' }))
+                    update({ externalApps: apps.filter((x) => x.manifest.id !== a.manifest.id) });
                 }}
               />
             </View>

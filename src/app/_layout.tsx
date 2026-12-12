@@ -8,6 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { Background } from '@/components/Background';
 import { playEntry } from '@/components/Enter';
+import { ConfirmProvider } from '@/components/Confirm';
 import { BlurTargetContext, type BlurTargetRef } from '@/components/Glass';
 import { HomeAssistantProvider } from '@/ha/HomeAssistantProvider';
 import { AppShell } from '@/shell/AppShell';
@@ -70,12 +71,14 @@ function Root() {
           <>
             <Animated.View style={{ flex: 1, opacity: ui }} pointerEvents={asleep ? 'none' : 'auto'} importantForAccessibility={asleep ? 'no-hide-descendants' : 'auto'}>
               <FeedVisible visible={!asleep && appActive}>
-                <SheetHost>
-                  <AppShell />
-                  <AlertsEngine />
-                  <PresenceEngine />
-                  <PersonThemeEngine asleep={asleep} />
-                </SheetHost>
+                <ConfirmProvider>
+                  <SheetHost>
+                    <AppShell />
+                    <AlertsEngine />
+                    <PresenceEngine />
+                    <PersonThemeEngine asleep={asleep} />
+                  </SheetHost>
+                </ConfirmProvider>
               </FeedVisible>
             </Animated.View>
             <NotificationsFeed />

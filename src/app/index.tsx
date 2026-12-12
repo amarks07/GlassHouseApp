@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
-import { GestureDetector, ScrollView, usePanGesture } from 'react-native-gesture-handler';
+import { ScrollView } from 'react-native-gesture-handler';
 
 import { Button, Chip, IconButton, T } from '@/components/controls';
 import { Enter, playEntry, playExit } from '@/components/Enter';
@@ -17,7 +17,6 @@ import { breakpointLabel, useLayoutMetrics } from '@/layout/useLayoutMetrics';
 import { useSheets } from '@/sheets/context';
 import { TAB_BAR_HEIGHT } from '@/shell/AppShell';
 import { setTabSwipeBlocked } from '@/shell/tabSwipe';
-import { useSettings } from '@/state/settings';
 
 function greeting() {
   const h = new Date().getHours();
@@ -47,7 +46,6 @@ const noDashboards: never[] = [];
 export default function HomeScreen() {
   const { bp, cols, cell, rowH, gap, pad, insets, topInset, isPhone } = useLayoutMetrics();
   const { dashboards, active, setActive } = useDashboards();
-  const { settings } = useSettings();
   const { status } = useHass();
   const sheets = useSheets();
   const summary = useSummary();
@@ -111,25 +109,8 @@ export default function HomeScreen() {
     return () => setTabSwipeBlocked(false);
   }, [editing]);
 
-  // Swipe left/right to switch dashboards.
+  // dashboards change only from their chips (no swiping between them)
   const index = dashboards.findIndex((d) => d.id === active.id);
-  const swipe = usePanGesture({
-    runOnJS: true,
-    enabled: !isPhone && settings.swipeDashboards && !editing && dashboards.length > 1,
-    activeOffsetX: [-40, 40],
-    failOffsetY: [-14, 14],
-    onDeactivate: (e) => {
-      if (Math.abs(e.translationX) < 80) return;
-      const next = e.translationX < 0 ? index + 1 : index - 1;
-      if (dashboards[next]) {
-        const k = e.translationX < 0 ? 'from-right' : 'from-left';
-        playExit(k, () => {
-          playEntry(k);
-          setActive(dashboards[next].id);
-        });
-      }
-    },
-  });
 
   const goDashboard = (id: string) => {
     const k = dashboards.findIndex((d) => d.id === id) > index ? 'from-right' : 'from-left';
@@ -190,7 +171,7 @@ export default function HomeScreen() {
   );
 
   return (
-    <GestureDetector gesture={swipe}>
+    <>
       <View style={{ flex: 1, paddingTop: topInset }}>
       <ScrollView
         scrollEnabled={!interacting}
@@ -232,6 +213,6 @@ export default function HomeScreen() {
         )}
       </ScrollView>
       </View>
-    </GestureDetector>
+    </>
   );
 }

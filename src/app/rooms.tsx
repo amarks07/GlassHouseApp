@@ -10,23 +10,30 @@ import { ClimateControls } from '@/climate/ClimateControls';
 import { useOpenClimateSettings } from '@/sheets/ThermostatSheet';
 import { climateStatus, hvacColor } from '@/widgets/climate';
 import { PageTitle, Screen, SectionTitle } from '@/components/Screen';
+import { isAccessoryEntity } from '@/ha/accessory';
 import { domainOf, isOn, nameOf } from '@/ha/format';
-import { useAllEntities, useAreas } from '@/ha/HomeAssistantProvider';
+import { cameraInfos } from '@/ha/cameras';
+import { useAllEntities, useAreas, useHass } from '@/ha/HomeAssistantProvider';
 import { useLayoutMetrics } from '@/layout/useLayoutMetrics';
 import { useSheets } from '@/sheets/context';
 import { colors } from '@/theme';
 import { CameraFeed, FeedShade, LiveBadge } from '@/widgets/CameraFeed';
+import { oneTilePerCamera } from '@/widgets/cameraStreams';
 
 const SHOWN = ['light', 'climate', 'lock', 'cover', 'camera'];
 
 function useRooms() {
   const entities = useAllEntities();
-  const { areas, entityAreas } = useAreas();
+  const { areas, entityAreas, entityCategory } = useAreas();
   return useMemo(() => {
     return areas
       .map((a) => {
         const ents = Object.values(entities).filter(
-          (e) => entityAreas[e.entity_id] === a.area_id && SHOWN.includes(domainOf(e.entity_id)),
+          (e) =>
+            entityAreas[e.entity_id] === a.area_id &&
+            SHOWN.includes(domainOf(e.entity_id)) &&
+            // a camera's status LED and other device settings aren't room devices
+            !isAccessoryEntity(e.entity_id, entityCategory[e.entity_id], e.attributes.friendly_name as string | undefined),
         );
         const lights = ents.filter((e) => domainOf(e.entity_id) === 'light' && !Array.isArray(e.attributes.entity_id));
         return {
@@ -38,7 +45,7 @@ function useRooms() {
         };
       })
       .filter((r) => r.entities.length > 0);
-  }, [areas, entityAreas, entities]);
+  }, [areas, entityAreas, entityCategory, entities]);
 }
 
 type Room = ReturnType<typeof useRooms>[number];
@@ -47,9 +54,13 @@ function RoomDetail({ room, onBack }: { room: Room; onBack?: () => void }) {
   const sheets = useSheets();
   const { isPhone } = useLayoutMetrics();
   const openClimateSettings = useOpenClimateSettings();
+  const { store } = useHass();
   const by = (d: string) => room.entities.filter((e) => domainOf(e.entity_id) === d && !Array.isArray(e.attributes.entity_id));
   const lightIds = room.lights.map((l) => l.entity_id);
-  const cameras = by('camera');
+  // one feed per physical camera (Reolink also adds Clear and snapshot-only entities)
+  const allCams = by('camera');
+  const keep = oneTilePerCamera(allCams.map((c) => c.entity_id), cameraInfos(store.getAll(), store.entityDevice));
+  const cameras = keep.map((id) => store.get(id)).filter((e): e is NonNullable<typeof e> => !!e);
 
   return (
     <View>

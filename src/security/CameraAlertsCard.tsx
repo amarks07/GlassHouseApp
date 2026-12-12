@@ -22,7 +22,7 @@ const KIND_LABEL: Record<SwitchKind, string> = { record: 'Recording', push: 'Pus
  * Assistant as automations by useSecurity.
  */
 export function CameraAlertsCard({ sec }: { sec: ReturnType<typeof useSecurity> }) {
-  const { prefs, apply, found, people, candidates, name, now, live, busy, error, alarm, modeEntity } = sec;
+  const { prefs, apply, found, lockIds, people, candidates, name, now, live, busy, error, alarm, modeEntity } = sec;
   const entities = useAllEntities();
   const input = useInputStyle();
   const modeNoun = alarm ? 'alarm' : 'security mode';
@@ -114,8 +114,44 @@ export function CameraAlertsCard({ sec }: { sec: ReturnType<typeof useSecurity> 
         </>
       )}
 
+      {lockIds.length > 0 && (
+        <>
+          <Row
+            title="Lock the doors when armed"
+            hint={`When the ${modeNoun} switches to ${prefs.alertModes.filter((m) => m !== 'disarmed').map((m) => MODE_CHIPS.find((c) => c.value === m)?.label).filter(Boolean).join(' or ') || 'an armed mode'}, these doors lock.`}
+            right={<Toggle value={prefs.lockOnArm} onChange={(v) => apply({ lockOnArm: v })} loading={busy} />}
+          />
+          {prefs.lockOnArm && (
+            <Row
+              stack
+              title="Doors"
+              right={
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                  {lockIds.map((id, i) => {
+                    const chosen = prefs.locks === null || prefs.locks.includes(id);
+                    return (
+                      <Chip
+                        key={id}
+                        index={i}
+                        icon="lock"
+                        label={name(id)}
+                        active={chosen}
+                        onPress={() => {
+                          const cur = prefs.locks ?? lockIds;
+                          apply({ locks: chosen ? cur.filter((x) => x !== id) : [...cur, id] });
+                        }}
+                      />
+                    );
+                  })}
+                </View>
+              }
+            />
+          )}
+        </>
+      )}
+
       <Row
-        first={found.length === 0}
+        first={found.length === 0 && lockIds.length === 0}
         title="Use phone locations"
         hint={
           candidates.length
@@ -203,9 +239,9 @@ export function CameraAlertsCard({ sec }: { sec: ReturnType<typeof useSecurity> 
         <T v="caption" style={{ color: colors.red, marginTop: 8 }} accessibilityLiveRegion="polite">
           Couldn&apos;t save to Home Assistant: {error}
         </T>
-      ) : (prefs.camerasFollow || prefs.presence) ? (
+      ) : (prefs.camerasFollow || prefs.presence || prefs.lockOnArm) ? (
         <T v="caption" style={{ marginTop: 8 }}>
-          {live ? 'Saved to Home Assistant as automations, so this works even when the hub is asleep.' : 'Demo mode: kept in the app only.'}
+          {live ? 'Saved to Home Assistant as automations, so it keeps working with Glass House closed. Phone locations come from the Home Assistant app on each phone, which reports in the background.' : 'Demo mode: kept in the app only.'}
         </T>
       ) : null}
     </Glass>

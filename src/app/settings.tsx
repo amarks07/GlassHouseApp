@@ -4,14 +4,14 @@ import { File, Paths } from 'expo-file-system';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Linking, Platform, Pressable, TextInput, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 
 import { PresetGradient } from '@/components/Background';
+import { useConfirm } from '@/components/Confirm';
 import { Button, Chip, IconButton, Segmented, Slider, Spinner, T, Toggle } from '@/components/controls';
 import { Enter } from '@/components/Enter';
-import { Sortable } from '@/components/Sortable';
 import { Glass } from '@/components/Glass';
 import { Icon, type IconName } from '@/components/Icon';
 import { PageTitle, Screen } from '@/components/Screen';
@@ -37,26 +37,27 @@ import { findConnection, normalizeHaAddress, useAllEntities, useHass } from '@/h
 import { BREAKPOINTS, MAX_COLUMNS, MIN_COLUMNS, type Breakpoint } from '@/layout/engine';
 import { breakpointLabel, useLayoutMetrics } from '@/layout/useLayoutMetrics';
 import { useInputStyle } from '@/sheets/EntityPicker';
-import { extraTabs, orderedTabs, useVisibleTabs } from '@/shell/AppShell';
+import { useVisibleTabs } from '@/shell/AppShell';
 import { requestSleep } from '@/shell/Screensaver';
 import { useDashboards } from '@/state/dashboards';
 import { useSettings, type Orientation } from '@/state/settings';
 import { usePalette } from '@/state/theme';
 import { backgroundPresets, colors, type GlassStyle, type ThemeMode } from '@/theme';
 
-type SectionId = 'ha' | 'apps' | 'alerts' | 'people' | 'climate' | 'garage' | 'calendar' | 'tabs' | 'appearance' | 'display' | 'touch' | 'dashboards' | 'about';
+type SectionId = 'ha' | 'apps' | 'alerts' | 'people' | 'climate' | 'garage' | 'calendar' | 'display' | 'touch' | 'dashboards' | 'about';
+
+/** old section links (before Tabs joined Apps and Appearance joined Display) */
+const SECTION_ALIASES: Record<string, SectionId> = { tabs: 'apps', appearance: 'display' };
 
 const SECTIONS: { id: SectionId; label: string; icon: IconName; hint: string }[] = [
   { id: 'ha', label: 'Home Assistant', icon: 'home', hint: 'Server and access token' },
-  { id: 'apps', label: 'Apps', icon: 'puzzle', hint: 'Home Assistant panels and Glass House apps' },
+  { id: 'apps', label: 'Apps & tabs', icon: 'puzzle', hint: 'Tabs, Home Assistant panels and apps, and their order' },
   { id: 'alerts', label: 'Pop-ups & chimes', icon: 'bell', hint: 'Doorbell camera, appliance alerts, welcome chime' },
   { id: 'people', label: 'People & themes', icon: 'users', hint: 'A different look for whoever walks up' },
   { id: 'climate', label: 'Thermostats', icon: 'thermo', hint: 'Schedules and which options each thermostat offers' },
   { id: 'garage', label: 'Garage automation', icon: 'garage', hint: 'Open and close by location' },
   { id: 'calendar', label: 'Calendars', icon: 'calendar', hint: 'Names, colors and who is who' },
-  { id: 'tabs', label: 'Tabs', icon: 'tabs', hint: 'Choose and order the tabs' },
-  { id: 'appearance', label: 'Appearance', icon: 'image', hint: 'Background and glass' },
-  { id: 'display', label: 'Display & app', icon: 'expand', hint: 'Fullscreen, keep awake, screensaver' },
+  { id: 'display', label: 'Display & app', icon: 'image', hint: 'Background, glass, fullscreen, screensaver' },
   { id: 'touch', label: 'Touch & gestures', icon: 'zap', hint: 'Editing, haptics, swipes' },
   { id: 'dashboards', label: 'Dashboards & layout', icon: 'grid', hint: 'Pages and saved layouts' },
   { id: 'about', label: 'About', icon: 'sparkles', hint: 'Version and source' },
@@ -272,6 +273,7 @@ function DisplaySection() {
   const { isPhone } = useLayoutMetrics();
   return (
     <>
+    <AppearanceSection />
     <Card title="Display & app">
       <Row
         first
@@ -407,10 +409,6 @@ function TouchSection() {
       />
       <Row title="Haptic feedback" right={<Toggle value={settings.haptics} onChange={(v) => update({ haptics: v })} />} />
       <Row
-        title="Swipe between dashboards"
-        right={<Toggle value={settings.swipeDashboards} onChange={(v) => update({ swipeDashboards: v })} />}
-      />
-      <Row
         title="Large touch targets"
         hint="Bigger navigation buttons and switches"
         right={<Toggle value={settings.largeTouchTargets} onChange={(v) => update({ largeTouchTargets: v })} />}
@@ -422,6 +420,7 @@ function TouchSection() {
 function DashboardsSection() {
   const { dashboards, active, setActive, addDashboard, renameDashboard, removeDashboard, resetLayout } = useDashboards();
   const { settings, update } = useSettings();
+  const confirm = useConfirm();
   const [name, setName] = useState('');
   const p = usePalette();
   const inputStyle = useInputStyle();
@@ -455,7 +454,16 @@ function DashboardsSection() {
                 </View>
               </Pressable>
               <TextInput value={d.name} onChangeText={(t) => renameDashboard(d.id, t)} style={[inputStyle, { flex: 1 }]} />
-              {dashboards.length > 1 && <IconButton icon="trash" size={40} onPress={() => removeDashboard(d.id)} accessibilityLabel={`Delete ${d.name}`} />}
+              {dashboards.length > 1 && (
+                <IconButton
+                  icon="trash"
+                  size={40}
+                  onPress={async () => {
+                    if (await confirm({ title: `Delete "${d.name}"?`, message: 'Its widgets and layouts are deleted too. This can\'t be undone.', confirmLabel: 'Delete dashboard' })) removeDashboard(d.id);
+                  }}
+                  accessibilityLabel={`Delete ${d.name}`}
+                />
+              )}
             </View>
           </View>
         ))}
@@ -483,7 +491,14 @@ function DashboardsSection() {
             first={i === 0}
             title={breakpointLabel[bp]}
             hint={bp === 'wall' ? 'Source layout' : active.layouts[bp] ? 'Customized' : 'Following wall layout'}
-            right={<Button label="Reset" onPress={() => resetLayout(bp)} />}
+            right={
+              <Button
+                label="Reset"
+                onPress={async () => {
+                  if (await confirm({ title: `Reset the ${breakpointLabel[bp].toLowerCase()} layout?`, message: bp === 'wall' ? `"${active.name}" goes back to its starting layout.` : `"${active.name}" on this screen size goes back to following the wall layout. Your arrangement here is lost.`, confirmLabel: 'Reset layout', icon: 'refresh' })) resetLayout(bp);
+                }}
+              />
+            }
           />
         ))}
       </Card>
@@ -785,73 +800,6 @@ function CalendarSection() {
 }
 
 
-function TabsSection() {
-  const { settings, update } = useSettings();
-  const { isPhone } = useLayoutMetrics();
-  const p = usePalette();
-  const tabs = orderedTabs(settings.tabOrder, settings.hiddenTabs, isPhone ? [] : extraTabs(settings));
-  const toggle = (href: string, show: boolean) =>
-    update({ hiddenTabs: show ? settings.hiddenTabs.filter((h) => h !== href) : [...settings.hiddenTabs.filter((h) => h !== href), href] });
-
-  return (
-    <Card title="Tabs">
-      <T v="caption" style={{ marginBottom: 8 }}>
-        Pick which tabs appear {isPhone ? 'in the tab bar' : 'in the side rail'} and their order. Settings always stays.
-        {isPhone ? ' Swipe sideways on any page to move between tabs.' : ''}
-      </T>
-      <T v="caption" style={{ marginBottom: 8 }}>Press and hold a tab, then drag it to reorder.</T>
-      <Sortable
-        data={tabs.map((t) => t.href)}
-        itemHeight={56}
-        onReorder={(order) => update({ tabOrder: order })}
-        renderItem={(href, { dragging, index, move, canEarlier, canLater }) => {
-          const t = tabs.find((x) => x.href === href)!;
-          return (
-            <View
-              style={{
-                flex: 1,
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 10,
-                paddingHorizontal: 8,
-                borderRadius: 14,
-                borderTopWidth: index && !dragging ? 1 : 0,
-                borderTopColor: p.divider,
-                backgroundColor: dragging ? p.surfaceStrong : 'transparent',
-                opacity: t.hidden ? 0.55 : 1,
-              }}>
-              <View
-                accessible
-                accessibilityRole="adjustable"
-                accessibilityLabel={`Reorder ${t.label}`}
-                accessibilityValue={{ min: 1, max: tabs.length, now: index + 1, text: `position ${index + 1} of ${tabs.length}` }}
-                aria-valuemin={1}
-                aria-valuemax={tabs.length}
-                aria-valuenow={index + 1}
-                aria-valuetext={`position ${index + 1} of ${tabs.length}`}
-                accessibilityHint="Press and hold, then drag. Or swipe up or down to move it."
-                accessibilityActions={[...(canEarlier ? [{ name: 'decrement' as const, label: 'Move up' }] : []), ...(canLater ? [{ name: 'increment' as const, label: 'Move down' }] : [])]}
-                onAccessibilityAction={(e) => move(e.nativeEvent.actionName === 'decrement' ? -1 : 1)}
-                style={{ width: 28, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-                <Icon name="grid" size={16} color={p.iconDim} />
-              </View>
-              <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: p.bubbleIdle }}>
-                <Icon name={t.icon} size={19} />
-              </View>
-              <T v="body" style={{ flex: 1 }}>{t.label}</T>
-              {t.href === '/settings' ? (
-                <View style={{ width: 52 }} />
-              ) : (
-                <Toggle label={`Show ${t.label} tab`} value={!t.hidden} onChange={(v) => toggle(t.href, v)} />
-              )}
-            </View>
-          );
-        }}
-      />
-    </Card>
-  );
-}
-
 const CONTENT: Record<SectionId, () => ReactNode> = {
   ha: HomeAssistantSection,
   apps: AppsSection,
@@ -860,8 +808,6 @@ const CONTENT: Record<SectionId, () => ReactNode> = {
   climate: ClimateSection,
   garage: GarageSection,
   calendar: CalendarSection,
-  tabs: TabsSection,
-  appearance: AppearanceSection,
   display: DisplaySection,
   touch: TouchSection,
   dashboards: DashboardsSection,
@@ -873,8 +819,17 @@ export default function SettingsScreen() {
   const p = usePalette();
   // other screens can deep-link to a section, e.g. /settings?section=apps
   const { section: wanted } = useLocalSearchParams<{ section?: string }>();
-  const initial = SECTIONS.find((x) => x.id === wanted)?.id;
-  const [section, setSection] = useState<SectionId | null>(initial ?? (isPhone ? null : 'appearance'));
+  const initial = SECTIONS.find((x) => x.id === (SECTION_ALIASES[wanted ?? ''] ?? wanted))?.id;
+  const [section, setSection] = useState<SectionId | null>(initial ?? (isPhone ? null : 'display'));
+  const listRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const listY = useRef(0);
+  // back on the list: put it back where it was (in case the platform reset it while hidden)
+  useEffect(() => {
+    if (section !== null) return;
+    const y = listY.current;
+    const raf = requestAnimationFrame(() => listRef.current?.scrollTo({ y, animated: false }));
+    return () => cancelAnimationFrame(raf);
+  }, [section]);
 
   const nav = (
     <View style={{ gap: 8 }}>
@@ -903,24 +858,27 @@ export default function SettingsScreen() {
   if (isPhone) {
     const Content = section ? CONTENT[section] : null;
     const meta = SECTIONS.find((s) => s.id === section);
+    // The list and the open page scroll separately: a page always opens at its top, and Back
+    // returns to the list where you left it (the list stays mounted underneath, just hidden).
     return (
-      <Screen>
-        {Content && meta ? (
-          <>
-            <PageTitle title={meta.label} right={<IconButton icon="chevronLeft" onPress={() => setSection(null)} accessibilityLabel="Back" />} />
-            <Content />
-          </>
-        ) : (
-          <>
+      <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, display: Content ? 'none' : 'flex' }}>
+          <Screen scrollRef={listRef} onScrollY={(y) => (listY.current = y)}>
             <PageTitle title="Settings" />
             {nav}
-          </>
-        )}
-      </Screen>
+          </Screen>
+        </View>
+        {Content && meta ? (
+          <Screen key={meta.id}>
+            <PageTitle title={meta.label} right={<IconButton icon="chevronLeft" onPress={() => setSection(null)} accessibilityLabel="Back" />} />
+            <Content />
+          </Screen>
+        ) : null}
+      </View>
     );
   }
 
-  const Content = CONTENT[section ?? 'appearance'];
+  const Content = CONTENT[section ?? 'display'];
   return (
     <View style={{ flex: 1, flexDirection: 'row' }}>
       <View style={{ width: 320 }}>
@@ -930,7 +888,8 @@ export default function SettingsScreen() {
         </Screen>
       </View>
       <View style={{ flex: 1 }}>
-        <Screen>
+        {/* each page opens at its top */}
+        <Screen key={section ?? 'display'}>
           <PageTitle title={SECTIONS.find((s) => s.id === section)?.label ?? ''} subtitle="Applies to this device" />
           <Content />
         </Screen>

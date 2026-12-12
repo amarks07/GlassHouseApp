@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { TextInput, View } from 'react-native';
 
 import { Button, Chip, IconButton, Segmented, T, Toggle } from '@/components/controls';
+import { useConfirm } from '@/components/Confirm';
 import { Icon } from '@/components/Icon';
 import { useInputStyle } from '@/sheets/EntityPicker';
 import { usePalette } from '@/state/theme';
@@ -177,7 +178,7 @@ export function EventSheet({ event, onClose }: { event: CalEvent; onClose: () =>
   const calendars = useCalendars();
   const cal = calendars.find((c) => c.id === event.calendarId);
   const { remove } = useCalendarActions();
-  const [confirm, setConfirm] = useState(false);
+  const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -191,7 +192,12 @@ export function EventSheet({ event, onClose }: { event: CalEvent; onClose: () =>
       : `${fmtDay(event.start)} ${fmtTime(event.start)} – ${fmtDay(event.end)} ${fmtTime(event.end)}`;
 
   const del = async () => {
-    if (!confirm) return setConfirm(true);
+    const ok = await confirm({
+      title: event.recurrenceId ? 'Delete this occurrence?' : `Delete "${event.summary || 'this event'}"?`,
+      message: event.recurrenceId ? 'Only this one is deleted; the rest of the series stays.' : 'It\'s deleted from the calendar in Home Assistant too.',
+      confirmLabel: 'Delete event',
+    });
+    if (!ok) return;
     setBusy(true);
     setError(null);
     try {
@@ -200,7 +206,6 @@ export function EventSheet({ event, onClose }: { event: CalEvent; onClose: () =>
     } catch (e) {
       setError(errorText(e));
       setBusy(false);
-      setConfirm(false);
     }
   };
 
@@ -230,8 +235,7 @@ export function EventSheet({ event, onClose }: { event: CalEvent; onClose: () =>
       {error && <T v="caption" style={{ color: colors.red }}>{error}</T>}
       {cal?.canDelete && event.uid ? (
         <Button
-          label={busy ? 'Deleting…' : confirm ? (event.recurrenceId ? 'Tap again to delete this occurrence' : 'Tap again to delete') : 'Delete event'}
-          kind={confirm ? 'danger' : 'glass'}
+          label={busy ? 'Deleting…' : 'Delete event'}
           icon="trash"
           loading={busy}
           onPress={del}

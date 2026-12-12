@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 
 import { Button, Chip, IconButton, Segmented, T, Toggle } from '@/components/controls';
+import { useConfirm } from '@/components/Confirm';
 import { PresetGradient } from '@/components/Background';
 import { Card, Row } from '@/components/SettingsKit';
 import { nameOf, relativeTime } from '@/ha/format';
@@ -28,6 +29,7 @@ function looksLikeRecognizer(id: string, friendly: string) {
  * their theme, background and glass until the screen sleeps again.
  */
 export function PeopleSection() {
+  const confirm = useConfirm();
   const { settings, update } = useSettings();
   const all = useAllEntities();
   const input = useInputStyle();
@@ -186,7 +188,8 @@ export function PeopleSection() {
                         label="Remove"
                         kind="danger"
                         icon="trash"
-                        onPress={() => {
+                        onPress={async () => {
+                          if (!(await confirm({ title: `Remove ${x.name || 'this person'}?`, message: 'Their theme and dashboard choice are deleted. Faces aren\'t stored here, so nothing else changes.', confirmLabel: 'Remove' }))) return;
                           if (activeId === x.id) setActivePerson(null);
                           setProfiles(profiles.filter((y) => y.id !== x.id));
                         }}
