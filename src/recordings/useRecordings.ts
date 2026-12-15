@@ -68,7 +68,8 @@ export function useRecordings(cameraName: string) {
   const demo = status === 'demo';
   const live = status === 'connected';
   const [state, setState] = useState<State>({ phase: 'loading' });
-  const [day, setDay] = useState<string | null>(null);
+  // camera storage loads a few days at a time as the timeline scrolls
+  const [shownDays, setShownDays] = useState(2);
   const [dayClips, setDayClips] = useState<Record<string, Clip[] | 'loading' | 'error'>>({});
   const [reload, setReload] = useState(0);
   const [hasCommand, setHasCommand] = useState(false);
@@ -94,6 +95,7 @@ export function useRecordings(cameraName: string) {
     setLoadedKey(key);
     setState({ phase: 'loading' });
     setDayClips({});
+    setShownDays(2);
   }
 
   useEffect(() => {
@@ -147,30 +149,37 @@ export function useRecordings(cameraName: string) {
   }, [key]);
 
   const days = state.phase === 'ready' ? state.days : [];
-  const selectedDay = day && days.includes(day) ? day : (days[0] ?? null);
 
-  // camera storage: clips load per day
-  const reolinkDay = state.phase === 'ready' && state.source === 'camera' ? state.reolinkDays?.find((d) => d.date === selectedDay) : undefined;
+  // camera storage: fetch each shown day's clips (once)
+  const reolinkDays = state.phase === 'ready' && state.source === 'camera' ? (state.reolinkDays ?? []).slice(0, shownDays) : [];
+  const toFetch = reolinkDays.filter((d) => !dayClips[d.date]).map((d) => d.id).join(',');
   useEffect(() => {
-    if (!reolinkDay) return;
+    if (!toFetch) return;
     let cancelled = false;
-    (async () => {
-      const nodes = (await browse(reolinkDay.id)).children ?? [];
-      // NVRs group a day's clips by trigger
-      const extra = await Promise.all(triggerFolders(nodes).map(async (f) => parseClips((await browse(f.id)).children ?? [], f.trigger)));
-      const merged = mergeClips([parseClips(nodes), ...extra]);
-      if (!cancelled) setDayClips((m) => ({ ...m, [reolinkDay.date]: merged.map((c) => ({ ...c, date: reolinkDay.date })) }));
-    })().catch(() => !cancelled && setDayClips((m) => ({ ...m, [reolinkDay.date]: 'error' })));
+    const wanted = reolinkDays.filter((d) => !dayClips[d.date]);
+    for (const d of wanted) {
+      (async () => {
+        const nodes = (await browse(d.id)).children ?? [];
+        // NVRs group a day's clips by trigger
+        const extra = await Promise.all(triggerFolders(nodes).map(async (f) => parseClips((await browse(f.id)).children ?? [], f.trigger)));
+        const merged = mergeClips([parseClips(nodes), ...extra]);
+        if (!cancelled) setDayClips((m) => ({ ...m, [d.date]: merged.map((c) => ({ ...c, date: d.date })) }));
+      })().catch(() => !cancelled && setDayClips((m) => ({ ...m, [d.date]: 'error' })));
+    }
     return () => {
       cancelled = true;
     };
-  }, [reolinkDay, browse]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [toFetch, browse]);
 
-  const clips: Clip[] | 'loading' | 'error' = useMemo(() => {
-    if (state.phase !== 'ready' || !selectedDay) return [];
-    if (state.source === 'folder') return state.clips.filter((c) => c.date === selectedDay);
-    return dayClips[selectedDay] ?? 'loading';
-  }, [state, selectedDay, dayClips]);
+  /** every day, newest first, with its clips (camera storage: as far as loaded) */
+  const timeline: { date: string; clips: Clip[] | 'loading' | 'error' }[] = useMemo(() => {
+    if (state.phase !== 'ready') return [];
+    if (state.source === 'folder') return state.days.map((date) => ({ date, clips: state.clips.filter((c) => c.date === date) }));
+    return (state.reolinkDays ?? []).slice(0, shownDays).map((d) => ({ date: d.date, clips: dayClips[d.date] ?? 'loading' }));
+  }, [state, dayClips, shownDays]);
+  const hasMore = state.phase === 'ready' && state.source === 'camera' && shownDays < (state.reolinkDays?.length ?? 0);
+  const loadMore = useCallback(() => setShownDays((n) => n + 2), []);
 
   /** a playable URL for a clip (null in demo mode) */
   const resolve = useCallback(
@@ -229,9 +238,9 @@ export function useRecordings(cameraName: string) {
   return {
     state,
     days,
-    day: selectedDay,
-    setDay,
-    clips,
+    timeline,
+    hasMore,
+    loadMore,
     resolve,
     keep,
     remove,

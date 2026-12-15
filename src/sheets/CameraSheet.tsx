@@ -1,6 +1,6 @@
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useState } from 'react';
-import { Pressable, View, type LayoutChangeEvent } from 'react-native';
+import { Pressable, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -275,7 +275,14 @@ function RecordingsPanel({ rec, selected, onSelect }: { rec: ReturnType<typeof u
       </View>
     );
 
-  const list = rec.clips === 'loading' || rec.clips === 'error' ? rec.clips : savedOnly ? rec.clips.filter((c) => c.kept) : rec.clips;
+  // the timeline: every day newest first; "Saved" keeps only saved clips (and their days)
+  const days = rec.timeline
+    .map((d) => ({ ...d, clips: Array.isArray(d.clips) && savedOnly ? d.clips.filter((c) => c.kept) : d.clips }))
+    .filter((d) => !savedOnly || (Array.isArray(d.clips) && d.clips.length > 0));
+  const nearEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { contentOffset, layoutMeasurement, contentSize } = e.nativeEvent;
+    if (rec.hasMore && contentOffset.y + layoutMeasurement.height > contentSize.height - 240) rec.loadMore();
+  };
 
   const askDelete = async (c: Clip) => {
     const ok = await confirm({
@@ -291,29 +298,60 @@ function RecordingsPanel({ rec, selected, onSelect }: { rec: ReturnType<typeof u
   return (
     <View style={{ flex: 1 }}>
       {head}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingVertical: 10 }}>
-        {rec.canKeep && <Chip index={0} icon="star" label="Saved" active={savedOnly} onPress={() => setSavedOnly((v) => !v)} />}
-        {rec.days.map((d, i) => (
-          <Chip key={d} index={i + 1} label={dayLabel(d, today)} active={d === rec.day && !savedOnly} onPress={() => { setSavedOnly(false); rec.setDay(d); }} />
-        ))}
-      </ScrollView>
+      {rec.canKeep && (
+        <View style={{ flexDirection: 'row', paddingHorizontal: 16, paddingVertical: 10 }}>
+          <Chip index={0} icon="star" label="Saved" active={savedOnly} onPress={() => setSavedOnly((v) => !v)} />
+        </View>
+      )}
       {rec.needsScript ? (
         <T v="caption" media style={{ paddingHorizontal: 18, paddingBottom: 6, lineHeight: 18 }}>
           To save recordings so the clean-up skips them, add the Glass House recordings script to Home Assistant (Settings → Recordings).
         </T>
       ) : null}
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 10, paddingBottom: 18 }}>
-        {list === 'loading' ? (
-          <View style={{ padding: 24, alignItems: 'center' }}>
-            <Spinner color="#fff" />
-          </View>
-        ) : list === 'error' ? (
-          <T v="caption" media style={{ padding: 18 }}>Couldn&apos;t load this day&apos;s recordings.</T>
-        ) : list.length === 0 ? (
-          <T v="caption" media style={{ padding: 18 }}>{savedOnly ? 'No saved recordings on this day. Tap the star on one to save it.' : 'No recordings on this day.'}</T>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 10, paddingBottom: 18 }} onScroll={nearEnd} scrollEventThrottle={100}>
+        {days.length === 0 ? (
+          <T v="caption" media style={{ padding: 18 }}>{savedOnly ? 'No saved recordings. Tap the star on one to keep it from the clean-up.' : 'No recordings.'}</T>
         ) : (
-          list.map((c) => <ClipRow key={c.id} clip={c} today={today} active={selected?.id === c.id} busy={rec.busy === c.id} canKeep={rec.canKeep} canDelete={rec.canDelete} onPlay={() => onSelect(c)} onKeep={(v) => rec.keep(c, v).catch(() => {})} onDelete={() => askDelete(c)} />)
+          days.map((d) => (
+            <View key={d.date}>
+              <View accessibilityRole="header" style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, paddingHorizontal: 8, paddingTop: 14, paddingBottom: 6 }}>
+                <T v="label" media style={{ fontSize: 15 }}>{dayLabel(d.date, today)}</T>
+                {Array.isArray(d.clips) ? <T v="caption" media>{`${d.clips.length} clip${d.clips.length === 1 ? '' : 's'}`}</T> : null}
+              </View>
+              {d.clips === 'loading' ? (
+                <View style={{ padding: 16, alignItems: 'flex-start', paddingLeft: 20 }}>
+                  <Spinner color="#fff" />
+                </View>
+              ) : d.clips === 'error' ? (
+                <T v="caption" media style={{ padding: 12 }}>Couldn&apos;t load this day&apos;s recordings.</T>
+              ) : d.clips.length === 0 ? (
+                <T v="caption" media style={{ padding: 12 }}>No recordings.</T>
+              ) : (
+                d.clips.map((c, i, arr) => (
+                  <ClipRow
+                    key={c.id}
+                    clip={c}
+                    today={today}
+                    first={i === 0}
+                    last={i === arr.length - 1}
+                    active={selected?.id === c.id}
+                    busy={rec.busy === c.id}
+                    canKeep={rec.canKeep}
+                    canDelete={rec.canDelete}
+                    onPlay={() => onSelect(c)}
+                    onKeep={(v) => rec.keep(c, v).catch(() => {})}
+                    onDelete={() => askDelete(c)}
+                  />
+                ))
+              )}
+            </View>
+          ))
         )}
+        {rec.hasMore ? (
+          <View style={{ alignItems: 'center', paddingTop: 12 }}>
+            <Button label="Show earlier days" icon="chevronDown" onPress={rec.loadMore} />
+          </View>
+        ) : null}
       </ScrollView>
     </View>
   );
@@ -322,6 +360,8 @@ function RecordingsPanel({ rec, selected, onSelect }: { rec: ReturnType<typeof u
 function ClipRow({
   clip,
   today,
+  first,
+  last,
   active,
   busy,
   canKeep,
@@ -332,6 +372,9 @@ function ClipRow({
 }: {
   clip: Clip;
   today: string;
+  /** first / last of its day: the timeline line stops at the dot */
+  first: boolean;
+  last: boolean;
   active: boolean;
   busy: boolean;
   canKeep: boolean;
@@ -349,9 +392,13 @@ function ClipRow({
         accessibilityRole="button"
         accessibilityLabel={`Play recording from ${dayLabel(clip.date, today)} at ${clipTime(clip.start)}${clip.triggers.length ? `, ${clip.triggers.join(', ')}` : ''}${clip.kept ? ', saved' : ''}`}
         accessibilityState={{ selected: active }}
-        style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingLeft: 10, minHeight: 56 }}>
-        <View style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: active ? colors.blueStrong : 'rgba(255,255,255,0.12)' }}>
-          <Icon name={active ? 'play' : icon} size={18} color="#fff" />
+        style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingLeft: 10, minHeight: 60 }}>
+        {/* timeline: a line through the day's clips, one dot each */}
+        <View style={{ width: 40, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ position: 'absolute', width: 2, top: first ? '50%' : -10, bottom: last ? '50%' : -10, backgroundColor: 'rgba(255,255,255,0.18)' }} />
+          <View style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: active ? colors.blueStrong : '#24242c' }}>
+            <Icon name={active ? 'play' : icon} size={18} color="#fff" />
+          </View>
         </View>
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
