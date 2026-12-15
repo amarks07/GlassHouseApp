@@ -1,52 +1,384 @@
-import { useState } from 'react';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { View } from 'react-native';
+import { useVideoPlayer, VideoView } from 'expo-video';
+import { useEffect, useState } from 'react';
+import { Pressable, View, type LayoutChangeEvent } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Chip, IconButton, T } from '@/components/controls';
+import { Button, Chip, IconButton, Segmented, Spinner, T } from '@/components/controls';
+import { useConfirm } from '@/components/Confirm';
+import { Icon, type IconName } from '@/components/Icon';
 import { useOrderedCameras } from '@/ha/cameras';
 import { nameOf } from '@/ha/format';
 import { useAllEntities, useEntity, useHass } from '@/ha/HomeAssistantProvider';
+import { useLayoutMetrics } from '@/layout/useLayoutMetrics';
+import { DEFAULT_RECORDINGS } from '@/recordings/prefs';
+import { clipLength, clipTime, dayLabel } from '@/recordings/reolink';
+import { useRecordings, type Clip } from '@/recordings/useRecordings';
+import { setCameraOpen } from '@/sheets/context';
+import { useSettings } from '@/state/settings';
+import { colors } from '@/theme';
 import { CameraFeed, FeedShade, LiveBadge } from '@/widgets/CameraFeed';
 
 export const CAMERA_ASPECT_RATIO = 16 / 9;
+const PANEL_WIDTH = 380;
+const BG = '#0d0d12';
 
+const TRIGGER_ICON: Record<string, IconName> = {
+  Person: 'person',
+  People: 'person',
+  Face: 'person',
+  Vehicle: 'car',
+  Animal: 'paw',
+  Pet: 'paw',
+  Package: 'box',
+  Visitor: 'bell',
+  Doorbell: 'bell',
+  Motion: 'motion',
+};
+
+/** "Person · Vehicle" → camera name with Reolink's Fluent / Clear / Snapshots suffix dropped */
+const cameraName = (name: string) => name.replace(/\s+(fluent|clear|snapshots?(\s+(fluent|clear))?)$/i, '');
+
+const todayYmd = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+/** A recording, playing where the live view was (with the usual video controls). */
+function RecordingPlayer({ url }: { url: string }) {
+  const player = useVideoPlayer(url, (p) => {
+    p.muted = false;
+    p.loop = false;
+    p.play();
+  });
+  // start as soon as it can (some players ignore play() before the video is ready)
+  useEffect(() => {
+    const sub = player.addListener('statusChange', ({ status }) => {
+      if (status === 'readyToPlay' && !player.playing) player.play();
+    });
+    return () => sub.remove();
+  }, [player]);
+  return <VideoView player={player} style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }} contentFit="contain" nativeControls />;
+}
+
+/**
+ * The camera view: live video, or a recording playing in its place ("Back to live" returns).
+ * Phones: full screen, recordings below (the expand button turns just the video sideways).
+ * Tablets and computers: a large popup, recordings to the right in landscape, below in portrait.
+ */
 export function CameraSheet({ entityId, reason, onClose }: { entityId: string; reason?: string; onClose: () => void }) {
   const [current, setCurrent] = useState(entityId);
-  // the LIVE badge only shows while live video is playing
   const [live, setLive] = useState(false);
+  const [clip, setClip] = useState<Clip | null>(null);
+  const [clipUrl, setClipUrl] = useState<{ id: string; url: string | null; error?: string } | null>(null);
+  const [immersive, setImmersive] = useState(false);
+  const [box, setBox] = useState({ w: 0, h: 0 });
   const { status } = useHass();
+  const { isPhone } = useLayoutMetrics();
   const e = useEntity(current);
   const all = useAllEntities();
   const cameras = useOrderedCameras();
   const insets = useSafeAreaInsets();
+  const name = cameraName(nameOf(e, current));
+  const rec = useRecordings(name);
+
+  // a phone turns sideways only while the video fills the screen
+  useEffect(() => {
+    setCameraOpen(isPhone && immersive);
+    return () => setCameraOpen(false);
+  }, [isPhone, immersive]);
+
+  // switching camera goes back to live
+  const [prevCam, setPrevCam] = useState(current);
+  if (prevCam !== current) {
+    setPrevCam(current);
+    setClip(null);
+  }
+
+  // look up the selected recording's video URL
+  useEffect(() => {
+    if (!clip) return;
+    let cancelled = false;
+    rec
+      .resolve(clip)
+      .then((url) => !cancelled && setClipUrl({ id: clip.id, url }))
+      .catch((err) => !cancelled && setClipUrl({ id: clip.id, url: null, error: err instanceof Error ? err.message : String(err) }));
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clip?.id]);
+  const resolved = clip && clipUrl?.id === clip.id ? clipUrl : null;
+
+  const onLayout = (ev: LayoutChangeEvent) => setBox({ w: ev.nativeEvent.layout.width, h: ev.nativeEvent.layout.height });
+  const side = !isPhone && box.w > box.h * 1.15; // landscape popup: recordings on the right
+  const showPanel = !(isPhone && immersive);
+
+  const statusLine = clip ? (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}>
+      <Icon name="film" size={15} color="#fff" />
+      <T v="caption" media numberOfLines={1}>{`Recording · ${dayLabel(clip.date, todayYmd())} ${clipTime(clip.start)}`}</T>
+    </View>
+  ) : e?.state === 'unavailable' ? (
+    <T v="caption" media>Unavailable</T>
+  ) : (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}>
+      {live ? <LiveBadge inline /> : <T v="caption" media>{status === 'connected' ? 'Starting live view…' : status === 'demo' ? 'Demo camera' : 'Not connected'}</T>}
+      {reason ? <T v="caption" media numberOfLines={1}>{reason}</T> : null}
+    </View>
+  );
+
+  const header = (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+        paddingTop: isPhone ? insets.top + 10 : 18,
+        paddingBottom: 12,
+        paddingLeft: (isPhone ? insets.left : 0) + 20,
+        paddingRight: (isPhone ? insets.right : 0) + 14,
+      }}>
+      <View style={{ flex: 1 }}>
+        <T v="title" media numberOfLines={1}>{name}</T>
+        {statusLine}
+      </View>
+      {clip ? <Button label="Back to live" icon="cctv" kind="primary" onPress={() => setClip(null)} /> : null}
+      {isPhone ? <IconButton icon="expand" size={44} onPress={() => setImmersive((v) => !v)} accessibilityLabel={immersive ? 'Show recordings' : 'Full-screen video'} /> : null}
+      <IconButton icon="x" size={44} onPress={onClose} accessibilityLabel="Close camera" />
+    </View>
+  );
+
+  const video = (
+    <View style={{ flex: 1, backgroundColor: '#000', overflow: 'hidden' }}>
+      {clip ? (
+        status === 'demo' ? (
+          <>
+            <CameraFeed entity={e} />
+            <View style={{ position: 'absolute', left: 0, right: 0, bottom: 18, alignItems: 'center' }}>
+              <T v="caption" media>Recordings play here when connected to Home Assistant</T>
+            </View>
+          </>
+        ) : resolved?.url ? (
+          <RecordingPlayer key={resolved.url} url={resolved.url} />
+        ) : resolved?.error ? (
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+            <T v="caption" media style={{ textAlign: 'center' }}>{`Couldn't play this recording: ${resolved.error}`}</T>
+          </View>
+        ) : (
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 }}>
+            <Spinner color="#fff" />
+            <T v="caption" media>Loading recording…</T>
+          </View>
+        )
+      ) : (
+        <>
+          <CameraFeed entity={e} live refreshMs={1500} contentFit="contain" onLiveChange={setLive} />
+          <FeedShade />
+        </>
+      )}
+    </View>
+  );
+
+  const camChips =
+    cameras.length > 1 ? (
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingVertical: 12 }}>
+        {cameras.map((id, i) => (
+          <Chip key={id} index={i} icon="cam" label={cameraName(nameOf(all[id], id))} active={id === current} onPress={() => setCurrent(id)} />
+        ))}
+      </ScrollView>
+    ) : null;
+
+  const panel = <RecordingsPanel rec={rec} selected={clip} onSelect={setClip} />;
+
+  if (isPhone) {
+    return (
+      <View style={{ flex: 1, backgroundColor: BG }} onLayout={onLayout}>
+        {!immersive && header}
+        {immersive ? (
+          <View style={{ flex: 1 }}>
+            {video}
+            <View style={{ position: 'absolute', top: 0, left: 0, right: 0 }}>{header}</View>
+          </View>
+        ) : (
+          <View style={{ width: '100%', aspectRatio: CAMERA_ASPECT_RATIO }}>{video}</View>
+        )}
+        {showPanel && (
+          <View style={{ flex: 1, paddingBottom: insets.bottom }}>
+            {camChips}
+            {panel}
+          </View>
+        )}
+      </View>
+    );
+  }
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#111' }}>
-      <CameraFeed entity={e} live refreshMs={1500} contentFit="contain" onLiveChange={setLive} />
-      <FeedShade />
-      <View style={{ position: 'absolute', top: insets.top + 16, left: insets.left + 20, right: insets.right + 20, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <View style={{ flex: 1 }}>
-          <T v="title" media numberOfLines={1}>{nameOf(e, current)}</T>
-          {e?.state === 'unavailable' ? (
-            <T v="caption" media>Unavailable</T>
-          ) : (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}>
-              {live ? <LiveBadge inline /> : <T v="caption" media>{status === 'connected' ? 'Starting live view…' : 'Not connected'}</T>}
-              {reason ? <T v="caption" media>{reason}</T> : null}
-            </View>
-          )}
+    <View style={{ flex: 1, backgroundColor: BG }} onLayout={onLayout}>
+      {header}
+      <View style={{ flex: 1, flexDirection: side ? 'row' : 'column' }}>
+        <View style={side ? { flex: 1, marginLeft: 18, marginBottom: 18, borderRadius: 18, overflow: 'hidden' } : { width: '100%', aspectRatio: CAMERA_ASPECT_RATIO, maxHeight: '62%' }}>{video}</View>
+        <View style={side ? { width: PANEL_WIDTH } : { flex: 1 }}>
+          {camChips}
+          {panel}
         </View>
-        <IconButton icon="x" size={44} onPress={onClose} accessibilityLabel="Close camera" />
       </View>
-      {cameras.length > 1 && (
-        <View style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom, paddingVertical: 14 }}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingLeft: insets.left + 20, paddingRight: insets.right + 20 }}>
-            {cameras.map((id) => (
-              <Chip key={id} icon="cam" label={nameOf(all[id], id)} active={id === current} onPress={() => setCurrent(id)} />
-            ))}
-          </ScrollView>
+    </View>
+  );
+}
+
+/* ---------- recordings list ---------- */
+
+function RecordingsPanel({ rec, selected, onSelect }: { rec: ReturnType<typeof useRecordings>; selected: Clip | null; onSelect: (c: Clip | null) => void }) {
+  const confirm = useConfirm();
+  const { settings, update } = useSettings();
+  const [savedOnly, setSavedOnly] = useState(false);
+  const today = todayYmd();
+  const { state } = rec;
+
+  const quality = { ...DEFAULT_RECORDINGS, ...settings.recordings }.quality;
+  const head = (
+    <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, paddingTop: 4, gap: 8 }}>
+      <T v="title" media style={{ flex: 1, fontSize: 18 }}>Recordings</T>
+      {rec.source === 'camera' ? (
+        <Segmented
+          value={quality}
+          options={[
+            { value: 'sub', label: 'Fast' },
+            { value: 'main', label: 'HD' },
+          ]}
+          onChange={(v) => update({ recordings: { ...DEFAULT_RECORDINGS, ...settings.recordings, quality: v as 'sub' | 'main' } })}
+        />
+      ) : null}
+      <IconButton icon="refresh" size={40} onPress={rec.refresh} accessibilityLabel="Refresh recordings" />
+    </View>
+  );
+
+  if (state.phase === 'loading')
+    return (
+      <View style={{ flex: 1 }}>
+        {head}
+        <View style={{ padding: 28, alignItems: 'center', gap: 10 }}>
+          <Spinner color="#fff" />
+          <T v="caption" media>Finding recordings…</T>
         </View>
+      </View>
+    );
+  if (state.phase !== 'ready')
+    return (
+      <View style={{ flex: 1 }}>
+        {head}
+        <View style={{ padding: 18, flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
+          <Icon name="film" size={20} color="rgba(255,255,255,0.7)" />
+          <T v="caption" media style={{ flex: 1, lineHeight: 19 }}>{state.phase === 'error' ? `Couldn't load recordings: ${state.message}` : state.reason}</T>
+        </View>
+      </View>
+    );
+
+  const list = rec.clips === 'loading' || rec.clips === 'error' ? rec.clips : savedOnly ? rec.clips.filter((c) => c.kept) : rec.clips;
+
+  const askDelete = async (c: Clip) => {
+    const ok = await confirm({
+      title: 'Delete this recording?',
+      message: `${dayLabel(c.date, today)} at ${clipTime(c.start)}${c.kept ? ' — it was saved' : ''}. It's deleted from your recordings folder and can't be recovered.`,
+      confirmLabel: 'Delete recording',
+    });
+    if (!ok) return;
+    if (selected?.id === c.id) onSelect(null);
+    await rec.remove(c).catch(() => {});
+  };
+
+  return (
+    <View style={{ flex: 1 }}>
+      {head}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingVertical: 10 }}>
+        {rec.canKeep && <Chip index={0} icon="star" label="Saved" active={savedOnly} onPress={() => setSavedOnly((v) => !v)} />}
+        {rec.days.map((d, i) => (
+          <Chip key={d} index={i + 1} label={dayLabel(d, today)} active={d === rec.day && !savedOnly} onPress={() => { setSavedOnly(false); rec.setDay(d); }} />
+        ))}
+      </ScrollView>
+      {rec.needsScript ? (
+        <T v="caption" media style={{ paddingHorizontal: 18, paddingBottom: 6, lineHeight: 18 }}>
+          To save recordings so the clean-up skips them, add the Glass House recordings script to Home Assistant (Settings → Recordings).
+        </T>
+      ) : null}
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 10, paddingBottom: 18 }}>
+        {list === 'loading' ? (
+          <View style={{ padding: 24, alignItems: 'center' }}>
+            <Spinner color="#fff" />
+          </View>
+        ) : list === 'error' ? (
+          <T v="caption" media style={{ padding: 18 }}>Couldn&apos;t load this day&apos;s recordings.</T>
+        ) : list.length === 0 ? (
+          <T v="caption" media style={{ padding: 18 }}>{savedOnly ? 'No saved recordings on this day. Tap the star on one to save it.' : 'No recordings on this day.'}</T>
+        ) : (
+          list.map((c) => <ClipRow key={c.id} clip={c} today={today} active={selected?.id === c.id} busy={rec.busy === c.id} canKeep={rec.canKeep} canDelete={rec.canDelete} onPlay={() => onSelect(c)} onKeep={(v) => rec.keep(c, v).catch(() => {})} onDelete={() => askDelete(c)} />)
+        )}
+      </ScrollView>
+    </View>
+  );
+}
+
+function ClipRow({
+  clip,
+  today,
+  active,
+  busy,
+  canKeep,
+  canDelete,
+  onPlay,
+  onKeep,
+  onDelete,
+}: {
+  clip: Clip;
+  today: string;
+  active: boolean;
+  busy: boolean;
+  canKeep: boolean;
+  canDelete: boolean;
+  onPlay: () => void;
+  onKeep: (v: boolean) => void;
+  onDelete: () => void;
+}) {
+  const icon = TRIGGER_ICON[clip.triggers[0] ?? ''] ?? 'film';
+  const meta = [clipLength(clip.duration), clip.triggers.join(' · ')].filter(Boolean).join('  ·  ');
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', borderRadius: 16, backgroundColor: active ? 'rgba(255,255,255,0.16)' : 'transparent', marginBottom: 2 }}>
+      <Pressable
+        onPress={onPlay}
+        accessibilityRole="button"
+        accessibilityLabel={`Play recording from ${dayLabel(clip.date, today)} at ${clipTime(clip.start)}${clip.triggers.length ? `, ${clip.triggers.join(', ')}` : ''}${clip.kept ? ', saved' : ''}`}
+        accessibilityState={{ selected: active }}
+        style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingLeft: 10, minHeight: 56 }}>
+        <View style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: active ? colors.blueStrong : 'rgba(255,255,255,0.12)' }}>
+          <Icon name={active ? 'play' : icon} size={18} color="#fff" />
+        </View>
+        <View style={{ flex: 1 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <T v="body" media>{clipTime(clip.start)}</T>
+            {clip.kept ? <Icon name="star" size={14} color={colors.warm} /> : null}
+          </View>
+          {meta ? <T v="caption" media numberOfLines={1}>{meta}</T> : null}
+        </View>
+      </Pressable>
+      {busy ? (
+        <View style={{ width: 88, alignItems: 'center' }}>
+          <Spinner color="#fff" />
+        </View>
+      ) : (
+        <>
+          {canKeep && (
+            <IconButton
+              icon="star"
+              size={44}
+              tint={clip.kept ? colors.warm : undefined}
+              color={clip.kept ? colors.warmIcon : undefined}
+              onPress={() => onKeep(!clip.kept)}
+              accessibilityLabel={clip.kept ? 'Saved. Tap to unsave — the clean-up can delete it again' : 'Save — the clean-up never deletes it'}
+            />
+          )}
+          {canDelete && <IconButton icon="trash" size={44} onPress={onDelete} accessibilityLabel="Delete recording" />}
+        </>
       )}
     </View>
   );

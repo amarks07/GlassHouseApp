@@ -31,7 +31,10 @@ export function SheetHost({ children }: { children: ReactNode }) {
   const { isPhone, width, height, insets } = useLayoutMetrics();
   const isCamera = spec?.kind === 'camera';
   const isPanel = spec?.kind === 'panel' || spec?.kind === 'externalApp';
-  useEffect(() => setCameraOpen(isCamera && visible), [isCamera, visible]);
+  // (the camera view itself asks for landscape when its video goes full screen on a phone)
+  useEffect(() => {
+    if (!(isCamera && visible)) setCameraOpen(false);
+  }, [isCamera, visible]);
   const isBottomSheet = isPhone && !isCamera;
   const p = usePalette();
 
@@ -149,9 +152,9 @@ export function SheetHost({ children }: { children: ReactNode }) {
   }
 
   const sheetMaxH = isPhone ? height - insets.top - 24 : height - 64;
-  // a camera opens full screen (and the device turns it landscape — see SystemEffects)
-  const cameraWidth = width;
-  const cameraHeight = height;
+  // a camera opens full screen on phones; a large popup on tablets and computers
+  const cameraWidth = isPhone ? width : Math.min(width - 48, 1440);
+  const cameraHeight = isPhone ? height : Math.min(height - 48, 960);
   const sheetWidth = isCamera ? cameraWidth : isPhone ? width : Math.min(isPanel ? 1180 : spec?.kind === 'light' || spec?.kind === 'rooms' ? 940 : 620, width - 64);
   const translateY = isBottomSheet
     ? Animated.add(anim.interpolate({ inputRange: [0, 1], outputRange: [height, 0] }), dragY)
@@ -178,7 +181,7 @@ export function SheetHost({ children }: { children: ReactNode }) {
               }}>
               <Glass
                 elevated
-                radius={isCamera ? 0 : isPhone ? 0 : 34}
+                radius={isCamera && !isPhone ? 30 : isCamera ? 0 : isPhone ? 0 : 34}
                 style={[
                   isFlexibleSheet ? { flex: 1 } : { maxHeight: sheetMaxH },
                   isBottomSheet && { borderTopLeftRadius: 34, borderTopRightRadius: 34, borderBottomWidth: 0 },

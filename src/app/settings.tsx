@@ -20,6 +20,7 @@ import { Card, Row } from '@/components/SettingsKit';
 import { AlertsSection } from '@/settings/AlertsSection';
 import { PeopleSection } from '@/settings/PeopleSection';
 import { ClimateSection } from '@/settings/ClimateSection';
+import { RecordingsSection } from '@/settings/RecordingsSection';
 import { SlideshowSection } from '@/settings/SlideshowSection';
 import { AerialSection } from '@/settings/AerialSection';
 import { AppsSection } from '@/settings/AppsSection';
@@ -44,7 +45,7 @@ import { useSettings, type Orientation } from '@/state/settings';
 import { usePalette } from '@/state/theme';
 import { backgroundPresets, colors, type GlassStyle, type ThemeMode } from '@/theme';
 
-type SectionId = 'ha' | 'apps' | 'alerts' | 'people' | 'climate' | 'garage' | 'calendar' | 'display' | 'touch' | 'dashboards' | 'about';
+type SectionId = 'recordings' | 'ha' | 'apps' | 'alerts' | 'people' | 'climate' | 'garage' | 'calendar' | 'display' | 'touch' | 'dashboards' | 'about';
 
 /** old section links (before Tabs joined Apps and Appearance joined Display) */
 const SECTION_ALIASES: Record<string, SectionId> = { tabs: 'apps', appearance: 'display' };
@@ -57,6 +58,7 @@ const SECTIONS: { id: SectionId; label: string; icon: IconName; hint: string }[]
   { id: 'climate', label: 'Thermostats', icon: 'thermo', hint: 'Schedules and which options each thermostat offers' },
   { id: 'garage', label: 'Garage automation', icon: 'garage', hint: 'Open and close by location' },
   { id: 'calendar', label: 'Calendars', icon: 'calendar', hint: 'Names, colors and who is who' },
+  { id: 'recordings', label: 'Recordings', icon: 'film', hint: 'Camera recordings, saving and deleting' },
   { id: 'display', label: 'Display & app', icon: 'image', hint: 'Background, glass, fullscreen, screensaver' },
   { id: 'touch', label: 'Touch & gestures', icon: 'zap', hint: 'Editing, haptics, swipes' },
   { id: 'dashboards', label: 'Dashboards & layout', icon: 'grid', hint: 'Pages and saved layouts' },
@@ -809,6 +811,7 @@ const CONTENT: Record<SectionId, () => ReactNode> = {
   garage: GarageSection,
   calendar: CalendarSection,
   display: DisplaySection,
+  recordings: RecordingsSection,
   touch: TouchSection,
   dashboards: DashboardsSection,
   about: AboutSection,

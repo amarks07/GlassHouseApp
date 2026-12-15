@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { AlertRule } from '@/alerts/rules';
 import type { Schedule } from '@/automation/schedules';
 import { DEFAULT_SECURITY, type SecurityPrefs } from '@/security/automation';
+import { DEFAULT_RECORDINGS, type RecordingsPrefs } from '@/recordings/prefs';
 import { DEFAULT_DETECTIONS, type DetectionPrefs } from '@/security/detections';
 import type { PersonProfile } from '@/people/match';
 import type { ClimatePrefs } from '@/widgets/climate';
@@ -128,6 +129,8 @@ export interface Settings {
   security: SecurityPrefs;
   /** what was last saved to Home Assistant for `security` (to notice when it needs saving again) */
   securitySynced?: string;
+  /** where camera recordings come from (Settings → Display & app → Recordings) */
+  recordings: RecordingsPrefs;
   /** camera detection push notifications (Security tab) */
   detections: DetectionPrefs;
   /** detection automation ids last saved to Home Assistant (to remove ones no longer wanted) */
@@ -207,6 +210,7 @@ export const defaultSettings: Settings = {
   schedules: [],
   security: DEFAULT_SECURITY,
   detections: DEFAULT_DETECTIONS,
+  recordings: DEFAULT_RECORDINGS,
   climatePrefs: {},
   personThemesEnabled: false,
   faceEntity: '',
