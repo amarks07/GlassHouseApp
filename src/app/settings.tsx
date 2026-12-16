@@ -260,6 +260,11 @@ function AppearanceSection() {
           ]}
         />
         <Row
+          title="Minimized glass"
+          hint="A thin, even edge with a flatter sheen and lighter shadows, instead of the rounded liquid edge."
+          right={<Toggle value={settings.minimizedGlass} onChange={(v) => update({ minimizedGlass: v })} />}
+        />
+        <Row
           title="Reduce transparency"
           hint="Solid tiles for readability on busy photos"
           right={<Toggle value={settings.reduceTransparency} onChange={(v) => update({ reduceTransparency: v })} />}

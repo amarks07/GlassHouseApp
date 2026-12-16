@@ -34,16 +34,10 @@ export function Glass({ children, style, radius = 24, active, elevated, pointerE
   const g = p.glass[look.glassStyle];
   const solid = settings.reduceTransparency;
   const light = p.scheme === 'light';
+  // "Minimized glass" (Display & app): the original even edge, a flatter sheen, lighter shadows
+  const min = settings.minimizedGlass;
 
-  const fill = active
-    ? g.activeFill
-    : solid
-      ? light
-        ? 'rgba(246,246,250,0.97)'
-        : 'rgba(40,40,52,0.94)'
-      : elevated
-        ? p.sheetFill
-        : g.fill;
+  const fill = active ? g.activeFill : solid ? (light ? 'rgba(246,246,250,0.97)' : 'rgba(40,40,52,0.94)') : elevated ? p.sheetFill : g.fill;
 
   return (
     <View
@@ -51,8 +45,15 @@ export function Glass({ children, style, radius = 24, active, elevated, pointerE
       style={[
         styles.base,
         { borderRadius: radius },
-        // depth: the pane is lifted off the background by a soft shadow (no outline)
-        { boxShadow: light ? '0 12px 30px rgba(58,58,90,0.16)' : elevated ? '0 30px 60px rgba(0,0,0,0.42)' : '0 14px 34px rgba(8,8,30,0.28)' },
+        min
+          ? // minimized: a thin, even edge and only a light shadow
+            {
+              borderWidth: StyleSheet.hairlineWidth * 2,
+              borderColor: active ? 'rgba(255,255,255,0.9)' : g.border,
+              boxShadow: light ? '0 4px 12px rgba(58,58,90,0.10)' : elevated ? '0 16px 36px rgba(0,0,0,0.3)' : '0 4px 14px rgba(8,8,30,0.14)',
+            }
+          : // depth: the pane is lifted off the background by a soft shadow (no outline)
+            { boxShadow: light ? '0 12px 30px rgba(58,58,90,0.16)' : elevated ? '0 30px 60px rgba(0,0,0,0.42)' : '0 14px 34px rgba(8,8,30,0.28)' },
         style,
       ]}>
       {!solid && !active && (
@@ -70,8 +71,12 @@ export function Glass({ children, style, radius = 24, active, elevated, pointerE
       {!solid && (
         <LinearGradient
           pointerEvents="none"
-          colors={[active ? 'rgba(255,255,255,0.35)' : light ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.13)', 'rgba(255,255,255,0)']}
-          locations={[0, 0.55]}
+          colors={
+            min
+              ? [active ? 'rgba(255,255,255,0.18)' : light ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.06)', 'rgba(255,255,255,0)']
+              : [active ? 'rgba(255,255,255,0.35)' : light ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.13)', 'rgba(255,255,255,0)']
+          }
+          locations={min ? [0, 0.4] : [0, 0.55]}
           style={[StyleSheet.absoluteFill, { borderRadius: radius }]}
         />
       )}
@@ -84,11 +89,14 @@ export function Glass({ children, style, radius = 24, active, elevated, pointerE
           StyleSheet.absoluteFill,
           {
             borderRadius: radius,
-            boxShadow: [
-              `inset 0 1.5px 0 ${active ? 'rgba(255,255,255,0.95)' : light ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.55)'}`,
-              `inset 0 0 14px ${active ? 'rgba(255,255,255,0.5)' : light ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.14)'}`,
-              `inset 0 -2px 4px ${light ? 'rgba(58,58,90,0.12)' : active ? 'rgba(0,0,0,0.12)' : 'rgba(0,0,0,0.28)'}`,
-            ].join(', '),
+            boxShadow: min
+              ? // minimized: the original 1px top highlight only
+                `inset 0 1px 0 ${active ? 'rgba(255,255,255,0.95)' : light ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.42)'}, inset 0 -1px 0 ${light ? 'rgba(255,255,255,0.25)' : 'rgba(255,255,255,0.06)'}`
+              : [
+                  `inset 0 1.5px 0 ${active ? 'rgba(255,255,255,0.95)' : light ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.55)'}`,
+                  `inset 0 0 14px ${active ? 'rgba(255,255,255,0.5)' : light ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.14)'}`,
+                  `inset 0 -2px 4px ${light ? 'rgba(58,58,90,0.12)' : active ? 'rgba(0,0,0,0.12)' : 'rgba(0,0,0,0.28)'}`,
+                ].join(', '),
           },
         ]}
       />

@@ -79,6 +79,8 @@ export interface Settings {
   backgroundBlur: number; // 0–30
   backgroundDim: number; // 0–0.8
   glassStyle: GlassStyle;
+  /** "minimized": a thin, even white edge, flatter sheen and lighter shadows instead of the liquid edge */
+  minimizedGlass: boolean;
   reduceTransparency: boolean;
   // Display & app
   fullscreen: boolean;
@@ -179,6 +181,7 @@ export const defaultSettings: Settings = {
   backgroundBlur: 12,
   backgroundDim: 0.2,
   glassStyle: 'regular',
+  minimizedGlass: false,
   reduceTransparency: false,
   fullscreen: true,
   keepAwake: true,
