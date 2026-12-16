@@ -261,7 +261,7 @@ function AppearanceSection() {
         />
         <Row
           title="Minimized glass"
-          hint="A thin, even edge with a flatter sheen and lighter shadows, instead of the rounded liquid edge."
+          hint="Borderless frosted glass: no edge line, heavier frost and a soft shadow, instead of the liquid edge."
           right={<Toggle value={settings.minimizedGlass} onChange={(v) => update({ minimizedGlass: v })} />}
         />
         <Row
