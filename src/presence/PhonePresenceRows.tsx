@@ -90,7 +90,7 @@ export function PhonePresenceRows() {
           {pr.error ? <T v="caption" style={{ color: colors.red }}>{pr.error}</T> : null}
         </View>
       )}
-      {pr.settings.enabled && !pr.remoteUrl && (
+      {pr.settings.enabled && !pr.remoteUrl && !pr.mainWorksAway && (
         <Row
           stack
           title="Address away from home"

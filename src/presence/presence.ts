@@ -55,3 +55,11 @@ export function remoteProblem(url: string): string | null {
   if (/^https:\/\/(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(u)) return 'That’s a home-network address. Use the address that works away from home.';
   return null;
 }
+
+/** An address that works away from home: https to a public name (not a home-network IP or .local). */
+export function worksAway(url: string): boolean {
+  const m = url.trim().match(/^https:\/\/([^/:?#]+)/i);
+  if (!m) return false;
+  const host = m[1].toLowerCase();
+  return !/^(10\.|127\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host) && !host.endsWith('.local') && host !== 'localhost' && host.includes('.');
+}

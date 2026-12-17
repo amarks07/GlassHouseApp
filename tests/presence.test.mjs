@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clampRadius, displayName, distanceM, helperName, isGlassHousePhone, remoteProblem, urlsFor } from '../src/presence/presence.ts';
+import { worksAway, clampRadius, displayName, distanceM, helperName, isGlassHousePhone, remoteProblem, urlsFor } from '../src/presence/presence.ts';
 
 test('names', () => {
   assert.equal(helperName("Adam's"), 'Glass House phone Adam');
@@ -26,4 +26,13 @@ test('distance, radius, remote address checks', () => {
   assert.match(remoteProblem('https://192.168.8.228:8123'), /home-network/);
   assert.equal(remoteProblem('https://x.duckdns.org:8123'), null);
   assert.equal(remoteProblem(''), null);
+});
+
+test('main address that already works away from home', () => {
+  assert.equal(worksAway('https://ha.hausmarks.com'), true);
+  assert.equal(worksAway('https://ha.hausmarks.com:8123/'), true);
+  assert.equal(worksAway('http://192.168.8.228'), false);
+  assert.equal(worksAway('https://192.168.8.228'), false);
+  assert.equal(worksAway('https://homeassistant.local:8123'), false);
+  assert.equal(worksAway('http://ha.hausmarks.com'), false);
 });

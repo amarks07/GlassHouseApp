@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { requestGeofencePermission } from '@/automation/garage';
 import { useAllEntities, useHass } from '@/ha/HomeAssistantProvider';
 import { useSettings } from '@/state/settings';
-import { AWAY, clampRadius, displayName, distanceM, helperName, HOME, remoteProblem } from './presence';
+import { AWAY, clampRadius, displayName, distanceM, helperName, HOME, remoteProblem, worksAway } from './presence';
 import { loadPresenceLog, presenceSupported, reportPresence, type PresenceLogEntry } from './task';
 
 /**
@@ -90,6 +90,8 @@ export function usePhonePresence() {
     error,
     log,
     remoteUrl: settings.haRemoteUrl ?? '',
+    /** the main address already reaches Home Assistant from anywhere: no second address needed */
+    mainWorksAway: worksAway(settings.haUrl),
     remoteProblem: remoteProblem(settings.haRemoteUrl ?? ''),
   };
 }
