@@ -5,7 +5,7 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { Linking, Platform, Pressable, TextInput, View } from 'react-native';
+import { BackHandler, Linking, Platform, Pressable, TextInput, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 
 import { PresetGradient } from '@/components/Background';
@@ -842,6 +842,15 @@ export default function SettingsScreen() {
   const [section, setSection] = useState<SectionId | null>(initial ?? (isPhone ? null : 'display'));
   const listRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const listY = useRef(0);
+  // Android Back inside a settings page goes back to the list (popups on top handle it first)
+  useEffect(() => {
+    if (!isPhone || section === null) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setSection(null);
+      return true;
+    });
+    return () => sub.remove();
+  }, [isPhone, section]);
   // back on the list: put it back where it was (in case the platform reset it while hidden)
   useEffect(() => {
     if (section !== null) return;

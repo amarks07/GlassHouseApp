@@ -1,6 +1,6 @@
 import { Slot, usePathname, useRouter } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef, type ComponentType, type ReactNode } from 'react';
-import { Animated, Easing, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Animated, BackHandler, Easing, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { GestureDetector, ScrollView, usePanGesture } from 'react-native-gesture-handler';
 
 import { T, useHaptic } from '@/components/controls';
@@ -192,6 +192,20 @@ export function AppShell() {
   const { rail, insets } = useLayoutMetrics();
   const pathname = usePathname();
   const router = useRouter();
+  // Android Back on any tab but Home goes to Home; only Back on Home leaves the app.
+  // Registered once at start-up, so popups and settings pages (registered later) handle Back first.
+  const where = useRef(pathname);
+  useEffect(() => {
+    where.current = pathname;
+  }, [pathname]);
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (where.current === '/') return false;
+      router.navigate('/' as never);
+      return true;
+    });
+    return () => sub.remove();
+  }, [router]);
   const haptic = useHaptic();
   const { settings } = useSettings();
   const p = usePalette();
