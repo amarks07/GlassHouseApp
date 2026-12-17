@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Chip, IconButton, Segmented, Spinner, T } from '@/components/controls';
 import { useConfirm } from '@/components/Confirm';
 import { Icon, type IconName } from '@/components/Icon';
+import { ZoomableView } from '@/components/ZoomableView';
 import { useOrderedCameras } from '@/ha/cameras';
 import { nameOf } from '@/ha/format';
 import { useAllEntities, useEntity, useHass } from '@/ha/HomeAssistantProvider';
@@ -120,11 +121,23 @@ export function CameraSheet({ entityId, reason, onClose }: { entityId: string; r
       <T v="caption" media numberOfLines={1}>{`Recording · ${dayLabel(clip.date, todayYmd())} ${clipTime(clip.start)}`}</T>
     </View>
   ) : e?.state === 'unavailable' ? (
-    <T v="caption" media>Unavailable</T>
+    <T v="caption" media>
+      Unavailable
+    </T>
   ) : (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}>
-      {live ? <LiveBadge inline /> : <T v="caption" media>{status === 'connected' ? 'Starting live view…' : status === 'demo' ? 'Demo camera' : 'Not connected'}</T>}
-      {reason ? <T v="caption" media numberOfLines={1}>{reason}</T> : null}
+      {live ? (
+        <LiveBadge inline />
+      ) : (
+        <T v="caption" media>
+          {status === 'connected' ? 'Starting live view…' : status === 'demo' ? 'Demo camera' : 'Not connected'}
+        </T>
+      )}
+      {reason ? (
+        <T v="caption" media numberOfLines={1}>
+          {reason}
+        </T>
+      ) : null}
     </View>
   );
 
@@ -140,7 +153,9 @@ export function CameraSheet({ entityId, reason, onClose }: { entityId: string; r
         paddingRight: (isPhone ? insets.right : 0) + 14,
       }}>
       <View style={{ flex: 1 }}>
-        <T v="title" media numberOfLines={1}>{name}</T>
+        <T v="title" media numberOfLines={1}>
+          {name}
+        </T>
         {statusLine}
       </View>
       {clip ? <Button label="Back to live" icon="cctv" kind="primary" onPress={() => setClip(null)} /> : null}
@@ -151,32 +166,39 @@ export function CameraSheet({ entityId, reason, onClose }: { entityId: string; r
 
   const video = (
     <View style={{ flex: 1, backgroundColor: '#000', overflow: 'hidden' }}>
-      {clip ? (
-        status === 'demo' ? (
-          <>
-            <CameraFeed entity={e} />
-            <View style={{ position: 'absolute', left: 0, right: 0, bottom: 18, alignItems: 'center' }}>
-              <T v="caption" media>Recordings play here when connected to Home Assistant</T>
+      {/* pinch to zoom; a new camera or recording starts unzoomed */}
+      <ZoomableView key={`${current}|${clip?.id ?? 'live'}`}>
+        {clip ? (
+          status === 'demo' ? (
+            <>
+              <CameraFeed entity={e} />
+              <View style={{ position: 'absolute', left: 0, right: 0, bottom: 18, alignItems: 'center' }}>
+                <T v="caption" media>
+                  Recordings play here when connected to Home Assistant
+                </T>
+              </View>
+            </>
+          ) : resolved?.url ? (
+            <RecordingPlayer key={resolved.url} url={resolved.url} />
+          ) : resolved?.error ? (
+            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+              <T v="caption" media style={{ textAlign: 'center' }}>{`Couldn't play this recording: ${resolved.error}`}</T>
             </View>
-          </>
-        ) : resolved?.url ? (
-          <RecordingPlayer key={resolved.url} url={resolved.url} />
-        ) : resolved?.error ? (
-          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
-            <T v="caption" media style={{ textAlign: 'center' }}>{`Couldn't play this recording: ${resolved.error}`}</T>
-          </View>
+          ) : (
+            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 }}>
+              <Spinner color="#fff" />
+              <T v="caption" media>
+                Loading recording…
+              </T>
+            </View>
+          )
         ) : (
-          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 }}>
-            <Spinner color="#fff" />
-            <T v="caption" media>Loading recording…</T>
-          </View>
-        )
-      ) : (
-        <>
-          <CameraFeed entity={e} live refreshMs={1500} contentFit="contain" onLiveChange={setLive} />
-          <FeedShade />
-        </>
-      )}
+          <>
+            <CameraFeed entity={e} live refreshMs={1500} contentFit="contain" onLiveChange={setLive} />
+            <FeedShade />
+          </>
+        )}
+      </ZoomableView>
     </View>
   );
 
@@ -217,7 +239,12 @@ export function CameraSheet({ entityId, reason, onClose }: { entityId: string; r
     <View style={{ flex: 1, backgroundColor: BG }} onLayout={onLayout}>
       {header}
       <View style={{ flex: 1, flexDirection: side ? 'row' : 'column' }}>
-        <View style={side ? { flex: 1, marginLeft: 18, marginBottom: 18, borderRadius: 18, overflow: 'hidden' } : { width: '100%', aspectRatio: CAMERA_ASPECT_RATIO, maxHeight: '62%' }}>{video}</View>
+        <View
+          style={
+            side ? { flex: 1, marginLeft: 18, marginBottom: 18, borderRadius: 18, overflow: 'hidden' } : { width: '100%', aspectRatio: CAMERA_ASPECT_RATIO, maxHeight: '62%' }
+          }>
+          {video}
+        </View>
         <View style={side ? { width: PANEL_WIDTH } : { flex: 1 }}>
           {camChips}
           {panel}
@@ -239,7 +266,9 @@ function RecordingsPanel({ rec, selected, onSelect }: { rec: ReturnType<typeof u
   const quality = { ...DEFAULT_RECORDINGS, ...settings.recordings }.quality;
   const head = (
     <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, paddingTop: 4, gap: 8 }}>
-      <T v="title" media style={{ flex: 1, fontSize: 18 }}>Recordings</T>
+      <T v="title" media style={{ flex: 1, fontSize: 18 }}>
+        Recordings
+      </T>
       {rec.source === 'camera' ? (
         <Segmented
           value={quality}
@@ -260,7 +289,9 @@ function RecordingsPanel({ rec, selected, onSelect }: { rec: ReturnType<typeof u
         {head}
         <View style={{ padding: 28, alignItems: 'center', gap: 10 }}>
           <Spinner color="#fff" />
-          <T v="caption" media>Finding recordings…</T>
+          <T v="caption" media>
+            Finding recordings…
+          </T>
         </View>
       </View>
     );
@@ -270,7 +301,9 @@ function RecordingsPanel({ rec, selected, onSelect }: { rec: ReturnType<typeof u
         {head}
         <View style={{ padding: 18, flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
           <Icon name="film" size={20} color="rgba(255,255,255,0.7)" />
-          <T v="caption" media style={{ flex: 1, lineHeight: 19 }}>{state.phase === 'error' ? `Couldn't load recordings: ${state.message}` : state.reason}</T>
+          <T v="caption" media style={{ flex: 1, lineHeight: 19 }}>
+            {state.phase === 'error' ? `Couldn't load recordings: ${state.message}` : state.reason}
+          </T>
         </View>
       </View>
     );
@@ -310,12 +343,16 @@ function RecordingsPanel({ rec, selected, onSelect }: { rec: ReturnType<typeof u
       ) : null}
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 10, paddingBottom: 18 }} onScroll={nearEnd} scrollEventThrottle={100}>
         {days.length === 0 ? (
-          <T v="caption" media style={{ padding: 18 }}>{savedOnly ? 'No saved recordings. Tap the star on one to keep it from the clean-up.' : 'No recordings.'}</T>
+          <T v="caption" media style={{ padding: 18 }}>
+            {savedOnly ? 'No saved recordings. Tap the star on one to keep it from the clean-up.' : 'No recordings.'}
+          </T>
         ) : (
           days.map((d) => (
             <View key={d.date}>
               <View accessibilityRole="header" style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, paddingHorizontal: 8, paddingTop: 14, paddingBottom: 6 }}>
-                <T v="label" media style={{ fontSize: 15 }}>{dayLabel(d.date, today)}</T>
+                <T v="label" media style={{ fontSize: 15 }}>
+                  {dayLabel(d.date, today)}
+                </T>
                 {Array.isArray(d.clips) ? <T v="caption" media>{`${d.clips.length} clip${d.clips.length === 1 ? '' : 's'}`}</T> : null}
               </View>
               {d.clips === 'loading' ? (
@@ -323,9 +360,13 @@ function RecordingsPanel({ rec, selected, onSelect }: { rec: ReturnType<typeof u
                   <Spinner color="#fff" />
                 </View>
               ) : d.clips === 'error' ? (
-                <T v="caption" media style={{ padding: 12 }}>Couldn&apos;t load this day&apos;s recordings.</T>
+                <T v="caption" media style={{ padding: 12 }}>
+                  Couldn&apos;t load this day&apos;s recordings.
+                </T>
               ) : d.clips.length === 0 ? (
-                <T v="caption" media style={{ padding: 12 }}>No recordings.</T>
+                <T v="caption" media style={{ padding: 12 }}>
+                  No recordings.
+                </T>
               ) : (
                 d.clips.map((c, i, arr) => (
                   <ClipRow
@@ -402,10 +443,16 @@ function ClipRow({
         </View>
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <T v="body" media>{clipTime(clip.start)}</T>
+            <T v="body" media>
+              {clipTime(clip.start)}
+            </T>
             {clip.kept ? <Icon name="star" size={14} color={colors.warm} /> : null}
           </View>
-          {meta ? <T v="caption" media numberOfLines={1}>{meta}</T> : null}
+          {meta ? (
+            <T v="caption" media numberOfLines={1}>
+              {meta}
+            </T>
+          ) : null}
         </View>
       </Pressable>
       {busy ? (
