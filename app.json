@@ -69,8 +69,8 @@
         "expo-location",
         {
           "isAndroidBackgroundLocationEnabled": true,
-          "locationAlwaysAndWhenInUsePermission": "Glass House uses your location in the background to open and close your garage door when you arrive or leave home.",
-          "locationWhenInUsePermission": "Glass House uses your location to set your home position for garage automation."
+          "locationAlwaysAndWhenInUsePermission": "Glass House uses your location in the background to tell Home Assistant when you get home or leave (for security and the garage door), even when the app is closed.",
+          "locationWhenInUsePermission": "Glass House uses your location to tell whether you are home."
         }
       ],
       "expo-audio",

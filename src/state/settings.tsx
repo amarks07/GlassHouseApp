@@ -70,6 +70,17 @@ export interface Settings {
   // Home Assistant
   haUrl: string;
   haToken: string;
+  /** address that works away from home (https, e.g. DuckDNS); used for phone presence */
+  haRemoteUrl: string;
+  /** this phone reports home / away to Home Assistant itself (Security → phone locations) */
+  phonePresence: {
+    enabled: boolean;
+    /** input_select.glass_house_phone_<name> */
+    entityId: string | null;
+    owner: string;
+    home: { latitude: number; longitude: number } | null;
+    radius: number;
+  };
   demoMode: boolean;
   // Appearance
   theme: ThemeMode;
@@ -173,6 +184,8 @@ export const defaultSettings: Settings = {
   onboarded: false,
   haUrl: '',
   haToken: '',
+  haRemoteUrl: '',
+  phonePresence: { enabled: false, entityId: null, owner: '', home: null, radius: 150 },
   demoMode: false,
   theme: 'system',
   backgroundId: 'aurora',

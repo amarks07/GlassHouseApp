@@ -3,6 +3,7 @@ import { TextInput, View } from 'react-native';
 import { Bubble, Chip, Segmented, T, Toggle } from '@/components/controls';
 import { Glass } from '@/components/Glass';
 import { Row } from '@/components/SettingsKit';
+import { PhonePresenceRows } from '@/presence/PhonePresenceRows';
 import { useAllEntities } from '@/ha/HomeAssistantProvider';
 import { useInputStyle } from '@/sheets/EntityPicker';
 import { colors } from '@/theme';
@@ -155,11 +156,12 @@ export function CameraAlertsCard({ sec }: { sec: ReturnType<typeof useSecurity> 
         title="Use phone locations"
         hint={
           candidates.length
-            ? 'From the Home Assistant app on your phones. While anyone is home, recording and push alerts stay off.'
-            : 'No people with the Home Assistant app found. Add the app to your phones and link them to people in Home Assistant.'
+            ? 'From Glass House on your phones (or the Home Assistant app). While anyone is home, recording and push alerts stay off.'
+            : "Turn on “Report this phone's location” below on each phone first."
         }
         right={<Toggle value={prefs.presence} onChange={(v) => apply({ presence: v })} loading={busy} />}
       />
+      <PhonePresenceRows />
       {prefs.presence && candidates.length > 0 && (
         <>
           <Row

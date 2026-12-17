@@ -4,6 +4,7 @@ import { toAutomation } from '@/automation/schedules';
 import { domainOf } from '@/ha/format';
 import { cameraInfos } from '@/ha/cameras';
 import { useAllEntities, useHass } from '@/ha/HomeAssistantProvider';
+import { isGlassHousePhone } from '@/presence/presence';
 import { streamEntityFor } from '@/widgets/cameraStreams';
 import { useSettings } from '@/state/settings';
 import {
@@ -86,7 +87,7 @@ export function useSecurity() {
     return findDetectionCameras(ids, registry, nameOf, cameraFor);
   }, [ids, registry, entities, store.entityDevice]);
   const peopleIds = useMemo(() => trackedPeople(prefs, ids), [prefs, ids]);
-  const candidates = useMemo(() => ids.filter((id) => id.startsWith('person.') || (id.startsWith('device_tracker.') && entities[id]?.attributes.source_type === 'gps')).sort(), [ids, entities]);
+  const candidates = useMemo(() => ids.filter((id) => id.startsWith('person.') || isGlassHousePhone(id) || (id.startsWith('device_tracker.') && entities[id]?.attributes.source_type === 'gps')).sort(), [ids, entities]);
   const name = (id: string) => String(entities[id]?.attributes.friendly_name ?? id.split('.')[1]);
   const people = peopleIds.map((id) => ({ id, name: name(id), state: entities[id]?.state }));
   const now = cameraStatus(prefs, modeEntity ? entities[modeEntity]?.state : undefined, people, alarm ? 'Alarm' : 'Security');

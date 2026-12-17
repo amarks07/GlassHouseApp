@@ -20,6 +20,7 @@ import { Card, Row } from '@/components/SettingsKit';
 import { AlertsSection } from '@/settings/AlertsSection';
 import { PeopleSection } from '@/settings/PeopleSection';
 import { ClimateSection } from '@/settings/ClimateSection';
+import { RemoteAddressField } from '@/presence/PhonePresenceRows';
 import { RecordingsSection } from '@/settings/RecordingsSection';
 import { SlideshowSection } from '@/settings/SlideshowSection';
 import { AerialSection } from '@/settings/AerialSection';
@@ -150,6 +151,12 @@ function HomeAssistantSection() {
           />
           {status !== 'demo' && <Button label="Use demo house" onPress={() => update({ demoMode: true, onboarded: true })} />}
         </View>
+      </Card>
+      <Card title="Away from home">
+        <T v="caption" style={{ marginBottom: 8 }}>
+          Optional: the https address that reaches Home Assistant from anywhere (DuckDNS, your own domain or Home Assistant Cloud). Phones use it to report when you leave.
+        </T>
+        <RemoteAddressField />
       </Card>
     </>
   );

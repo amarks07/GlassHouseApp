@@ -6,6 +6,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 
 import { pickFence, syncGarageGeofence } from '@/automation/garage';
+import { flushPendingPresence, syncPresenceGeofence } from '@/presence/task';
 import { useLayoutMetrics } from '@/layout/useLayoutMetrics';
 import { cameraOpenStore } from '@/sheets/context';
 import { useSettings } from '@/state/settings';
@@ -48,6 +49,14 @@ export function SystemEffects() {
   useEffect(() => {
     if (loaded) syncGarageGeofence(JSON.parse(fence));
   }, [loaded, fence]);
+
+  // Same for this phone's home / away geofence; and send a report that couldn't get through
+  const presenceFence = JSON.stringify({ phonePresence: settings.phonePresence });
+  useEffect(() => {
+    if (!loaded) return;
+    syncPresenceGeofence(JSON.parse(presenceFence));
+    flushPendingPresence().catch(() => {});
+  }, [loaded, presenceFence]);
 
   // Browsers only allow fullscreen after a user gesture: enter it on the first touch.
   useEffect(() => {

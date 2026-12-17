@@ -112,7 +112,8 @@ export function selectedSwitches(prefs: SecurityPrefs, found: ReolinkSwitch[]): 
 /** The people whose phones count; defaults to every person.* entity. */
 export function trackedPeople(prefs: SecurityPrefs, entityIds: string[]): string[] {
   if (prefs.people.length) return prefs.people.filter((p) => entityIds.includes(p));
-  return entityIds.filter((id) => id.startsWith('person.')).sort();
+  // everyone: people in Home Assistant, plus phones that report through Glass House
+  return entityIds.filter((id) => id.startsWith('person.') || id.startsWith('input_select.glass_house_phone_')).sort();
 }
 
 const isHome = (state: string | undefined) => state === 'home';
