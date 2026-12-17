@@ -5,6 +5,7 @@ import { ALARM_SERVICE, describeAction, type AlarmAction } from '@/automation/sc
 import { Bubble, Button, T } from '@/components/controls';
 import { CameraAlertsCard } from '@/security/CameraAlertsCard';
 import { DetectionAlertsCard } from '@/security/DetectionAlertsCard';
+import { NightScheduleCard } from '@/security/NightScheduleCard';
 import { useSecurity } from '@/security/useSecurity';
 import { ModeButtons, type ModeOption } from '@/components/ModeButtons';
 import { ScheduleList } from '@/components/ScheduleList';
@@ -119,6 +120,10 @@ export default function SecurityScreen() {
                 )}
               />
             </Glass>
+          </Enter>
+          <SectionTitle>Night</SectionTitle>
+          <Enter index={2}>
+            <NightScheduleCard entityId={alarm.entity_id} needsCode={!!alarm.attributes.code_format} helper={isHelper} />
           </Enter>
         </>
       )}

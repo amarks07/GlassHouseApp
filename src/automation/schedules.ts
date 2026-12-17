@@ -34,6 +34,10 @@ export interface Schedule {
   name?: string;
   alarm?: AlarmAction;
   climate?: ClimateAction;
+  /** part of the Night schedule (shown on its own card, not in the schedule list) */
+  group?: 'night';
+  /** only act when the alarm / security mode is currently one of these */
+  onlyFrom?: AlarmAction['mode'][];
 }
 
 const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
@@ -97,6 +101,7 @@ export function toAutomation(s: Schedule, guard?: { awayOnlyWhenEmpty?: string }
   const conditions: Record<string, unknown>[] = days.length && days.length < 7 ? [{ condition: 'time', weekday: days.map((d) => WEEKDAYS[d]) }] : [];
   // with phone locations on, arming Away waits until nobody is home
   if (s.kind === 'alarm' && s.alarm?.mode === 'armed_away' && guard?.awayOnlyWhenEmpty) conditions.push({ condition: 'template', value_template: guard.awayOnlyWhenEmpty });
+  if (s.onlyFrom?.length) conditions.push({ condition: 'state', entity_id: s.entityId, state: s.onlyFrom });
   const target = { entity_id: s.entityId };
   const actions: Record<string, unknown>[] = [];
   if (s.kind === 'alarm' && s.alarm && s.entityId.startsWith('input_select.')) {
@@ -201,4 +206,76 @@ export function dailyPlan(base: { entityId: string; mode: string; comfort: numbe
     name,
     climate: { hvacMode: base.mode, temperature },
   }));
+}
+
+/** The Night schedule: arm Night at bedtime, switch to `morning` at wake-up. */
+export interface NightPlan {
+  enabled: boolean;
+  /** "HH:MM" */
+  start: string;
+  end: string;
+  /** nights it starts on; empty = every night */
+  days: number[];
+  morning: 'armed_home' | 'disarmed';
+  code?: string;
+}
+export const DEFAULT_NIGHT: NightPlan = { enabled: false, start: '22:30', end: '06:30', days: [], morning: 'armed_home' };
+
+const toMin = (t: string) => {
+  const { h, m } = parseTime(t);
+  return h * 60 + m;
+};
+
+/**
+ * The two schedules behind a Night plan. Bedtime arms Night unless the house is set to
+ * Away; wake-up only switches back if it's still Night (so a change made by hand
+ * overnight isn't undone). When wake-up is after midnight it runs the following morning.
+ */
+export function nightSchedules(entityId: string, plan: NightPlan): [Schedule, Schedule] {
+  const slug = entityId.replace(/[^a-z0-9]+/gi, '_');
+  const nextDay = toMin(plan.end) <= toMin(plan.start);
+  const days = [...new Set(plan.days)].sort();
+  const endDays = nextDay ? days.map((d) => (d + 1) % 7) : days;
+  const code = plan.code ? { code: plan.code } : {};
+  return [
+    {
+      id: `night_start_${slug}`,
+      kind: 'alarm',
+      entityId,
+      enabled: plan.enabled,
+      time: plan.start,
+      days,
+      name: 'Night: bedtime',
+      group: 'night',
+      alarm: { mode: 'armed_night', ...code },
+      onlyFrom: ['disarmed', 'armed_home'],
+    },
+    {
+      id: `night_end_${slug}`,
+      kind: 'alarm',
+      entityId,
+      enabled: plan.enabled,
+      time: plan.end,
+      days: endDays,
+      name: 'Night: wake-up',
+      group: 'night',
+      alarm: { mode: plan.morning, ...code },
+      onlyFrom: ['armed_night'],
+    },
+  ];
+}
+
+/** Read the plan back from its two schedules (or the defaults). */
+export function nightPlanFrom(list: Schedule[]): NightPlan {
+  const start = list.find((s) => s.id.startsWith('night_start_'));
+  const end = list.find((s) => s.id.startsWith('night_end_'));
+  if (!start || !end) return DEFAULT_NIGHT;
+  return {
+    enabled: start.enabled,
+    start: start.time,
+    end: end.time,
+    days: start.days,
+    morning: end.alarm?.mode === 'disarmed' ? 'disarmed' : 'armed_home',
+    code: start.alarm?.code,
+  };
 }

@@ -18,7 +18,10 @@ export function useSchedules(kind: ScheduleKind, entityId: string | undefined) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const all = settings.schedules ?? [];
-  const list = all.filter((s) => s.kind === kind && s.entityId === entityId).sort((a, b) => a.time.localeCompare(b.time));
+  const mine = all.filter((s) => s.kind === kind && s.entityId === entityId);
+  // the Night schedule's pair lives on its own card
+  const list = mine.filter((s) => !s.group).sort((a, b) => a.time.localeCompare(b.time));
+  const night = mine.filter((s) => s.group === 'night');
   const live = status === 'connected';
   const entities = useAllEntities();
   const security = { ...DEFAULT_SECURITY, ...settings.security };
@@ -51,6 +54,7 @@ export function useSchedules(kind: ScheduleKind, entityId: string | undefined) {
 
   return {
     list,
+    night,
     error,
     busy,
     synced: live,

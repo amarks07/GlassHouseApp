@@ -70,3 +70,22 @@ test('day profile carries the night over and splits the day', async () => {
   const cool = dailyPlan({ entityId: 'c', mode: 'cool', comfort: 74, days: [], idFor: String });
   assert.deepEqual(cool.map((s) => s.climate.temperature), [74, 80, 74, 77]);
 });
+
+import { nightPlanFrom, nightSchedules, toAutomation as toAuto2, DEFAULT_NIGHT } from '../src/automation/schedules.ts';
+test('night plan: bedtime arms Night unless Away, wake-up only undoes Night, next-day wrap', () => {
+  const [a, b] = nightSchedules('alarm_control_panel.home', { ...DEFAULT_NIGHT, enabled: true, days: [0, 1, 2, 3, 4], start: '22:30', end: '06:30' });
+  assert.deepEqual(a.days, [0, 1, 2, 3, 4]);
+  assert.deepEqual(b.days, [1, 2, 3, 4, 5]);
+  const ta = toAuto2(a), tb = toAuto2(b);
+  assert.equal(ta.actions[0].action, 'alarm_control_panel.alarm_arm_night');
+  assert.deepEqual(ta.conditions.find((c) => c.condition === 'state').state, ['disarmed', 'armed_home']);
+  assert.equal(tb.actions[0].action, 'alarm_control_panel.alarm_arm_home');
+  assert.deepEqual(tb.conditions.find((c) => c.condition === 'state').state, ['armed_night']);
+  // same-day window (nap) and Saturday-night wrap
+  assert.deepEqual(nightSchedules('x', { ...DEFAULT_NIGHT, start: '01:00', end: '07:00', days: [6] })[1].days, [6]);
+  assert.deepEqual(nightSchedules('x', { ...DEFAULT_NIGHT, days: [6] })[1].days, [0]);
+  // helper entity uses select_option; plan reads back
+  const [h] = nightSchedules('input_select.glass_house_security', { ...DEFAULT_NIGHT, enabled: true });
+  assert.equal(toAuto2(h).actions[0].action, 'input_select.select_option');
+  assert.deepEqual(nightPlanFrom([a, b]), { enabled: true, start: '22:30', end: '06:30', days: [0, 1, 2, 3, 4], morning: 'armed_home', code: undefined });
+});
