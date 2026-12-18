@@ -111,7 +111,7 @@ export function AerialSection() {
         <Button label="Preview screensaver" icon="play" onPress={requestSleep} />
       </View>
       <T v="caption" style={{ marginTop: 12 }}>
-        Apple doesn&apos;t offer an official API for these. Glass House reads the same public catalog the open-source Aerial apps use; the videos belong to
+        Apple doesn&apos;t offer an official API for these. Haus Marks reads the same public catalog the open-source Aerial apps use; the videos belong to
         Apple and are for personal use. If Apple changes its servers, the screensaver falls back to the clock until the catalog is reachable again.
       </T>
     </Card>

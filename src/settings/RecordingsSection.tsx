@@ -16,7 +16,7 @@ import { colors } from '@/theme';
 /** The script Home Assistant runs to keep / unkeep / delete a recording and clean up old ones. */
 export function recordingsScript(root: string): string {
   return `#!/bin/sh
-# Glass House recordings: keep, unkeep or delete one recording, and clean up old ones.
+# Haus Marks recordings: keep, unkeep or delete one recording, and clean up old ones.
 # Recordings in a "${KEEP_FOLDER}" folder are never cleaned up.
 ROOT="${root}"
 KEEP="${KEEP_FOLDER}"
@@ -88,7 +88,7 @@ export function RecordingsSection() {
     <>
       <Card title="Recordings">
         <T v="caption" style={{ fontSize: 13.5, marginBottom: 6 }}>
-          Open a camera to watch its recordings under the live view. Glass House finds them in your recordings folder (a NAS share added to Home Assistant), and also on the cameras&apos; own SD cards through the Reolink integration.
+          Open a camera to watch its recordings under the live view. Haus Marks finds them in your recordings folder (a NAS share added to Home Assistant), and also on the cameras&apos; own SD cards through the Reolink integration.
         </T>
         <FolderPicker value={cfg.folder} title={cfg.folderTitle} onChoose={(id, title) => set({ folder: id, folderTitle: title })} onClear={() => set({ folder: null, folderTitle: undefined })} />
         <Row

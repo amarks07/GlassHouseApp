@@ -115,7 +115,7 @@ export function ConnectionScreen({ hidden }: { hidden: boolean }) {
   const demo = status === 'demo';
   const view =
     shown === 'launching'
-      ? { icon: 'home' as IconName, color: colors.blue, title: demo ? 'Opening the demo house' : 'Starting Glass House', body: demo ? 'Setting up the sample home…' : `Connecting to ${host} and loading your home…`, busy: true }
+      ? { icon: 'home' as IconName, color: colors.blue, title: demo ? 'Opening the demo house' : 'Starting Haus Marks', body: demo ? 'Setting up the sample home…' : `Connecting to ${host} and loading your home…`, busy: true }
       : shown === 'reconnecting'
         ? { icon: 'refresh' as IconName, color: colors.orange, title: 'Reconnecting…', body: `The connection to ${host} dropped. Your dashboard comes back as soon as it reconnects.`, busy: true }
         : { icon: 'wifiOff' as IconName, color: colors.red, title: `Disconnected from ${host}`, body: `${error ?? 'Home Assistant did not respond.'} Trying again automatically.`, busy: false };

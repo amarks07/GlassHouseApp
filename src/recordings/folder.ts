@@ -3,7 +3,7 @@
  * upload). Browsed through Home Assistant's media browser
  * ("media-source://media_source/<dir>/<path>"), played with "resolve", deleted with
  * media_source/local_source/remove. Clips you keep are moved into a "Saved" folder beside
- * them (by the Glass House recordings script), which the clean-up skips.
+ * them (by the Haus Marks recordings script), which the clean-up skips.
  * Pure; tested in tests/recordings.test.mjs.
  */
 import { cameraKey, type BrowseNode } from './reolink.ts';

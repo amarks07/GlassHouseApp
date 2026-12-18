@@ -4,7 +4,7 @@
   "name": "Hello Glass",
   "description": "A small example app: shows a few lights you can switch and the weather.",
   "version": "1.0.0",
-  "author": "Glass House",
+  "author": "Haus Marks",
   "icon": "sparkles",
   "color": "#bf5af2",
   "entry": "index.html",

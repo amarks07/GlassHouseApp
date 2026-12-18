@@ -12,7 +12,7 @@ type OfferEvent =
 
 /** Readable reason for a failed talk session. */
 export function talkError(message: string): string {
-  if (/permission|NotAllowed/i.test(message)) return 'Glass House needs microphone access to talk.';
+  if (/permission|NotAllowed/i.test(message)) return 'Haus Marks needs microphone access to talk.';
   if (/webrtc|not supported|stream/i.test(message))
     return `Home Assistant couldn't start two-way audio: ${message}. Turn on “Two-way audio” in Settings → System → Labs and set the Reolink integration's Protocol to RTSP.`;
   return message;

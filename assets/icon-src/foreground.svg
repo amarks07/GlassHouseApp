@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><g transform="translate(512 512) scale(0.8) translate(-512 -512)">
+      <radialGradient id="glow"><stop offset="0" stop-color="#ffd37a" stop-opacity="0.75"/><stop offset="0.45" stop-color="#ffb347" stop-opacity="0.22"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></radialGradient>
+      <circle cx="512" cy="586" r="170" fill="url(#glow)"/>
+      <path d="M 512 250 L 750 452 L 750 760 L 274 760 L 274 452 Z" fill="none" stroke="#ffffff" stroke-width="58" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="512" cy="586" r="52" fill="#ffd37a"/>
+    </g></svg>

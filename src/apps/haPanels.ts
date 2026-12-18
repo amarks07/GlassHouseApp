@@ -26,7 +26,7 @@ const BUILTIN_TITLES: Record<string, string> = {
   states: 'Overview',
 };
 
-/** Best-effort mapping from Material Design Icons (mdi:…) to Glass House icons. */
+/** Best-effort mapping from Material Design Icons (mdi:…) to Haus Marks icons. */
 export function iconForMdi(mdi?: string): IconName {
   const n = (mdi ?? '').replace(/^(mdi|hass):/, '');
   if (/cctv|video|camera|cam/.test(n)) return 'cam';

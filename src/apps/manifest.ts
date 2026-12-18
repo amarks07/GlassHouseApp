@@ -1,4 +1,4 @@
-// Glass House external apps: manifest parsing and permission checks.
+// Haus Marks external apps: manifest parsing and permission checks.
 // Pure (no React Native imports) and unit-tested in tests/apps.test.mjs.
 // The format is documented in docs/EXTERNAL_APPS.md.
 
@@ -11,7 +11,7 @@ export interface AppManifest {
   description?: string;
   version: string;
   author?: string;
-  /** absolute URL of an image, or a built-in Glass House icon name */
+  /** absolute URL of an image, or a built-in Haus Marks icon name */
   icon?: string;
   color?: string;
   /** absolute URL of the full-page view (tab and popup) */

@@ -7,7 +7,7 @@ import { colors } from '@/theme';
 import { entityAllowed, serviceAllowed, type AppMode, type InstalledApp } from './manifest';
 
 /**
- * Host side of the Glass House app bridge (protocol in docs/EXTERNAL_APPS.md).
+ * Host side of the Haus Marks app bridge (protocol in docs/EXTERNAL_APPS.md).
  *
  * App → host:  { gh: 1, id, type, payload }
  * Host → app:  { gh: 1, id, ok: true, result } | { gh: 1, id, ok: false, error }

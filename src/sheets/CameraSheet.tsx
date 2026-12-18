@@ -372,7 +372,7 @@ function RecordingsPanel({ rec, selected, onSelect }: { rec: ReturnType<typeof u
       )}
       {rec.needsScript ? (
         <T v="caption" media style={{ paddingHorizontal: 18, paddingBottom: 6, lineHeight: 18 }}>
-          To save recordings so the clean-up skips them, add the Glass House recordings script to Home Assistant (Settings → Recordings).
+          To save recordings so the clean-up skips them, add the Haus Marks recordings script to Home Assistant (Settings → Recordings).
         </T>
       ) : null}
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 10, paddingBottom: 18 }} onScroll={nearEnd} scrollEventThrottle={100}>

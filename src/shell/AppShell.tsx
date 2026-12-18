@@ -283,7 +283,7 @@ export function AppShell() {
     <View style={{ flex: 1 }}>
       {/* on a tab page: the swipeable pager; on anything deeper (an app, a panel): just the page */}
       {match && pathname === match.href && pageFor(match.href) ? (
-        // swiping moves between Glass House's own pages; pinned panels and apps open from their tab
+        // swiping moves between Haus Marks's own pages; pinned panels and apps open from their tab
         <TabPager tabs={pagerTabs} current={pagerTabs.findIndex((t) => t.href === match.href)} onSettle={(href) => router.navigate(href as never)} />
       ) : (
         page

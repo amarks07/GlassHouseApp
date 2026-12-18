@@ -14,7 +14,7 @@ import { PanelFrame } from './PanelFrame';
  */
 export function externalAuthScript(token: string, opts: { hideSidebar?: boolean } = {}) {
   const t = JSON.stringify(token);
-  // full-page tabs hide Home Assistant's own sidebar so the panel feels native to Glass House
+  // full-page tabs hide Home Assistant's own sidebar so the panel feels native to Haus Marks
   const sidebar = opts.hideSidebar ? `try { localStorage.setItem('dockedSidebar', '"always_hidden"'); } catch (e) {}` : '';
   return `
     ${sidebar}

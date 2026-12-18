@@ -174,7 +174,7 @@ export interface Settings {
   quietStart: number; // hour 0–23
   quietEnd: number;
   // Apps
-  /** installed external Glass House apps */
+  /** installed external Haus Marks apps */
   externalApps: InstalledApp[];
   /** Home Assistant sidebar panels pinned as tabs (tablets & wall displays) */
   pinnedPanels: { urlPath: string; title: string; icon?: string }[];

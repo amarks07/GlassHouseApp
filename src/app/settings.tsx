@@ -526,7 +526,7 @@ function DashboardsSection() {
 
 function AboutSection() {
   return (
-    <Card title="Glass House">
+    <Card title="Haus Marks">
       <T v="caption">Version {Constants.expoConfig?.version ?? 'dev'}</T>
       <T v="caption" style={{ marginTop: 6 }}>
         A touch-first Home Assistant dashboard for Android phones, tablets and wall displays.
@@ -569,7 +569,7 @@ function GarageSection() {
       <Card>
         <T v="body">Available in the phone app</T>
         <T v="caption" style={{ marginTop: 6 }}>
-          Garage automation uses your phone&apos;s GPS, so set it up from Glass House on your Android phone.
+          Garage automation uses your phone&apos;s GPS, so set it up from Haus Marks on your Android phone.
         </T>
       </Card>
     );
@@ -752,7 +752,7 @@ function CalendarSection() {
         <T v="caption" style={{ fontSize: 14 }}>
           Calendars come from Home Assistant. To sync several people&apos;s Google calendars, add the Google Calendar integration once per person in Home
           Assistant (Settings → Devices &amp; services → Add integration → Google Calendar) and sign in with their account. Each of their calendars appears
-          below; give it the person&apos;s name and a color. Events you add in Glass House are written to Google through Home Assistant.
+          below; give it the person&apos;s name and a color. Events you add in Haus Marks are written to Google through Home Assistant.
         </T>
       </Card>
       {calendars.length === 0 ? (

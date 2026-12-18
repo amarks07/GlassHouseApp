@@ -1,5 +1,5 @@
 /*!
- * Glass House app SDK v1 — https://github.com/amarks07/HomeAssistantApp/blob/main/docs/EXTERNAL_APPS.md
+ * Haus Marks app SDK v1 — https://github.com/amarks07/HomeAssistantApp/blob/main/docs/EXTERNAL_APPS.md
  * Drop this file next to your app's index.html and load it with <script src="glasshouse-sdk.js"></script>.
  * No dependencies. Works inside the Android app (WebView) and the web version (iframe).
  */
@@ -14,7 +14,7 @@
   function send(msg) {
     if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(msg));
     else if (window.parent && window.parent !== window) window.parent.postMessage(msg, '*');
-    else throw new Error('Not running inside Glass House');
+    else throw new Error('Not running inside Haus Marks');
   }
 
   function receive(msg) {
@@ -46,7 +46,7 @@
         reject: reject,
         timer: setTimeout(function () {
           delete pending[id];
-          reject(new Error('Glass House did not answer "' + type + '"'));
+          reject(new Error('Haus Marks did not answer "' + type + '"'));
         }, 10000),
       };
       try { send({ gh: 1, id: id, type: type, payload: payload || {} }); } catch (err) { delete pending[id]; reject(err); }
@@ -67,7 +67,7 @@
   }
 
   window.GlassHouse = {
-    /** Wait for Glass House. Resolves with { appId, mode: 'tab'|'popup'|'widget', size, theme, demo, locale }. */
+    /** Wait for Haus Marks. Resolves with { appId, mode: 'tab'|'popup'|'widget', size, theme, demo, locale }. */
     ready: function () {
       return request('ready').then(function (ctx) {
         context = ctx;
@@ -95,7 +95,7 @@
     callService: function (domain, service, data) { return request('callService', { domain: domain, service: service, data: data || {} }); },
     /** Open a camera full screen (needs "cameras": true). */
     openCamera: function (entityId) { return request('openCamera', { entityId: entityId }); },
-    /** Show a short Glass House message. */
+    /** Show a short Haus Marks message. */
     notify: function (title, message) { return request('notify', { title: title, message: message }); },
     /** Close the app when it's open as a popup. */
     close: function () { return request('close'); },

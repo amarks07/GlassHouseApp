@@ -166,7 +166,7 @@ export function AlertsSection() {
     <>
       <Card title="Pop-ups">
         <T v="caption" style={{ fontSize: 13.5, marginBottom: 6 }}>
-          Show a camera when the doorbell rings, or a message when the washer finishes. Pop-ups wake the screen and run on this device while Glass House is open.
+          Show a camera when the doorbell rings, or a message when the washer finishes. Pop-ups wake the screen and run on this device while Haus Marks is open.
         </T>
         {rules.length === 0 && !editing && <T v="caption" style={{ paddingVertical: 8 }}>No pop-ups yet.</T>}
         {rules.map((r, i) =>
@@ -213,7 +213,7 @@ export function AlertsSection() {
 
       <Card title="Walk-up: wake and welcome chime">
         <T v="caption" style={{ fontSize: 13.5 }}>
-          {isPhone ? 'Made for a wall tablet running Glass House as the hub. ' : ''}
+          {isPhone ? 'Made for a wall tablet running Haus Marks as the hub. ' : ''}
           When someone walks up, the screen wakes by itself — no tap needed. It can also chime, and if there are notifications or today&apos;s events nobody has looked at yet, show what&apos;s waiting.
         </T>
         <Row first title="Wake when someone walks up" hint="Leaves the screensaver as soon as someone is in front of the hub" right={<Toggle value={settings.wakeOnApproach} onChange={(v) => update({ wakeOnApproach: v })} />} />

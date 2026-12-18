@@ -156,7 +156,7 @@ export function CameraAlertsCard({ sec }: { sec: ReturnType<typeof useSecurity> 
         title="Use phone locations"
         hint={
           candidates.length
-            ? 'From Glass House on your phones (or the Home Assistant app). While anyone is home, recording and push alerts stay off.'
+            ? 'From Haus Marks on your phones (or the Home Assistant app). While anyone is home, recording and push alerts stay off.'
             : "Turn on “Report this phone's location” below on each phone first."
         }
         right={<Toggle value={prefs.presence} onChange={(v) => apply({ presence: v })} loading={busy} />}
@@ -243,7 +243,7 @@ export function CameraAlertsCard({ sec }: { sec: ReturnType<typeof useSecurity> 
         </T>
       ) : (prefs.camerasFollow || prefs.presence || prefs.lockOnArm) ? (
         <T v="caption" style={{ marginTop: 8 }}>
-          {live ? 'Saved to Home Assistant as automations, so it keeps working with Glass House closed. Phone locations come from the Home Assistant app on each phone, which reports in the background.' : 'Demo mode: kept in the app only.'}
+          {live ? 'Saved to Home Assistant as automations, so it keeps working with Haus Marks closed. Phone locations come from the Home Assistant app on each phone, which reports in the background.' : 'Demo mode: kept in the app only.'}
         </T>
       ) : null}
     </Glass>

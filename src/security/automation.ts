@@ -10,7 +10,7 @@
  * "Camera alerts" are Reolink's per-camera Record and Push notifications switches (and the
  * NVR's, if there is one). The cameras themselves keep streaming, so live view still works.
  *
- * The security mode is the alarm panel when there is one, or a Glass House helper
+ * The security mode is the alarm panel when there is one, or a Haus Marks helper
  * (input_select.glass_house_security) for homes that only have cameras. It is set by hand on
  * the Security tab, by schedules, and — with phone locations on — by people arriving/leaving.
  */
@@ -18,7 +18,9 @@
 export type SecurityMode = 'disarmed' | 'armed_home' | 'armed_away' | 'armed_night';
 export const SECURITY_MODES: SecurityMode[] = ['disarmed', 'armed_home', 'armed_away', 'armed_night'];
 
+/** Creation name: Home Assistant makes input_select.glass_house_security from it (renamed after). */
 export const HELPER_NAME = 'Glass House security';
+export const HELPER_TITLE = 'Haus Marks security';
 export const HELPER_ENTITY = 'input_select.glass_house_security';
 export const CAMERA_AUTOMATION_ID = 'glass_house_camera_alerts';
 export const PRESENCE_AUTOMATION_ID = 'glass_house_presence';
@@ -112,7 +114,7 @@ export function selectedSwitches(prefs: SecurityPrefs, found: ReolinkSwitch[]): 
 /** The people whose phones count; defaults to every person.* entity. */
 export function trackedPeople(prefs: SecurityPrefs, entityIds: string[]): string[] {
   if (prefs.people.length) return prefs.people.filter((p) => entityIds.includes(p));
-  // everyone: people in Home Assistant, plus phones that report through Glass House
+  // everyone: people in Home Assistant, plus phones that report through Haus Marks
   return entityIds.filter((id) => id.startsWith('person.') || id.startsWith('input_select.glass_house_phone_')).sort();
 }
 
@@ -144,9 +146,9 @@ export function cameraAutomation(prefs: SecurityPrefs, modeEntity: string, switc
   const on = `states(${JSON.stringify(modeEntity)}) in ${JSON.stringify(alertStates(prefs.alertModes))}` + (presence ? ` and not (${someoneHomeTemplate(people)})` : '');
   return {
     id: CAMERA_AUTOMATION_ID,
-    alias: 'Glass House: camera recording & alerts',
+    alias: 'Haus Marks: camera recording & alerts',
     description:
-      'Made in Glass House. Turns Reolink recording and push notifications on or off with the security mode' +
+      'Made in Haus Marks. Turns Reolink recording and push notifications on or off with the security mode' +
       (presence ? ', and off while anyone is home' : '') +
       '. Cameras keep streaming. Edit it from the app so the two stay in sync.',
     mode: 'restart',
@@ -177,8 +179,8 @@ export function lockAutomation(prefs: SecurityPrefs, modeEntity: string, locks: 
   const to = armed.length ? armed : SECURITY_MODES.filter((m) => m !== 'disarmed');
   return {
     id: LOCK_AUTOMATION_ID,
-    alias: 'Glass House: lock doors when armed',
-    description: 'Made in Glass House. Locks the doors when the security mode is armed. Edit it from the app.',
+    alias: 'Haus Marks: lock doors when armed',
+    description: 'Made in Haus Marks. Locks the doors when the security mode is armed. Edit it from the app.',
     mode: 'single',
     triggers: [{ trigger: 'state', entity_id: [modeEntity], to }],
     conditions: [],
@@ -197,8 +199,8 @@ export function presenceAutomation(prefs: SecurityPrefs, modeEntity: string, peo
   const delay = Math.max(0, Math.round(prefs.leaveDelay));
   return {
     id: PRESENCE_AUTOMATION_ID,
-    alias: 'Glass House: security by phone location',
-    description: 'Made in Glass House. Changes the security mode when the first person gets home or the last one leaves. Edit it from the app.',
+    alias: 'Haus Marks: security by phone location',
+    description: 'Made in Haus Marks. Changes the security mode when the first person gets home or the last one leaves. Edit it from the app.',
     mode: 'restart',
     triggers: [
       { trigger: 'template', value_template: `{{ ${home} }}`, id: 'arrive' },

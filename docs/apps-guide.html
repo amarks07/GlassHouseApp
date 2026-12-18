@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Add apps to Glass House</title>
+<title>Add apps to Haus Marks</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 /*
 VOICE: friendly quick-start card, calm and exact; one task per step.
 IDEA: the printed setup card that comes in the box with a smart-home device.
-PICTURE: the install path drawn as four glass tiles: folder → Home Assistant /local/ → link → Glass House.
-COLOUR and TYPE: Glass House's aurora (violet, blue, pink) behind frosted panes; Inter, four sizes.
+PICTURE: the install path drawn as four glass tiles: folder → Home Assistant /local/ → link → Haus Marks.
+COLOUR and TYPE: Haus Marks's aurora (violet, blue, pink) behind frosted panes; Inter, four sizes.
 LAYOUT: hero with the path picture, section links, numbered steps in one column, troubleshooting rows.
 */
 :root{color-scheme:light dark;
@@ -68,13 +68,13 @@ footer{margin-top:28px;font-size:14px;color:var(--dim);text-align:center}
 <body>
 <main class="wrap">
   <header class="pane">
-    <h1>Add apps to Glass House</h1>
-    <p class="dim">Two kinds of apps can live inside Glass House: the panels already in your Home Assistant sidebar, and small apps made for Glass House that you install yourself.</p>
-    <div class="path" role="img" aria-label="An app's folder goes into Home Assistant's www folder, which gives it a link; paste the link into Glass House and it becomes a tab or widget.">
+    <h1>Add apps to Haus Marks</h1>
+    <p class="dim">Two kinds of apps can live inside Haus Marks: the panels already in your Home Assistant sidebar, and small apps made for Haus Marks that you install yourself.</p>
+    <div class="path" role="img" aria-label="An app's folder goes into Home Assistant's www folder, which gives it a link; paste the link into Haus Marks and it becomes a tab or widget.">
       <div class="node"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="4" y="9" width="32" height="24" rx="5" fill="#8a5cff"/><path d="M4 14a5 5 0 0 1 5-5h8l4 4h14v3H4z" fill="#b392ff"/></svg><b>App folder</b><span>from the developer</span></div>
       <div class="node"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="4" y="4" width="32" height="32" rx="9" fill="#19b8ff"/><path d="M20 10l9 8v11H11V18z" fill="#fff"/><rect x="17" y="22" width="6" height="7" rx="1" fill="#19b8ff"/></svg><b>Home Assistant</b><span>/config/www</span></div>
       <div class="node"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="4" y="4" width="32" height="32" rx="9" fill="#ff5fa2"/><path d="M17 23l6-6M15 20l-3 3a4 4 0 0 0 6 6l3-3M25 20l3-3a4 4 0 0 0-6-6l-3 3" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg><b>Its link</b><span>…/glasshouse-app.json</span></div>
-      <div class="node"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="4" y="4" width="32" height="32" rx="9" fill="#34c759"/><rect x="10" y="10" width="9" height="9" rx="2.5" fill="#fff"/><rect x="21" y="10" width="9" height="9" rx="2.5" fill="#fff" opacity=".7"/><rect x="10" y="21" width="20" height="9" rx="2.5" fill="#fff" opacity=".85"/></svg><b>Glass House</b><span>tab, widget or popup</span></div>
+      <div class="node"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="4" y="4" width="32" height="32" rx="9" fill="#34c759"/><rect x="10" y="10" width="9" height="9" rx="2.5" fill="#fff"/><rect x="21" y="10" width="9" height="9" rx="2.5" fill="#fff" opacity=".7"/><rect x="10" y="21" width="20" height="9" rx="2.5" fill="#fff" opacity=".85"/></svg><b>Haus Marks</b><span>tab, widget or popup</span></div>
     </div>
   </header>
 
@@ -90,17 +90,17 @@ footer{margin-top:28px;font-size:14px;color:var(--dim);text-align:center}
   <section id="panels" class="pane" aria-labelledby="panels-h">
     <span class="badge">No setup</span>
     <h2 id="panels-h">Home Assistant panels and add-ons</h2>
-    <p>Dashboards, Energy, Map, History and add-ons like Frigate or Node-RED come straight from your Home Assistant sidebar. In Glass House open <b>Settings → Apps</b> and switch on any panel to pin it as a tab on tablets and wall displays. On a phone, find them in the <b>Apps</b> tab. They open full page, already signed in.</p>
+    <p>Dashboards, Energy, Map, History and add-ons like Frigate or Node-RED come straight from your Home Assistant sidebar. In Haus Marks open <b>Settings → Apps</b> and switch on any panel to pin it as a tab on tablets and wall displays. On a phone, find them in the <b>Apps</b> tab. They open full page, already signed in.</p>
     <ul class="checks">
       <li><h3>Don't see an add-on?</h3>In Home Assistant open <kbd>Settings</kbd> → <kbd>Add-ons</kbd> → the add-on, and turn on <b>Show in sidebar</b>.</li>
-      <li><h3>Panel asks you to log in or stays blank?</h3>Most add-ons are admin-only. Create Glass House's long-lived access token while signed in as an <b>admin</b> user (your profile → Security → Long-lived access tokens).</li>
-      <li><h3>Using Glass House in a web browser?</h3>Home Assistant blocks being shown inside other sites by default. The Android app isn't affected. To allow it in the browser, add <code>http: use_x_frame_options: false</code> to <code>configuration.yaml</code> and restart Home Assistant. This lets any site on your network frame Home Assistant.</li>
+      <li><h3>Panel asks you to log in or stays blank?</h3>Most add-ons are admin-only. Create Haus Marks's long-lived access token while signed in as an <b>admin</b> user (your profile → Security → Long-lived access tokens).</li>
+      <li><h3>Using Haus Marks in a web browser?</h3>Home Assistant blocks being shown inside other sites by default. The Android app isn't affected. To allow it in the browser, add <code>http: use_x_frame_options: false</code> to <code>configuration.yaml</code> and restart Home Assistant. This lets any site on your network frame Home Assistant.</li>
     </ul>
   </section>
 
   <section id="install" class="pane" aria-labelledby="install-h">
     <h2 id="install-h">Install an app from outside Home Assistant</h2>
-    <p class="dim">Glass House apps are small websites with a file called <code>glasshouse-app.json</code>. Your Home Assistant can host them, so nothing else needs to run.</p>
+    <p class="dim">Haus Marks apps are small websites with a file called <code>glasshouse-app.json</code>. Your Home Assistant can host them, so nothing else needs to run.</p>
     <ol class="steps">
       <li>
         <h3>Get the app's folder</h3>
@@ -120,12 +120,12 @@ footer{margin-top:28px;font-size:14px;color:var(--dim);text-align:center}
         <p class="tip">Folder and file names are case-sensitive: <code>Chores</code> and <code>chores</code> are different links.</p>
       </li>
       <li>
-        <h3>Add it in Glass House</h3>
+        <h3>Add it in Haus Marks</h3>
         <p>Go to <b>Settings → Apps → Add an app</b>, choose <b>From a link</b>, paste the link and tap <b>Check app</b>. If the developer gave you the manifest's text instead, choose <b>Paste manifest</b>; then its links must be full addresses.</p>
       </li>
       <li>
         <h3>Review what it can do, then install</h3>
-        <p>Glass House lists exactly which devices the app can see and which actions it can take, for example "See todo.chores" and "Control them with todo.add_item". The app can't reach anything else or see your Home Assistant password or token. Tap <b>Install</b>.</p>
+        <p>Haus Marks lists exactly which devices the app can see and which actions it can take, for example "See todo.chores" and "Control them with todo.add_item". The app can't reach anything else or see your Home Assistant password or token. Tap <b>Install</b>.</p>
       </li>
     </ol>
   </section>
@@ -141,7 +141,7 @@ footer{margin-top:28px;font-size:14px;color:var(--dim);text-align:center}
 
   <section id="update" class="pane" aria-labelledby="update-h">
     <h2 id="update-h">Update or remove</h2>
-    <p><b>Update:</b> replace the files in the app's folder. Glass House always loads the newest version. If the developer says the app's permissions or sizes changed, tap <b>Update</b> next to the app in Settings → Apps.</p>
+    <p><b>Update:</b> replace the files in the app's folder. Haus Marks always loads the newest version. If the developer says the app's permissions or sizes changed, tap <b>Update</b> next to the app in Settings → Apps.</p>
     <p><b>Remove:</b> Settings → Apps → <b>Remove</b>, then tap again to confirm. Its widgets will say the app isn't installed; delete them in edit mode. You can also delete the folder from <code>www</code>.</p>
   </section>
 
@@ -149,9 +149,9 @@ footer{margin-top:28px;font-size:14px;color:var(--dim);text-align:center}
     <h2 id="trouble-h">Troubleshooting</h2>
     <div class="tbl">
       <div class="row"><b>"The server answered 404"</b><p>The link doesn't match the folder. Check spelling and capital letters, that the file is directly inside the app's folder, and restart Home Assistant if <code>www</code> is new.</p></div>
-      <div class="row"><b>"Couldn't read that manifest" or not valid JSON</b><p>The file isn't a Glass House manifest, or it got damaged in copying. Open the link in a browser; it should show text starting with <code>{</code>.</p></div>
-      <div class="row"><b>A list of red problems</b><p>The manifest has mistakes Glass House won't accept. Send the list to the app's developer.</p></div>
-      <div class="row"><b>"…must be a full URL when the manifest is pasted"</b><p>Use <b>From a link</b> instead, so Glass House can work out the app's other files.</p></div>
+      <div class="row"><b>"Couldn't read that manifest" or not valid JSON</b><p>The file isn't a Haus Marks manifest, or it got damaged in copying. Open the link in a browser; it should show text starting with <code>{</code>.</p></div>
+      <div class="row"><b>A list of red problems</b><p>The manifest has mistakes Haus Marks won't accept. Send the list to the app's developer.</p></div>
+      <div class="row"><b>"…must be a full URL when the manifest is pasted"</b><p>Use <b>From a link</b> instead, so Haus Marks can work out the app's other files.</p></div>
       <div class="row"><b>The app opens but a button does nothing</b><p>It's trying something outside its permissions, or the device has a different name in your Home Assistant. The developer may need to change its manifest.</p></div>
       <div class="row"><b>Works at home, not when away</b><p>The link only works on your home network. Use your remote address (Nabu Casa or your own) for the app's link and in Settings → Home Assistant.</p></div>
       <div class="row"><b>Blank in the browser version</b><p>The site hosting the app doesn't allow being shown inside other pages. Use the Android app, or host the app in Home Assistant's <code>www</code> as above.</p></div>
@@ -160,11 +160,11 @@ footer{margin-top:28px;font-size:14px;color:var(--dim);text-align:center}
 
   <section id="build" class="pane" aria-labelledby="build-h">
     <h2 id="build-h">Build your own</h2>
-    <p>An app is a folder with <code>glasshouse-app.json</code>, an <code>index.html</code> and the small <code>glasshouse-sdk.js</code> script. With the script it can read and control the devices it lists, follow Glass House's light and dark mode, and show as a tab, popup or widget. The developer guide covers the manifest, permissions, the SDK, design and accessibility rules, and a working example app.</p>
+    <p>An app is a folder with <code>glasshouse-app.json</code>, an <code>index.html</code> and the small <code>glasshouse-sdk.js</code> script. With the script it can read and control the devices it lists, follow Haus Marks's light and dark mode, and show as a tab, popup or widget. The developer guide covers the manifest, permissions, the SDK, design and accessibility rules, and a working example app.</p>
     <p><a href="https://github.com/amarks07/HomeAssistantApp/blob/main/docs/EXTERNAL_APPS.md">Open the developer guide on GitHub</a> <span class="dim">(github.com/amarks07/HomeAssistantApp → docs/EXTERNAL_APPS.md)</span></p>
   </section>
 
-  <footer>Glass House · Settings → Apps</footer>
+  <footer>Haus Marks · Settings → Apps</footer>
 </main>
 <script>
 {

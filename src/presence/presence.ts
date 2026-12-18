@@ -1,5 +1,5 @@
 /**
- * Phone presence without Home Assistant's own app: Glass House on each phone keeps a
+ * Phone presence without Home Assistant's own app: Haus Marks on each phone keeps a
  * home / away entity in Home Assistant up to date from an OS geofence around home.
  * The entity is an input_select (options "home" / "not_home") so everything that reads
  * people — "is anyone home" — reads it like a person. Pure; tested in tests/presence.test.mjs.
@@ -14,7 +14,7 @@ export const isGlassHousePhone = (entityId: string) => entityId.startsWith(PHONE
 /** The helper's name as Home Assistant needs it to make input_select.glass_house_phone_<name>. */
 export function helperName(owner: string): string {
   const clean = owner.trim().replace(/['’]s$/i, '') || 'My';
-  return `Glass House phone ${clean}`;
+  return `Glass House phone ${clean}`; // old name kept: it makes the entity id
 }
 
 /** What people see: "Adam's phone". */

@@ -41,7 +41,7 @@ export default function SecurityScreen() {
     };
   }, [entities]);
 
-  // the alarm panel, or the Glass House helper for homes with cameras but no panel
+  // the alarm panel, or the Haus Marks helper for homes with cameras but no panel
   const alarm = sec.modeEntity ? entities[sec.modeEntity] : undefined;
   const isHelper = sec.modeEntity.startsWith('input_select.');
   const setMode = (v: AlarmMode) =>
@@ -135,7 +135,7 @@ export default function SecurityScreen() {
               <T v="body">
                 {sec.busy
                   ? 'Adding a security mode to Home Assistant (Off, Home, Away, Night) so camera recording and door locks can follow it and be scheduled…'
-                  : 'No alarm panel found. Glass House adds a security mode to Home Assistant (Off, Home, Away, Night) so your cameras, locks, schedules and phone locations have something to follow.'}
+                  : 'No alarm panel found. Haus Marks adds a security mode to Home Assistant (Off, Home, Away, Night) so your cameras, locks, schedules and phone locations have something to follow.'}
               </T>
               {sec.error ? <T v="caption" style={{ color: colors.red }}>{`Couldn't add it: ${sec.error}. Home Assistant needs an administrator token for this.`}</T> : null}
               {sec.live ? (

@@ -1,6 +1,6 @@
 /**
  * Phone presence, in the background (Android / iOS app). The OS watches a circle around
- * home and wakes this task on enter / exit, even when Glass House is closed; the task sets
+ * home and wakes this task on enter / exit, even when Haus Marks is closed; the task sets
  * this phone's home / away entity in Home Assistant over its REST API (no React, no
  * websocket). Leaving, the phone is usually off your Wi-Fi already, so it uses the
  * "away from home" address. A report that can't get through is kept and sent next time.

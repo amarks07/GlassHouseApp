@@ -31,7 +31,7 @@ function Tile({ index, label, sub, icon, onPress }: { index: number; label: stri
   );
 }
 
-/** Launcher for external apps and Home Assistant panels (the Home Assistant sidebar, inside Glass House). */
+/** Launcher for external apps and Home Assistant panels (the Home Assistant sidebar, inside Haus Marks). */
 export default function AppsScreen() {
   const router = useRouter();
   const sheets = useSheets();
@@ -44,7 +44,7 @@ export default function AppsScreen() {
   return (
     <Screen>
       <PageTitle title="Apps" subtitle="Your apps and Home Assistant panels" right={<Button label="Manage" icon="settings" onPress={() => router.navigate('/settings?section=apps' as never)} />} />
-      <SectionTitle>Glass House apps</SectionTitle>
+      <SectionTitle>Haus Marks apps</SectionTitle>
       {apps.length === 0 ? (
         <Enter index={1}>
           <Glass radius={22} style={{ padding: 18, gap: 6 }}>

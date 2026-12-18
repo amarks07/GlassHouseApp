@@ -28,8 +28,8 @@ const toggle = <X,>(list: X[], x: X) => (list.includes(x) ? list.filter((y) => y
 /**
  * Security tab: push notifications when a Reolink camera detects a person, vehicle, animal,
  * doorbell press, package or motion. Sent by Home Assistant through the Home Assistant app on
- * each phone (works with Glass House closed), with a snapshot; tapping one opens the camera's
- * live view in Glass House.
+ * each phone (works with Haus Marks closed), with a snapshot; tapping one opens the camera's
+ * live view in Haus Marks.
  */
 export function DetectionAlertsCard({ sec }: { sec: ReturnType<typeof useSecurity> }) {
   const { detect, applyDetect, detectCameras, phones, servicesLoaded, live, busy, error, prefs, modeEntity, testAlert } = sec;
@@ -72,7 +72,7 @@ export function DetectionAlertsCard({ sec }: { sec: ReturnType<typeof useSecurit
       <Row
         first
         title="Push alerts for detections"
-        hint="Your phones get a notification with a snapshot when a camera spots something. Tap it to open that camera live in Glass House. Sent by Home Assistant, so it works with the app closed."
+        hint="Your phones get a notification with a snapshot when a camera spots something. Tap it to open that camera live in Haus Marks. Sent by Home Assistant, so it works with the app closed."
         right={<Toggle value={detect.enabled} onChange={(v) => applyDetect({ enabled: v, ...(v && !detect.targets.length ? { targets: phones } : {}) })} loading={busy} />}
       />
 

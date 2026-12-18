@@ -1,5 +1,5 @@
 /**
- * Schedules made in Glass House (alarm arming, thermostat changes) are saved to Home
+ * Schedules made in Haus Marks (alarm arming, thermostat changes) are saved to Home
  * Assistant as ordinary automations, so they run even when the tablet is asleep or off.
  * Pure: building the automation config and describing a schedule. Tested in tests/schedules.test.mjs.
  */
@@ -105,7 +105,7 @@ export function toAutomation(s: Schedule, guard?: { awayOnlyWhenEmpty?: string }
   const target = { entity_id: s.entityId };
   const actions: Record<string, unknown>[] = [];
   if (s.kind === 'alarm' && s.alarm && s.entityId.startsWith('input_select.')) {
-    // the Glass House security helper (homes with cameras but no alarm panel)
+    // the Haus Marks security helper (homes with cameras but no alarm panel)
     actions.push({ action: 'input_select.select_option', target, data: { option: s.alarm.mode } });
   } else if (s.kind === 'alarm' && s.alarm) {
     actions.push({ action: `alarm_control_panel.${ALARM_SERVICE[s.alarm.mode]}`, target, ...(s.alarm.code ? { data: { code: s.alarm.code } } : {}) });
@@ -121,8 +121,8 @@ export function toAutomation(s: Schedule, guard?: { awayOnlyWhenEmpty?: string }
   }
   return {
     id: automationId(s),
-    alias: `Glass House: ${s.name || describeAction(s)} at ${at.slice(0, 5)}`,
-    description: `Made in Glass House (${describeDays(s.days)}). Edit it from the app so the two stay in sync.`,
+    alias: `Haus Marks: ${s.name || describeAction(s)} at ${at.slice(0, 5)}`,
+    description: `Made in Haus Marks (${describeDays(s.days)}). Edit it from the app so the two stay in sync.`,
     mode: 'single',
     triggers: [{ trigger: 'time', at }],
     conditions,

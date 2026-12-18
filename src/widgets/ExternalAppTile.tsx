@@ -5,7 +5,7 @@ import { T } from '@/components/controls';
 import { useSettings } from '@/state/settings';
 import { TileShell, type WidgetProps } from './TileShell';
 
-/** A widget page from an installed Glass House app, live on the dashboard. */
+/** A widget page from an installed Haus Marks app, live on the dashboard. */
 export function ExternalAppTile({ config, w, h, editing }: WidgetProps) {
   const { settings } = useSettings();
   const app = settings.externalApps.find((a) => a.manifest.id === config.appId);

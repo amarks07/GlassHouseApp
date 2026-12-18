@@ -147,10 +147,10 @@ function AddApp({ onInstall }: { onInstall: (a: InstalledApp) => void }) {
   );
 }
 
-const KIND_LABEL = (href: string) => (href.startsWith('/panel/') ? 'Home Assistant panel' : href.startsWith('/apps/') ? 'App' : 'Glass House');
+const KIND_LABEL = (href: string) => (href.startsWith('/panel/') ? 'Home Assistant panel' : href.startsWith('/apps/') ? 'App' : 'Haus Marks');
 
 /**
- * One list for everything that can be a tab: Glass House's own pages, Home Assistant panels and
+ * One list for everything that can be a tab: Haus Marks's own pages, Home Assistant panels and
  * installed apps. "On" makes a panel available (in the Apps tab); "Tab" puts it in the tab bar /
  * side rail on this device. Press and hold a row to drag it into order.
  */
@@ -323,7 +323,7 @@ export function AppsSection() {
       <Card title="How to add an app">
         <View style={{ flexDirection: isPhone ? 'column' : 'row', gap: 20, alignItems: isPhone ? 'stretch' : 'flex-start' }}>
           <View style={{ flex: isPhone ? undefined : 1, gap: 10 }}>
-            <T v="caption" style={{ fontSize: 13.5 }}>For apps made for Glass House that live outside Home Assistant&apos;s sidebar (Home Assistant panels above need no setup):</T>
+            <T v="caption" style={{ fontSize: 13.5 }}>For apps made for Haus Marks that live outside Home Assistant&apos;s sidebar (Home Assistant panels above need no setup):</T>
             {[
               ['Get the app’s folder', 'Download it from the developer and unzip it. It contains glasshouse-app.json.'],
               ['Copy it into Home Assistant', 'Put it in /config/www/glass-apps/<name>/ with the Samba share, Studio Code Server or File editor add-on. Restart Home Assistant once if www is new.'],
@@ -356,7 +356,7 @@ export function AppsSection() {
 
       <Card title="Build your own">
         <T v="caption" style={{ fontSize: 13.5 }}>
-          A Glass House app is a small website plus a glasshouse-app.json manifest and the glasshouse-sdk.js script. The developer guide (docs/EXTERNAL_APPS.md in the Glass House repository, linked from the illustrated guide) covers the manifest, permissions, the SDK and design rules.
+          A Haus Marks app is a small website plus a glasshouse-app.json manifest and the glasshouse-sdk.js script. The developer guide (docs/EXTERNAL_APPS.md in the Haus Marks repository, linked from the illustrated guide) covers the manifest, permissions, the SDK and design rules.
         </T>
         {Platform.OS === 'web' && (
           <Button label="Install the example app" icon="sparkles" onPress={tryExample} style={{ alignSelf: 'flex-start', marginTop: 12 }} />

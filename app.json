@@ -1,11 +1,14 @@
 {
   "expo": {
-    "name": "Glass House",
+    "name": "Haus Marks",
     "slug": "glass-house",
     "version": "0.1.0",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
-    "scheme": "glasshouse",
+    "scheme": [
+      "hausmarks",
+      "glasshouse"
+    ],
     "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/expo.icon",
@@ -17,7 +20,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#241a5c",
+        "backgroundColor": "#1c1a52",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -28,8 +31,8 @@
     "web": {
       "output": "single",
       "favicon": "./assets/images/favicon.png",
-      "name": "Glass House",
-      "shortName": "Glass House",
+      "name": "Haus Marks",
+      "shortName": "Haus Marks",
       "display": "fullscreen",
       "backgroundColor": "#13163d",
       "themeColor": "#13163d"
@@ -41,7 +44,7 @@
         {
           "backgroundColor": "#13163d",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 96
         }
       ],
       [
@@ -69,15 +72,15 @@
         "expo-location",
         {
           "isAndroidBackgroundLocationEnabled": true,
-          "locationAlwaysAndWhenInUsePermission": "Glass House uses your location in the background to tell Home Assistant when you get home or leave (for security and the garage door), even when the app is closed.",
-          "locationWhenInUsePermission": "Glass House uses your location to tell whether you are home."
+          "locationAlwaysAndWhenInUsePermission": "Haus Marks uses your location in the background to tell Home Assistant when you get home or leave (for security and the garage door), even when the app is closed.",
+          "locationWhenInUsePermission": "Haus Marks uses your location to tell whether you are home."
         }
       ],
       "expo-audio",
       [
         "expo-camera",
         {
-          "cameraPermission": "Glass House can use this tablet's front camera to notice when someone walks up, so it can chime about unread notifications. Frames are analyzed on the device and never saved or sent.",
+          "cameraPermission": "Haus Marks can use this tablet's front camera to notice when someone walks up, so it can chime about unread notifications. Frames are analyzed on the device and never saved or sent.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }
@@ -85,7 +88,7 @@
       [
         "@config-plugins/react-native-webrtc",
         {
-          "microphonePermission": "Glass House uses the microphone so you can talk through your cameras."
+          "microphonePermission": "Haus Marks uses the microphone so you can talk through your cameras."
         }
       ]
     ],

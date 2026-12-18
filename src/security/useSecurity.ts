@@ -12,6 +12,7 @@ import {
   DEFAULT_SECURITY,
   HELPER_ENTITY,
   HELPER_NAME,
+  HELPER_TITLE,
   LOCK_AUTOMATION_ID,
   PRESENCE_AUTOMATION_ID,
   SECURITY_MODES,
@@ -31,7 +32,7 @@ import { DEFAULT_DETECTIONS, detectionAutomation, findDetectionCameras, notifyTa
 type RegistryEntry = { entity_id: string; platform?: string; translation_key?: string | null; device_id?: string | null };
 
 /**
- * The security mode (alarm panel, or the Glass House helper), Reolink switches, phone
+ * The security mode (alarm panel, or the Haus Marks helper), Reolink switches, phone
  * locations, and the Home Assistant automations that tie them together.
  */
 export function useSecurity() {
@@ -168,13 +169,14 @@ export function useSecurity() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stale, want, busy]);
 
-  /** Homes with cameras but no alarm panel get a Glass House security helper in Home Assistant. */
+  /** Homes with cameras but no alarm panel get a Haus Marks security helper in Home Assistant. */
   const createHelper = async () => {
     setBusy(true);
     setError(null);
     try {
       await sendMessage({ type: 'input_select/create', name: HELPER_NAME, options: SECURITY_MODES, icon: 'mdi:shield-home' });
       await callService('input_select', 'select_option', { entity_id: HELPER_ENTITY, option: 'disarmed' }).catch(() => {});
+      sendMessage({ type: 'config/entity_registry/update', entity_id: HELPER_ENTITY, name: HELPER_TITLE }).catch(() => {});
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -199,8 +201,8 @@ export function useSecurity() {
   const testAlert = async (target: string) => {
     const cam = detectCameras[0];
     await callService('notify', target, {
-      title: cam ? `Person at ${cam.name}` : 'Glass House camera alerts',
-      message: 'Test from Glass House · tap to watch live',
+      title: cam ? `Person at ${cam.name}` : 'Haus Marks camera alerts',
+      message: 'Test from Haus Marks · tap to watch live',
       data: cam ? { image: `/api/camera_proxy/${cam.camera}`, channel: 'Camera alerts', importance: 'high', priority: 'high', ttl: 0, clickAction: `glasshouse://cameras?open=${encodeURIComponent(cam.camera)}`, actions: [{ action: 'URI', title: 'Watch live', uri: `glasshouse://cameras?open=${encodeURIComponent(cam.camera)}` }] } : { channel: 'Camera alerts' },
     });
   };

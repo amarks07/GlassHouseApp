@@ -12,5 +12,5 @@ export interface RecordingsPrefs {
 }
 export const DEFAULT_RECORDINGS: RecordingsPrefs = { folder: null, mediaRoot: '/media', quality: 'sub' };
 
-/** shell_command Glass House calls to keep / unkeep / delete a recording file */
+/** shell_command Haus Marks calls to keep / unkeep / delete a recording file */
 export const RECORDINGS_COMMAND = 'glass_house_recording';

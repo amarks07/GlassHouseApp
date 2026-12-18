@@ -1,9 +1,9 @@
 /**
  * Push notifications when a Reolink camera detects something (person, vehicle, animal,
  * doorbell visitor, package, motion). Saved to Home Assistant as one automation per camera, so
- * they arrive with Glass House closed, through the Home Assistant app on each phone
+ * they arrive with Haus Marks closed, through the Home Assistant app on each phone
  * (notify.mobile_app_*). Each carries a snapshot and opens that camera's live view in
- * Glass House when tapped. Pure; tested in tests/detections.test.mjs.
+ * Haus Marks when tapped. Pure; tested in tests/detections.test.mjs.
  */
 import { alertStates, someoneHomeTemplate, type SecurityPrefs } from './automation.ts';
 
@@ -78,7 +78,7 @@ const stemOf = (id: string, suffix: string) => id.slice(id.indexOf('.') + 1, id.
 
 /**
  * Reolink detection sensors grouped by camera. `cameraFor(key)` picks the camera entity used
- * for the picture (Glass House passes its live-stream choice).
+ * for the picture (Haus Marks passes its live-stream choice).
  */
 export function findDetectionCameras(
   entityIds: string[],
@@ -149,8 +149,8 @@ export function detectionAutomation(
   const headline = `{{ ${JSON.stringify(Object.fromEntries(kinds.map((k) => [k, HEADLINE[k]])))}[trigger.id] }} ${cam.name}`;
   return {
     id: detectAutomationId(cam.key),
-    alias: `Glass House: ${cam.name} detection alerts`,
-    description: `Made in Glass House. Sends a push notification with a snapshot when ${cam.name} detects ${kinds.map((k) => DETECTION_LABEL[k].toLowerCase()).join(', ')}. Edit it from the app.`,
+    alias: `Haus Marks: ${cam.name} detection alerts`,
+    description: `Made in Haus Marks. Sends a push notification with a snapshot when ${cam.name} detects ${kinds.map((k) => DETECTION_LABEL[k].toLowerCase()).join(', ')}. Edit it from the app.`,
     // one alert, then quiet for the cool-down (further detections in that time are dropped)
     mode: 'single',
     max_exceeded: 'silent',

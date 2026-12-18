@@ -58,7 +58,7 @@ export function RemoteAddressField() {
 
 /**
  * Security → Use phone locations: this phone reports home / away to Home Assistant by itself,
- * from a geofence, even with Glass House closed. Shown on phones; elsewhere a pointer.
+ * from a geofence, even with Haus Marks closed. Shown on phones; elsewhere a pointer.
  */
 export function PhonePresenceRows() {
   const pr = usePhonePresence();
@@ -67,7 +67,7 @@ export function PhonePresenceRows() {
   const [owner, setOwner] = useState(pr.settings.owner);
 
   if (!pr.supported)
-    return <Row title="This device" hint="Open Glass House on each phone and turn on “Report this phone's location” there. Phones then count here as people." right={<Icon name="phone" size={20} color={p.textDim} />} />;
+    return <Row title="This device" hint="Open Haus Marks on each phone and turn on “Report this phone's location” there. Phones then count here as people." right={<Icon name="phone" size={20} color={p.textDim} />} />;
 
   const last = pr.log[0];
   const state = pr.entityState === AWAY ? 'away' : pr.entityState === 'home' ? 'home' : null;
@@ -77,8 +77,8 @@ export function PhonePresenceRows() {
         title="Report this phone's location"
         hint={
           pr.settings.enabled
-            ? `Tells Home Assistant when this phone gets home or leaves, even with Glass House closed${state ? ` · now ${state}` : ''}.`
-            : 'Glass House tells Home Assistant when this phone gets home or leaves — no other app needed. Needs location “Allow all the time”.'
+            ? `Tells Home Assistant when this phone gets home or leaves, even with Haus Marks closed${state ? ` · now ${state}` : ''}.`
+            : 'Haus Marks tells Home Assistant when this phone gets home or leaves — no other app needed. Needs location “Allow all the time”.'
         }
         right={pr.settings.enabled ? <Toggle value onChange={pr.disable} /> : null}
       />

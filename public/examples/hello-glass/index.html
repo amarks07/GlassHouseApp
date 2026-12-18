@@ -9,7 +9,7 @@
 <body>
   <main>
     <h1>Hello Glass</h1>
-    <p class="dim" id="sub">Connecting to Glass House…</p>
+    <p class="dim" id="sub">Connecting to Haus Marks…</p>
     <div class="grid" id="lights" role="group" aria-label="Lights"></div>
     <p class="weather" id="weather" aria-live="polite"></p>
   </main>
@@ -49,7 +49,7 @@
       })
       .catch((e) => {
         const sub = document.getElementById('sub');
-        sub.textContent = 'Open this page from Glass House (' + e.message + ')';
+        sub.textContent = 'Open this page from Haus Marks (' + e.message + ')';
         sub.className = 'error';
       });
   </script>
