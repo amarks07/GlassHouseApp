@@ -9,10 +9,10 @@ import { useConfirm } from '@/components/Confirm';
 import { Icon, type IconName } from '@/components/Icon';
 import { CameraControls } from '@/camera/CameraControls';
 import { RemoteVideo } from '@/camera/RemoteVideo';
-import { findSpotlight } from '@/camera/spotlight';
+import { useCameraFeatures } from '@/camera/useCameraFeatures';
 import { useTalk } from '@/camera/useTalk';
 import { ZoomableView } from '@/components/ZoomableView';
-import { cameraInfos, useOrderedCameras } from '@/ha/cameras';
+import { useOrderedCameras } from '@/ha/cameras';
 import { nameOf } from '@/ha/format';
 import { useAllEntities, useEntity, useHass } from '@/ha/HomeAssistantProvider';
 import { useLayoutMetrics } from '@/layout/useLayoutMetrics';
@@ -23,7 +23,6 @@ import { setCameraOpen } from '@/sheets/context';
 import { useSettings } from '@/state/settings';
 import { colors } from '@/theme';
 import { CameraFeed, FeedShade, LiveBadge } from '@/widgets/CameraFeed';
-import { canStream, streamEntityFor } from '@/widgets/cameraStreams';
 
 export const CAMERA_ASPECT_RATIO = 16 / 9;
 const PANEL_WIDTH = 380;
@@ -79,7 +78,7 @@ export function CameraSheet({ entityId, reason, onClose }: { entityId: string; r
   const [clipUrl, setClipUrl] = useState<{ id: string; url: string | null; error?: string } | null>(null);
   const [immersive, setImmersive] = useState(false);
   const [box, setBox] = useState({ w: 0, h: 0 });
-  const { status, store, callService } = useHass();
+  const { status, callService } = useHass();
   const [sound, setSound] = useState(false);
   const { isPhone } = useLayoutMetrics();
   const e = useEntity(current);
@@ -90,11 +89,25 @@ export function CameraSheet({ entityId, reason, onClose }: { entityId: string; r
   const rec = useRecordings(name);
 
   // spotlight, listening and talking
-  const spotlightId = findSpotlight(current, all, store.entityDevice);
-  const spot = spotlightId ? all[spotlightId] : undefined;
-  const streamId = streamEntityFor(current, cameraInfos(all, store.entityDevice), 'fluent');
-  const streamable = canStream(all[streamId]?.attributes.supported_features) && all[streamId]?.state !== 'unavailable';
-  const talk = useTalk(streamId);
+  const cam = useCameraFeatures(current);
+  const talk = useTalk(cam.stream ?? current);
+  const confirmAsk = useConfirm();
+  const [setupNote, setSetupNote] = useState<string | null>(null);
+  const [enabling, setEnabling] = useState<string | null>(null);
+  const toggleOf = (id: string | null) => {
+    const ent = id ? all[id] : undefined;
+    return id ? { on: ent?.state === 'on', unavailable: !ent || ent.state === 'unavailable', ent } : null;
+  };
+  const spot = toggleOf(cam.spotlight);
+  const siren = toggleOf(cam.siren);
+  const connected = status === 'connected';
+  const notice =
+    setupNote ??
+    (connected && cam.known && cam.snapshotOnly
+      ? `Home Assistant only gets snapshots from this camera${cam.battery ? ' (battery cameras stream to Home Assistant through a Reolink Home Hub or NVR)' : ''}, so there's no sound to listen to or talk through here.`
+      : enabling
+        ? 'Home Assistant is turning on the stream and reloads the camera in about 30 seconds.'
+        : null);
 
   // a phone turns sideways only while the video fills the screen
   useEffect(() => {
@@ -108,6 +121,7 @@ export function CameraSheet({ entityId, reason, onClose }: { entityId: string; r
     setPrevCam(current);
     setClip(null);
     setSound(false);
+    setSetupNote(null);
   }
 
   // look up the selected recording's video URL
@@ -219,9 +233,43 @@ export function CameraSheet({ entityId, reason, onClose }: { entityId: string; r
       </ZoomableView>
       {!clip ? (
         <CameraControls
-          spotlight={spotlightId ? { on: spot?.state === 'on', unavailable: !spot || spot.state === 'unavailable', toggle: () => void callService(spotlightId.split('.')[0], 'toggle', { entity_id: spotlightId }).catch(() => {}) } : null}
-          sound={status === 'connected' && streamable ? { on: sound, toggle: () => setSound((v) => !v) } : null}
-          talk={{ ...talk, available: status === 'connected' && streamable }}
+          spotlight={spot && cam.spotlight ? { ...spot, toggle: () => void callService(cam.spotlight!.split('.')[0], 'toggle', { entity_id: cam.spotlight }).catch(() => {}) } : null}
+          siren={
+            siren && cam.siren
+              ? {
+                  ...siren,
+                  toggle: async () => {
+                    const id = cam.siren!;
+                    if (siren.on) return void callService('siren', 'turn_off', { entity_id: id }).catch(() => {});
+                    const ok = await confirmAsk({ title: 'Sound the siren?', message: `${name}'s siren goes off until you stop it.`, confirmLabel: 'Sound siren', destructive: true, icon: 'siren' });
+                    if (ok) callService('siren', 'turn_on', { entity_id: id }).catch(() => {});
+                  },
+                }
+              : null
+          }
+          sound={connected && cam.listen ? { on: sound, toggle: () => setSound((v) => !v) } : null}
+          talk={{ ...talk, available: connected && (cam.talk === 'ready' || cam.talk === 'try') }}
+          talkSetup={
+            connected && cam.talk === 'setup'
+              ? () =>
+                  setSetupNote((n) =>
+                    n ? null : "This camera has a speaker, but Home Assistant isn't offering talk for it yet: turn on “Two-way audio” in Settings → System → Labs and set the Reolink integration's Protocol option to RTSP.",
+                  )
+              : null
+          }
+          notice={notice}
+          stream={
+            connected && cam.disabledStream
+              ? {
+                  busy: enabling === cam.disabledStream.entity_id,
+                  enable: () => {
+                    const id = cam.disabledStream!.entity_id;
+                    setEnabling(id);
+                    cam.enableStream(id).catch(() => setEnabling(null));
+                  },
+                }
+              : null
+          }
         />
       ) : null}
     </View>

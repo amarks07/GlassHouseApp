@@ -73,20 +73,32 @@ export type TalkControls = {
  */
 export function CameraControls({
   spotlight,
+  siren,
   sound,
   talk,
+  talkSetup,
+  notice,
+  stream,
 }: {
   spotlight: { on: boolean; unavailable: boolean; toggle: () => void } | null;
+  siren: { on: boolean; unavailable: boolean; toggle: () => void } | null;
   sound: { on: boolean; toggle: () => void } | null;
   talk: TalkControls;
+  /** the camera has a speaker but Home Assistant doesn't offer talk yet: Talk explains the setup */
+  talkSetup: (() => void) | null;
+  /** a line about what this camera can't do through Home Assistant */
+  notice?: string | null;
+  /** a stream Home Assistant has but keeps off */
+  stream?: { busy: boolean; enable: () => void } | null;
 }) {
   const talking = talk.phase === 'connecting' || talk.phase === 'talking';
+  const message = talk.error ?? notice;
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 14, alignItems: 'center', gap: 10, paddingHorizontal: 12 }}>
-      {talk.error ? (
+      {message ? (
         <View style={{ maxWidth: 520, backgroundColor: 'rgba(20,22,28,0.82)', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10 }}>
           <T v="caption" media style={{ textAlign: 'center' }}>
-            {talk.error}
+            {message}
           </T>
         </View>
       ) : null}
@@ -100,10 +112,23 @@ export function CameraControls({
             hint="Turns the camera's spotlight on or off"
           />
         ) : null}
+        {siren ? (
+          <VideoControl
+            icon="siren"
+            label={siren.unavailable ? 'Siren unavailable' : siren.on ? 'Stop siren' : 'Siren'}
+            danger={siren.on}
+            onPress={siren.unavailable ? undefined : siren.toggle}
+            hint="Sounds or stops the camera's siren"
+          />
+        ) : null}
+        {stream ? (
+          <VideoControl icon="cctv" label={stream.busy ? 'Turning on live view…' : 'Turn on live view'} busy={stream.busy} onPress={stream.busy ? undefined : stream.enable} hint="Turns on this camera's stream in Home Assistant" />
+        ) : null}
         {sound && !talking ? (
           <VideoControl icon={sound.on ? 'volume' : 'volumeOff'} label={sound.on ? 'Sound on' : 'Listen'} on={sound.on} onPress={sound.toggle} hint="Plays the camera's microphone" />
         ) : null}
         {talk.available && !talking ? <VideoControl icon="mic" label="Talk" onPress={talk.start} hint="Talk through the camera's speaker and hear it back" /> : null}
+        {!talk.available && talkSetup ? <VideoControl icon="micOff" label="Talk" onPress={talkSetup} hint="Shows how to turn on talking in Home Assistant" /> : null}
         {talking ? (
           <>
             <VideoControl
