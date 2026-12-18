@@ -81,6 +81,12 @@
           "microphonePermission": false,
           "recordAudioAndroid": false
         }
+      ],
+      [
+        "@config-plugins/react-native-webrtc",
+        {
+          "microphonePermission": "Glass House uses the microphone so you can talk through your cameras."
+        }
       ]
     ],
     "experiments": {

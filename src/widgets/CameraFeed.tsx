@@ -40,7 +40,9 @@ function LiveVideo({
   contentFit,
   onPlaying,
   onFailed,
+  audio,
 }: {
+  audio?: boolean;
   url: string;
   style?: StyleProp<ViewStyle>;
   contentFit: 'cover' | 'contain';
@@ -53,6 +55,10 @@ function LiveVideo({
     p.play();
   });
   const [playing, setPlaying] = useState(false);
+  // the camera's microphone: off unless the viewer turns sound on
+  useEffect(() => {
+    setMuted(player, !audio);
+  }, [player, audio]);
   useEffect(() => {
     const status = player.addListener('statusChange', ({ status: st }) => {
       if (st === 'readyToPlay') {
@@ -76,7 +82,7 @@ function LiveVideo({
     };
   }, [player, onPlaying, onFailed]);
   // hidden until the first frame plays, so the snapshot underneath shows instead of black
-  return <VideoView player={player} style={[style, { opacity: playing ? 1 : 0 }]} contentFit={contentFit} nativeControls={false} />;
+  return <VideoView player={player} style={[style, { width: '100%', height: '100%', opacity: playing ? 1 : 0 }]} contentFit={contentFit} nativeControls={false} />;
 }
 
 /** Spinner over a camera image while the first frame loads. */
@@ -108,7 +114,10 @@ export function CameraFeed({
   style,
   badge,
   onLiveChange,
+  audio,
 }: {
+  /** play the camera's sound (live view only) */
+  audio?: boolean;
   entity: HassEntity | undefined;
   /** show the LIVE badge in the corner — only while live video is actually playing */
   badge?: boolean;
@@ -203,7 +212,7 @@ export function CameraFeed({
           onLoad={() => setLoadedFor(entity.entity_id)}
         />
       ) : null}
-      {stream ? <LiveVideo key={key} url={stream} style={[StyleSheet.absoluteFill, style]} contentFit={contentFit} onPlaying={onPlaying} onFailed={onFailed} /> : null}
+      {stream ? <LiveVideo key={key} url={stream} audio={audio} style={[StyleSheet.absoluteFill, style]} contentFit={contentFit} onPlaying={onPlaying} onFailed={onFailed} /> : null}
       {badge && playing ? <LiveBadge /> : null}
       {!playing && (loadedFor !== entity.entity_id || waitingForStream) && <FeedSpinner label={waitingForStream ? 'Starting live view…' : undefined} />}
     </>
@@ -229,6 +238,11 @@ export function LiveBadge({ inline }: { inline?: boolean } = {}) {
       </T>
     </View>
   );
+}
+
+/** (outside the component: the player is an external object, not React state) */
+function setMuted(player: { muted: boolean }, muted: boolean) {
+  player.muted = muted;
 }
 
 export function FeedShade() {

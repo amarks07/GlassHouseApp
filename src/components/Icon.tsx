@@ -64,6 +64,11 @@ import {
   Package,
   Activity,
   Smartphone,
+  Flashlight,
+  FlashlightOff,
+  MicOff,
+  Volume2,
+  VolumeX,
 } from 'lucide-react-native';
 
 import { usePalette } from '@/state/theme';
@@ -113,6 +118,11 @@ const icons = {
   unlock: LockOpen,
   expand: Maximize,
   mic: Mic,
+  micOff: MicOff,
+  flashlight: Flashlight,
+  flashlightOff: FlashlightOff,
+  volume: Volume2,
+  volumeOff: VolumeX,
   minus: Minus,
   moon: Moon,
   pencil: Pencil,

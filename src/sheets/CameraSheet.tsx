@@ -7,8 +7,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Chip, IconButton, Segmented, Spinner, T } from '@/components/controls';
 import { useConfirm } from '@/components/Confirm';
 import { Icon, type IconName } from '@/components/Icon';
+import { CameraControls } from '@/camera/CameraControls';
+import { RemoteVideo } from '@/camera/RemoteVideo';
+import { findSpotlight } from '@/camera/spotlight';
+import { useTalk } from '@/camera/useTalk';
 import { ZoomableView } from '@/components/ZoomableView';
-import { useOrderedCameras } from '@/ha/cameras';
+import { cameraInfos, useOrderedCameras } from '@/ha/cameras';
 import { nameOf } from '@/ha/format';
 import { useAllEntities, useEntity, useHass } from '@/ha/HomeAssistantProvider';
 import { useLayoutMetrics } from '@/layout/useLayoutMetrics';
@@ -19,6 +23,7 @@ import { setCameraOpen } from '@/sheets/context';
 import { useSettings } from '@/state/settings';
 import { colors } from '@/theme';
 import { CameraFeed, FeedShade, LiveBadge } from '@/widgets/CameraFeed';
+import { canStream, streamEntityFor } from '@/widgets/cameraStreams';
 
 export const CAMERA_ASPECT_RATIO = 16 / 9;
 const PANEL_WIDTH = 380;
@@ -74,7 +79,8 @@ export function CameraSheet({ entityId, reason, onClose }: { entityId: string; r
   const [clipUrl, setClipUrl] = useState<{ id: string; url: string | null; error?: string } | null>(null);
   const [immersive, setImmersive] = useState(false);
   const [box, setBox] = useState({ w: 0, h: 0 });
-  const { status } = useHass();
+  const { status, store, callService } = useHass();
+  const [sound, setSound] = useState(false);
   const { isPhone } = useLayoutMetrics();
   const e = useEntity(current);
   const all = useAllEntities();
@@ -82,6 +88,13 @@ export function CameraSheet({ entityId, reason, onClose }: { entityId: string; r
   const insets = useSafeAreaInsets();
   const name = cameraName(nameOf(e, current));
   const rec = useRecordings(name);
+
+  // spotlight, listening and talking
+  const spotlightId = findSpotlight(current, all, store.entityDevice);
+  const spot = spotlightId ? all[spotlightId] : undefined;
+  const streamId = streamEntityFor(current, cameraInfos(all, store.entityDevice), 'fluent');
+  const streamable = canStream(all[streamId]?.attributes.supported_features) && all[streamId]?.state !== 'unavailable';
+  const talk = useTalk(streamId);
 
   // a phone turns sideways only while the video fills the screen
   useEffect(() => {
@@ -94,6 +107,7 @@ export function CameraSheet({ entityId, reason, onClose }: { entityId: string; r
   if (prevCam !== current) {
     setPrevCam(current);
     setClip(null);
+    setSound(false);
   }
 
   // look up the selected recording's video URL
@@ -194,11 +208,22 @@ export function CameraSheet({ entityId, reason, onClose }: { entityId: string; r
           )
         ) : (
           <>
-            <CameraFeed entity={e} live refreshMs={1500} contentFit="contain" onLiveChange={setLive} />
+            {talk.remote ? (
+              <RemoteVideo stream={talk.remote} />
+            ) : (
+              <CameraFeed entity={e} live refreshMs={1500} contentFit="contain" onLiveChange={setLive} audio={sound && !talk.active} />
+            )}
             <FeedShade />
           </>
         )}
       </ZoomableView>
+      {!clip ? (
+        <CameraControls
+          spotlight={spotlightId ? { on: spot?.state === 'on', unavailable: !spot || spot.state === 'unavailable', toggle: () => void callService(spotlightId.split('.')[0], 'toggle', { entity_id: spotlightId }).catch(() => {}) } : null}
+          sound={status === 'connected' && streamable ? { on: sound, toggle: () => setSound((v) => !v) } : null}
+          talk={{ ...talk, available: status === 'connected' && streamable }}
+        />
+      ) : null}
     </View>
   );
 
@@ -211,7 +236,16 @@ export function CameraSheet({ entityId, reason, onClose }: { entityId: string; r
       </ScrollView>
     ) : null;
 
-  const panel = <RecordingsPanel rec={rec} selected={clip} onSelect={setClip} />;
+  const panel = (
+    <RecordingsPanel
+      rec={rec}
+      selected={clip}
+      onSelect={(c) => {
+        talk.stop();
+        setClip(c);
+      }}
+    />
+  );
 
   if (isPhone) {
     return (
