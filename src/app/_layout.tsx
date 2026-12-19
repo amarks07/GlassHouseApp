@@ -15,6 +15,7 @@ import { AppShell } from '@/shell/AppShell';
 import { Screensaver, useIdleScreensaver } from '@/shell/Screensaver';
 import { FeedVisible, useAppActive } from '@/widgets/feedVisibility';
 import { SystemEffects } from '@/shell/SystemEffects';
+import { NotificationLinks } from '@/push/NotificationLinks';
 import { AlertsEngine, PresenceEngine } from '@/alerts/engines';
 import { NotificationsFeed } from '@/alerts/seen';
 import { PersonThemeEngine } from '@/people/PersonThemeEngine';
@@ -94,6 +95,7 @@ function Root() {
         )}
       </BlurTargetContext.Provider>
       <SystemEffects />
+      <NotificationLinks />
     </View>
   );
 }

@@ -44,3 +44,8 @@ png('foreground.svg', 'android-icon-foreground.png', 512)
 png('monochrome.svg', 'android-icon-monochrome.png', 432)
 png('icon.svg', 'favicon.png', 48)
 png('mark.svg', 'splash-icon.png', 512)
+
+# Android status-bar notification icon: white mark on transparent, filling most of the square
+files['notification.svg'] = svg(mark(1.55, mono=True))
+open(os.path.join(HERE, 'notification.svg'), 'w').write(files['notification.svg'])
+png('notification.svg', 'notification-icon.png', 96)

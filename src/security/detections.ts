@@ -1,11 +1,13 @@
 /**
  * Push notifications when a Reolink camera detects something (person, vehicle, animal,
  * doorbell visitor, package, motion). Saved to Home Assistant as one automation per camera, so
- * they arrive with Haus Marks closed, through the Home Assistant app on each phone
- * (notify.mobile_app_*). Each carries a snapshot and opens that camera's live view in
- * Haus Marks when tapped. Pure; tested in tests/detections.test.mjs.
+ * they arrive with Haus Marks closed: to Haus Marks itself on every registered device
+ * (target "haus_marks", see push/push.ts), and/or through the Home Assistant app on phones
+ * that have it (notify.mobile_app_*, with a snapshot). Tapping one opens that camera's live
+ * view in Haus Marks. Pure; tested in tests/detections.test.mjs.
  */
 import { alertStates, someoneHomeTemplate, type SecurityPrefs } from './automation.ts';
+import { HAUS_MARKS_TARGET, jinjaString, pushAction } from '../push/push.ts';
 
 export type DetectionKind = 'person' | 'vehicle' | 'animal' | 'visitor' | 'package' | 'motion';
 export const DETECTION_KINDS: DetectionKind[] = ['person', 'vehicle', 'animal', 'visitor', 'package', 'motion'];
@@ -46,7 +48,7 @@ export interface DetectionPrefs {
   kinds: DetectionKind[];
   /** camera keys (see DetectionCamera.key); null = every camera */
   cameras: string[] | null;
-  /** notify services, e.g. "mobile_app_pixel_9" */
+  /** "haus_marks" (every Haus Marks device) and/or notify services, e.g. "mobile_app_pixel_9" */
   targets: string[];
   /** only while cameras are on per the Security tab (armed mode, nobody home if phone locations are on) */
   onlyWhenArmed: boolean;
@@ -146,18 +148,30 @@ export function detectionAutomation(
   if (d.onlyWhenArmed && armed.security.presence && armed.people.length) tests.push(`not (${someoneHomeTemplate(armed.people)})`);
 
   const link = cameraDeepLink(cam.camera);
-  const headline = `{{ ${JSON.stringify(Object.fromEntries(kinds.map((k) => [k, HEADLINE[k]])))}[trigger.id] }} ${cam.name}`;
+  const heads = JSON.stringify(Object.fromEntries(kinds.map((k) => [k, HEADLINE[k]])));
+  const headline = `{{ ${heads}[trigger.id] }} ${cam.name}`;
+  const toHausMarks = d.targets.includes(HAUS_MARKS_TARGET);
   return {
     id: detectAutomationId(cam.key),
     alias: `Haus Marks: ${cam.name} detection alerts`,
-    description: `Made in Haus Marks. Sends a push notification with a snapshot when ${cam.name} detects ${kinds.map((k) => DETECTION_LABEL[k].toLowerCase()).join(', ')}. Edit it from the app.`,
+    description: `Made in Haus Marks. Sends a push notification when ${cam.name} detects ${kinds.map((k) => DETECTION_LABEL[k].toLowerCase()).join(', ')}. Edit it from the app.`,
     // one alert, then quiet for the cool-down (further detections in that time are dropped)
     mode: 'single',
     max_exceeded: 'silent',
     triggers: kinds.map((k) => ({ trigger: 'state', entity_id: cam.sensors[k], from: 'off', to: 'on', id: k })),
     conditions: tests.length ? [{ condition: 'template', value_template: `{{ ${tests.join(' and ')} }}` }] : [],
     actions: [
-      ...d.targets.map((t) => ({
+      ...(toHausMarks
+        ? [
+            pushAction({
+              title: `${heads}[trigger.id] ~ ' ' ~ ${jinjaString(cam.name)}`,
+              body: `now().strftime('%-I:%M %p') ~ ' · tap to watch live'`,
+              link,
+              tag: `glass-house-${cam.key}`,
+            }),
+          ]
+        : []),
+      ...d.targets.filter((t) => t !== HAUS_MARKS_TARGET).map((t) => ({
         action: `notify.${t}`,
         continue_on_error: true,
         data: {

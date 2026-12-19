@@ -46,6 +46,7 @@ export function useSecurity() {
   const [busy, setBusy] = useState(false);
   const detect: DetectionPrefs = useMemo(() => ({ ...DEFAULT_DETECTIONS, ...settings.detections }), [settings.detections]);
   const [services, setServices] = useState<Record<string, Record<string, unknown>> | undefined>(undefined);
+  const [servicesTick, setServicesTick] = useState(0);
 
   // which phones have the Home Assistant app (notify.mobile_app_*)
   useEffect(() => {
@@ -57,7 +58,7 @@ export function useSecurity() {
     return () => {
       cancelled = true;
     };
-  }, [live, sendMessage]);
+  }, [live, sendMessage, servicesTick]);
 
   // the entity registry knows which switches really are Reolink's
   useEffect(() => {
@@ -207,5 +208,5 @@ export function useSecurity() {
     });
   };
 
-  return { prefs, apply, live, busy, error, modeEntity, alarm, found, lockIds, people, candidates, name, now, createHelper, detect, applyDetect, detectCameras, phones, servicesLoaded: services !== undefined, testAlert };
+  return { prefs, apply, live, busy, error, modeEntity, alarm, found, lockIds, people, candidates, name, now, createHelper, detect, applyDetect, detectCameras, phones, services, reloadServices: () => setServicesTick((t) => t + 1), servicesLoaded: services !== undefined, testAlert };
 }

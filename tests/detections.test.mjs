@@ -64,3 +64,14 @@ test('ids, targets', () => {
   assert.deepEqual(notifyTargets({ notify: { mobile_app_pixel_9: {}, notify: {}, persistent_notification: {} } }), ['mobile_app_pixel_9']);
   assert.equal(targetName('mobile_app_pixel_9'), 'Pixel 9');
 });
+
+test('Haus Marks devices get one push action, Home Assistant app phones keep theirs', () => {
+  const a = detectionAutomation({ ...DEFAULT_DETECTIONS, enabled: true, targets: ['haus_marks', 'mobile_app_pixel'], onlyWhenArmed: false, cooldown: 0 }, cams[0], armed);
+  assert.deepEqual(
+    a.actions.map((x) => x.action),
+    ['rest_command.haus_marks_push', 'notify.mobile_app_pixel'],
+  );
+  assert.match(a.actions[0].data.messages, /\[trigger\.id\] ~ ' ' ~ '/);
+  const only = detectionAutomation({ ...DEFAULT_DETECTIONS, enabled: true, targets: ['haus_marks'] }, cams[0], armed);
+  assert.equal(only.actions[0].action, 'rest_command.haus_marks_push');
+});

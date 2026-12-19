@@ -90,6 +90,14 @@
         {
           "microphonePermission": "Haus Marks uses the microphone so you can talk through your cameras."
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#6b5cff",
+          "defaultChannel": "camera-alerts"
+        }
       ]
     ],
     "experiments": {

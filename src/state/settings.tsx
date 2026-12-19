@@ -73,6 +73,12 @@ export interface Settings {
   /** address that works away from home (https, e.g. DuckDNS); used for phone presence */
   haRemoteUrl: string;
   /** this phone reports home / away to Home Assistant itself (Security → phone locations) */
+  /** Haus Marks' own push notifications on this device (push/push.ts) */
+  push: {
+    enabled: boolean;
+    /** input_text.haus_marks_push_<device>, holding this device's push token */
+    entityId: string | null;
+  };
   phonePresence: {
     enabled: boolean;
     /** input_select.glass_house_phone_<name> */
@@ -185,6 +191,7 @@ export const defaultSettings: Settings = {
   haUrl: '',
   haToken: '',
   haRemoteUrl: '',
+  push: { enabled: false, entityId: null },
   phonePresence: { enabled: false, entityId: null, owner: '', home: null, radius: 150 },
   demoMode: false,
   theme: 'system',

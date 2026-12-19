@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Pressable, Share, Text, TextInput, View } from 'react-native';
+import { Pressable, TextInput, View } from 'react-native';
 
+import { CodeBlock } from '@/components/CodeBlock';
 import { Button, LoadingBlock, Segmented, T } from '@/components/controls';
 import { Icon } from '@/components/Icon';
 import { Card, Row } from '@/components/SettingsKit';
@@ -44,20 +45,6 @@ esac
 export const recordingsYaml = (days: number) => `shell_command:
   ${RECORDINGS_COMMAND}: sh /config/glass_house_recordings.sh {{ action }} "{{ file }}"
   delete_old_reolink_recordings: sh /config/glass_house_recordings.sh cleanup ${days}`;
-
-function Code({ text, label }: { text: string; label: string }) {
-  const p = usePalette();
-  return (
-    <View style={{ gap: 8 }}>
-      <View style={{ borderRadius: 14, backgroundColor: p.surfaceSoft, padding: 12 }}>
-        <Text selectable style={{ fontFamily: 'monospace', fontSize: 12.5, lineHeight: 18, color: p.text }} accessibilityLabel={label}>
-          {text}
-        </Text>
-      </View>
-      <Button label={`Share ${label}`} icon="external" onPress={() => Share.share({ message: text, title: label }).catch(() => {})} />
-    </View>
-  );
-}
 
 /** Settings → Recordings: where recordings are, and the script that saves / deletes them. */
 export function RecordingsSection() {
@@ -128,12 +115,12 @@ export function RecordingsSection() {
           <Row stack title="Delete recordings older than (days)" right={<TextInput style={input} value={days} onChangeText={setDays} keyboardType="number-pad" accessibilityLabel="Days to keep recordings" />} />
           <T v="label" style={{ marginTop: 12 }}>1. Save this as /config/glass_house_recordings.sh</T>
           <T v="caption" style={{ marginBottom: 6 }}>With the File editor or Studio Code Server add-on, or the config share.</T>
-          <Code text={recordingsScript(root ?? '/media')} label="script" />
+          <CodeBlock text={recordingsScript(root ?? '/media')} label="script" />
           <T v="label" style={{ marginTop: 14 }}>2. Add this to configuration.yaml</T>
           <T v="caption" style={{ marginBottom: 6 }}>
             It replaces your current delete_old_reolink_recordings command, so your 3 AM automation keeps working and now skips saved recordings. Then restart Home Assistant (or reload Shell commands).
           </T>
-          <Code text={recordingsYaml(keepDays)} label="configuration" />
+          <CodeBlock text={recordingsYaml(keepDays)} label="configuration" />
         </Card>
       )}
     </>
