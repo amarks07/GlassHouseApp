@@ -44,3 +44,8 @@ example
 
 # local Supabase keys (see .env.example)
 .env
+
+# tests
+coverage/
+playwright-report/
+test-results/

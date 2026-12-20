@@ -9,7 +9,7 @@ import { useSheets } from '@/sheets/context';
 import type { GroupButton } from '@/state/dashboards';
 import { usePalette } from '@/state/theme';
 import { colors } from '@/theme';
-import { buttonCommand, buttonIsOn, needsHold } from './groupActions';
+import { buttonCommand, buttonIsOn, needsHold, textOn } from './groupActions';
 import { LockButton, lockLabel, UNLOCK_HOLD_MS, useLockAction } from './LockButton';
 import { TileShell, type WidgetProps } from './TileShell';
 
@@ -105,7 +105,7 @@ function GroupActionButton({ button, width }: { button: GroupButton; width: stri
   const missing = !!button.entityId && !entity && button.action === 'entity';
   const label = button.label?.trim() || (button.entityId ? nameOf(entity, button.entityId) : button.action === 'panel' ? 'Open' : 'Button');
   const fill = on ? (button.color ?? p.selected) : p.surface;
-  const fg = on ? (button.color ? '#fff' : p.onSelected) : p.text;
+  const fg = on ? (button.color ? textOn(button.color) : p.onSelected) : p.text;
 
   const run = () => {
     if (button.action === 'panel') {

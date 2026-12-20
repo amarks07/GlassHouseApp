@@ -14,6 +14,10 @@ import {
   HELPER_NAME,
   HELPER_TITLE,
   LOCK_AUTOMATION_ID,
+  CLOSE_AUTOMATION_ID,
+  DEFAULT_CLOSE_MODES,
+  closeAutomation,
+  selectedDoors,
   PRESENCE_AUTOMATION_ID,
   SECURITY_MODES,
   cameraAutomation,
@@ -25,6 +29,7 @@ import {
   selectedLocks,
   selectedSwitches,
   trackedPeople,
+  type SecurityMode,
   type SecurityPrefs,
 } from './automation';
 import { DEFAULT_DETECTIONS, detectionAutomation, findDetectionCameras, notifyTargets, type DetectionPrefs } from './detections';
@@ -77,6 +82,15 @@ export function useSecurity() {
   const modeEntity = alarm ?? (entities[HELPER_ENTITY] ? HELPER_ENTITY : '');
   const found = useMemo(() => findReolinkSwitches(ids, registry), [ids, registry]);
   const lockIds = useMemo(() => ids.filter((id) => domainOf(id) === 'lock').sort(), [ids]);
+  // garage doors and gates (including ones built from relays in Settings → Doors & gates)
+  const doorIds = useMemo(
+    () =>
+      Object.values(entities)
+        .filter((e) => domainOf(e.entity_id) === 'cover' && ['garage', 'gate', 'door', undefined].includes(e.attributes.device_class as string | undefined))
+        .map((e) => e.entity_id)
+        .sort(),
+    [entities],
+  );
   const phones = useMemo(() => notifyTargets(services), [services]);
   // Reolink detection sensors per camera; the picture comes from the camera's live entity
   const detectCameras = useMemo(() => {
@@ -104,6 +118,16 @@ export function useSecurity() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [demoWrong.join(), now.on]);
 
+  // demo house: switching to a "close" mode closes the chosen doors that are open
+  const demoMode = demo && modeEntity ? entities[modeEntity]?.state : undefined;
+  useEffect(() => {
+    if (!demoMode || !prefs.closeOnArm || !(prefs.closeModes ?? DEFAULT_CLOSE_MODES).includes(demoMode as SecurityMode)) return;
+    const open = selectedDoors(prefs, doorIds).filter((id) => !['closed', 'closing'].includes(store.get(id)?.state ?? 'closed'));
+    if (open.length) callService('cover', 'close_cover', { entity_id: open }).catch(() => {});
+    // only when the mode changes, like the real automation
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [demoMode]);
+
   /** What Home Assistant should have for these settings. */
   const plan = (p: SecurityPrefs, d: DetectionPrefs = detect) => {
     const ppl = trackedPeople(p, ids);
@@ -113,18 +137,20 @@ export function useSecurity() {
       camera: cameraAutomation(p, modeEntity, selectedSwitches(p, found), ppl),
       presence: presenceAutomation(p, modeEntity, ppl),
       lock: lockAutomation(p, modeEntity, selectedLocks(p, lockIds)),
+      close: closeAutomation(p, modeEntity, selectedDoors(p, doorIds)),
       guard: scheduleGuard(p, ppl),
     };
   };
 
   const sync = async (p: SecurityPrefs, d: DetectionPrefs = detect) => {
     if (!live) return;
-    const { camera, presence, lock, guard, detections } = plan(p, d);
+    const { camera, presence, lock, close, guard, detections } = plan(p, d);
     const put = (id: string, cfg: Record<string, unknown> | null) =>
       cfg ? apiSend('POST', `/api/config/automation/config/${id}`, cfg) : apiSend('DELETE', `/api/config/automation/config/${id}`).catch(() => {});
     await put(CAMERA_AUTOMATION_ID, camera);
     await put(PRESENCE_AUTOMATION_ID, presence);
     await put(LOCK_AUTOMATION_ID, lock);
+    await put(CLOSE_AUTOMATION_ID, close);
     // detection alerts: one automation per camera; remove ones no longer wanted
     const detectionIds = detections.map((a) => String(a.id));
     for (const a of detections) await put(String(a.id), a);
@@ -134,7 +160,7 @@ export function useSecurity() {
     for (const s of (settings.schedules ?? []).filter((x) => x.kind === 'alarm' && x.enabled && x.entityId === modeEntity)) {
       await apiSend('POST', `/api/config/automation/config/glass_house_${s.id}`, toAutomation(s, guard));
     }
-    return JSON.stringify([camera, presence, lock, guard, detections]);
+    return JSON.stringify([camera, presence, lock, guard, detections, close]);
   };
 
   const apply = async (patch: Partial<SecurityPrefs>, detectPatch?: Partial<DetectionPrefs>) => {
@@ -155,8 +181,8 @@ export function useSecurity() {
 
   // new cameras, people or a new alarm panel change what Home Assistant should have: catch up
   const planned = plan(prefs);
-  const want = live && registry ? JSON.stringify([planned.camera, planned.presence, planned.lock, planned.guard, planned.detections]) : null;
-  const stale = want !== null && want !== settings.securitySynced && (prefs.camerasFollow || prefs.presence || prefs.lockOnArm || detect.enabled || !!settings.securitySynced);
+  const want = live && registry ? JSON.stringify([planned.camera, planned.presence, planned.lock, planned.guard, planned.detections, planned.close]) : null;
+  const stale = want !== null && want !== settings.securitySynced && (prefs.camerasFollow || prefs.presence || prefs.lockOnArm || !!prefs.closeOnArm || detect.enabled || !!settings.securitySynced);
   useEffect(() => {
     // a save in progress (apply) already sends this — don't send it twice
     if (!stale || busy) return;
@@ -188,7 +214,7 @@ export function useSecurity() {
   // homes with cameras or locks but no alarm panel get the security mode added automatically
   // (once per session; the button on the Security tab covers a failed attempt)
   const triedHelper = useRef(false);
-  const needsHelper = live && !!registry && !modeEntity && (found.length > 0 || lockIds.length > 0);
+  const needsHelper = live && !!registry && !modeEntity && (found.length > 0 || lockIds.length > 0 || doorIds.length > 0);
   useEffect(() => {
     if (!needsHelper || triedHelper.current) return;
     triedHelper.current = true;
@@ -208,5 +234,5 @@ export function useSecurity() {
     });
   };
 
-  return { prefs, apply, live, busy, error, modeEntity, alarm, found, lockIds, people, candidates, name, now, createHelper, detect, applyDetect, detectCameras, phones, services, reloadServices: () => setServicesTick((t) => t + 1), servicesLoaded: services !== undefined, testAlert };
+  return { prefs, apply, live, busy, error, modeEntity, alarm, found, lockIds, doorIds, people, candidates, name, now, createHelper, detect, applyDetect, detectCameras, phones, services, reloadServices: () => setServicesTick((t) => t + 1), servicesLoaded: services !== undefined, testAlert };
 }

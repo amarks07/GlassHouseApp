@@ -7,7 +7,7 @@ import { PhonePresenceRows } from '@/presence/PhonePresenceRows';
 import { useAllEntities } from '@/ha/HomeAssistantProvider';
 import { useInputStyle } from '@/sheets/EntityPicker';
 import { colors } from '@/theme';
-import type { SecurityMode, SwitchKind } from './automation';
+import { DEFAULT_CLOSE_MODES, type SecurityMode, type SwitchKind } from './automation';
 import type { useSecurity } from './useSecurity';
 
 const MODE_CHIPS: { value: SecurityMode; label: string }[] = [
@@ -23,10 +23,11 @@ const KIND_LABEL: Record<SwitchKind, string> = { record: 'Recording', push: 'Pus
  * Assistant as automations by useSecurity.
  */
 export function CameraAlertsCard({ sec }: { sec: ReturnType<typeof useSecurity> }) {
-  const { prefs, apply, found, lockIds, people, candidates, name, now, live, busy, error, alarm, modeEntity } = sec;
+  const { prefs, apply, found, lockIds, doorIds, people, candidates, name, now, live, busy, error, alarm, modeEntity } = sec;
   const entities = useAllEntities();
   const input = useInputStyle();
   const modeNoun = alarm ? 'alarm' : 'security mode';
+  const closeModes = prefs.closeModes ?? DEFAULT_CLOSE_MODES;
 
   // a camera's switches, grouped: { camera: "switch.front_door", record?, push? }
   const cameras = [...new Set(found.map((f) => f.camera))].map((camera) => ({
@@ -151,8 +152,67 @@ export function CameraAlertsCard({ sec }: { sec: ReturnType<typeof useSecurity> 
         </>
       )}
 
+      {doorIds.length > 0 && (
+        <>
+          <Row
+            first={found.length === 0 && lockIds.length === 0}
+            title="Close the garage when armed"
+            hint={`When the ${modeNoun} switches to ${closeModes.map((m) => MODE_CHIPS.find((c) => c.value === m)?.label).filter(Boolean).join(' or ') || 'a mode below'}, any of these that are open close. Ones already closed are left alone.`}
+            right={<Toggle value={!!prefs.closeOnArm} onChange={(v) => apply({ closeOnArm: v })} loading={busy} />}
+          />
+          {prefs.closeOnArm && (
+            <>
+              <Row
+                stack
+                title="When it switches to"
+                right={
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                    {MODE_CHIPS.map((m, i) => {
+                      const on = closeModes.includes(m.value);
+                      return (
+                        <Chip
+                          key={m.value}
+                          index={i}
+                          label={m.label}
+                          active={on}
+                          onPress={() => apply({ closeModes: on ? closeModes.filter((x) => x !== m.value) : [...closeModes, m.value] })}
+                        />
+                      );
+                    })}
+                  </View>
+                }
+              />
+              <Row
+                stack
+                title="Garage doors and gates"
+                right={
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                    {doorIds.map((id, i) => {
+                      const chosen = prefs.closeDoors == null || prefs.closeDoors.includes(id);
+                      return (
+                        <Chip
+                          key={id}
+                          index={i}
+                          icon="garage"
+                          label={name(id)}
+                          active={chosen}
+                          onPress={() => {
+                            const cur = prefs.closeDoors ?? doorIds;
+                            apply({ closeDoors: chosen ? cur.filter((x) => x !== id) : [...cur, id] });
+                          }}
+                        />
+                      );
+                    })}
+                  </View>
+                }
+              />
+            </>
+          )}
+        </>
+      )}
+
       <Row
-        first={found.length === 0 && lockIds.length === 0}
+        first={found.length === 0 && lockIds.length === 0 && doorIds.length === 0}
         title="Use phone locations"
         hint={
           candidates.length

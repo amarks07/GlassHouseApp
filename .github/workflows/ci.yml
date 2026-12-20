@@ -3,11 +3,14 @@ name: CI
 on:
   push:
     branches: [main]
-    tags: ['v*']
   pull_request:
+
+permissions:
+  contents: read
 
 jobs:
   check:
+    name: Typecheck, lint, unit tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -18,14 +21,17 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
-      - run: npm test
-      - run: npx expo export -p web --output-dir dist
+      # Fails if coverage drops below the thresholds in jest.config.js.
+      - run: npm run test:coverage
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage
+          path: coverage/
+          retention-days: 14
 
-  # Builds an installable APK on EAS when a version tag is pushed (e.g. v0.1.0).
-  # Needs an EXPO_TOKEN repository secret: https://expo.dev/settings/access-tokens
-  apk:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: check
+  e2e:
+    name: E2E (phone, tablet, wall)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -34,8 +40,40 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - uses: expo/expo-github-action@v8
+      - run: npm run build:web
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
         with:
-          eas-version: latest
-          token: ${{ secrets.EXPO_TOKEN }}
-      - run: eas build -p android --profile preview --non-interactive --no-wait
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+
+  # Merges the pull request once unit tests and e2e pass. Skips drafts, PRs from forks,
+  # and anything labelled `hold`. Works for Dependabot PRs too (their token gets the
+  # write permissions declared here).
+  automerge:
+    name: Auto-merge
+    needs: [check, e2e]
+    if: >-
+      github.event_name == 'pull_request' &&
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !contains(github.event.pull_request.labels.*.name, 'hold')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Squash-merge if the tested commit is still the PR head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          gh api -X PUT "repos/$REPO/pulls/$PR/merge" -f merge_method=squash -f sha="$SHA"
+          gh api -X DELETE "repos/$REPO/git/refs/heads/${{ github.event.pull_request.head.ref }}" || true

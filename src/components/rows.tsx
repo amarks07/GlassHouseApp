@@ -43,7 +43,7 @@ export function CoverRow({ entity }: { entity: HassEntity }) {
   const { callService } = useHass();
   const pending = useIsPending(entity.entity_id);
   const open = entity.state === 'open' || entity.state === 'opening';
-  const label = { open: 'Open', closed: 'Closed', opening: 'Opening…', closing: 'Closing…' }[entity.state] ?? entity.state;
+  const label = { open: 'Open', closed: 'Closed', opening: 'Opening…', closing: 'Closing…', unknown: 'Position unknown', unavailable: 'Offline' }[entity.state] ?? entity.state;
   return (
     <View style={rowStyle}>
       <Bubble size={40} icon="garage" loading={pending} color={open ? colors.orange : undefined} />
