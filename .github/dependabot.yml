@@ -1,0 +1,47 @@
+# Dependabot: daily dependency update PRs for npm and GitHub Actions.
+# Expo SDK packages move together, so they are grouped into one PR and
+# major SDK jumps are left to a deliberate upgrade (npx expo install --fix).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: daily
+      time: "06:00"
+      timezone: America/Chicago
+    open-pull-requests-limit: 10
+    labels: [dependencies]
+    groups:
+      expo-sdk:
+        patterns:
+          - "expo"
+          - "expo-*"
+          - "@expo/*"
+          - "eslint-config-expo"
+          - "react"
+          - "react-dom"
+          - "react-native"
+          - "@types/react"
+        update-types: [minor, patch]
+      dev-tools:
+        dependency-type: development
+        update-types: [minor, patch]
+    ignore:
+      # Major Expo SDK / React Native bumps need `npx expo install --fix` and a real-device check.
+      - dependency-name: "expo"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "expo-*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "react-native"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: daily
+      time: "06:00"
+      timezone: America/Chicago
+    labels: [dependencies, github-actions]
+    groups:
+      actions:
+        patterns: ["*"]
