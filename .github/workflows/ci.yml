@@ -19,16 +19,27 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
-      - run: npx expo export -p web --output-dir dist
+      - run: npm run build:web
 
-  # Builds an installable APK on EAS when a version tag is pushed (e.g. v0.1.0).
-  # Needs an EXPO_TOKEN repository secret: https://expo.dev/settings/access-tokens
-  apk:
+  # A version tag (e.g. v0.2.0, matching "version" in app.json) builds the APK on EAS and
+  # publishes it as a GitHub release. Installed apps check the latest release every few hours
+  # and offer the download (src/update/). Needs an EXPO_TOKEN repository secret:
+  # https://expo.dev/settings/access-tokens
+  release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: check
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
+      - name: Tag matches app.json version
+        run: |
+          app="v$(node -p "require('./app.json').expo.version")"
+          if [ "$app" != "${GITHUB_REF_NAME}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} doesn't match app.json version ($app). Bump app.json first."
+            exit 1
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -38,4 +49,14 @@ jobs:
         with:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
-      - run: eas build -p android --profile preview --non-interactive --no-wait
+      - name: Build the APK on EAS (waits for it)
+        run: eas build -p android --profile preview --non-interactive --wait --json > build.json
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          url=$(jq -r '.[0].artifacts.buildUrl // .[0].artifacts.applicationArchiveUrl' build.json)
+          test -n "$url" && test "$url" != null
+          curl -fsSL "$url" -o "haus-marks-${GITHUB_REF_NAME}.apk"
+          gh release create "${GITHUB_REF_NAME}" "haus-marks-${GITHUB_REF_NAME}.apk" \
+            --title "Haus Marks ${GITHUB_REF_NAME#v}" --generate-notes --latest
