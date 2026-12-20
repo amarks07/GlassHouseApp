@@ -22,7 +22,7 @@ import { useSettings } from '@/state/settings';
 import { usePalette } from '@/state/theme';
 import { colors } from '@/theme';
 import { Enter } from './Enter';
-import { HausLoader } from './HausLoader';
+import { HausLoader, LOADER_LIGHT_ON_LIGHT } from './HausLoader';
 import { Icon, type IconName } from './Icon';
 
 /* ---------- haptics ---------- */
@@ -128,7 +128,7 @@ export function Spinner({
   label?: string | null;
 }) {
   const p = usePalette();
-  return <HausLoader size={size === 'large' ? 40 : 20} color={color ?? p.icon} style={style} label={label} />;
+  return <HausLoader size={size === 'large' ? 40 : 20} color={color ?? p.icon} light={!color && p.scheme === 'light' ? LOADER_LIGHT_ON_LIGHT : undefined} style={style} label={label} />;
 }
 
 /** Centered spinner with an optional message — for screens, panels and tiles that are loading. */

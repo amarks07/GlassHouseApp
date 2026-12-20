@@ -17,6 +17,8 @@ import { loopingAnimations } from '@/state/flags';
 const ROOF = 'M16 42 L50 14 L84 42';
 const M = 'M24 84 V52 L50 72 L76 52 V84';
 export const LOADER_LIGHT = '#ffd37a';
+/** the warm light on light backgrounds, where the icon's pale yellow washes out */
+export const LOADER_LIGHT_ON_LIGHT = '#d98e04';
 const CYCLE_MS = 1800;
 // the band the M lives in (100-unit box): it rises from below this band's bottom edge
 const M_TOP = 46;
