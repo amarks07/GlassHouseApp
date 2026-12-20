@@ -7,6 +7,8 @@ import { DEFAULT_SECURITY, type SecurityPrefs } from '@/security/automation';
 import { DEFAULT_RECORDINGS, type RecordingsPrefs } from '@/recordings/prefs';
 import { DEFAULT_DETECTIONS, type DetectionPrefs } from '@/security/detections';
 import type { PersonProfile } from '@/people/match';
+import { personalView, routePatch, type PersonalSettings } from '@/people/household';
+import { getChosenPerson, useChosenPerson } from '@/people/active';
 import type { ClimatePrefs } from '@/widgets/climate';
 import type { InstalledApp } from '@/apps/manifest';
 import type { HaOAuth } from '@/ha/auth';
@@ -165,7 +167,14 @@ export interface Settings {
   personThemesEnabled: boolean;
   /** sensor / image_processing entity that reports who was recognized */
   faceEntity: string;
+  /** looks saved before accounts ("Themes by person"), waiting to be linked to an account */
   personThemes: PersonProfile[];
+  /** each person's own look, touch preferences and Home dashboard, by Home Assistant user id */
+  people: Record<string, PersonalSettings>;
+  /** this device is the home's shared hub: everyone appears, with a person switcher and face recognition */
+  homeHub: boolean;
+  /** the Home Assistant user signed in on this device (whose settings it shows) */
+  accountPersonId: string | null;
   /** wake from the screensaver as soon as someone walks up (no tap needed) */
   wakeOnApproach: boolean;
   // Presence chime (hub): chime when someone walks up and there's something unseen
@@ -244,6 +253,9 @@ export const defaultSettings: Settings = {
   personThemesEnabled: false,
   faceEntity: '',
   personThemes: [],
+  people: {},
+  homeHub: false,
+  accountPersonId: null,
   wakeOnApproach: true,
   presenceChime: false,
   presenceSource: 'camera',
@@ -271,8 +283,8 @@ export const defaultSettings: Settings = {
 export function defaultsForDevice(shortestSide: number): Settings {
   const phone = shortestSide < 600;
   return phone
-    ? { ...defaultSettings, fullscreen: false, keepAwake: false, screensaverMinutes: 0, defaultsVersion: DEFAULTS_VERSION }
-    : { ...defaultSettings, fullscreen: true, keepAwake: true, screensaverMinutes: 5, defaultsVersion: DEFAULTS_VERSION };
+    ? { ...defaultSettings, fullscreen: false, keepAwake: false, screensaverMinutes: 0, homeHub: false, defaultsVersion: DEFAULTS_VERSION }
+    : { ...defaultSettings, fullscreen: true, keepAwake: true, screensaverMinutes: 5, homeHub: true, defaultsVersion: DEFAULTS_VERSION };
 }
 
 export function deviceDefaults(): Settings {
@@ -286,9 +298,17 @@ export const SETTINGS_KEY = 'glass-home/settings/v1';
 const KEY = SETTINGS_KEY;
 
 interface SettingsContextValue {
+  /** what this device shows: the home's settings with the active person's own over them */
   settings: Settings;
   loaded: boolean;
+  /** change settings; the active person's own (look, touch) go to their entry in `people` */
   update: (patch: Partial<Settings>) => void;
+  /** the home's settings as saved, without anyone's own over them (for syncing) */
+  raw: Settings;
+  /** change the saved settings exactly as given (syncing, sign-out) */
+  updateRaw: (patch: Partial<Settings>) => void;
+  /** whose settings are showing: the person picked at the hub, else who is signed in */
+  activePersonId: string | null;
 }
 
 const SettingsContext = createContext<SettingsContextValue | null>(null);
@@ -328,20 +348,35 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         columns: Math.max(MIN_COLUMNS, Math.min(MAX_COLUMNS, columns)),
         slideshow: { ...defaultSlideshow, ...s.slideshow },
         aerial: { ...defaultAerial, ...s.aerial },
+        people: s.people ?? {},
       });
       setLoaded(true);
     });
   }, []);
 
-  const update = useCallback((patch: Partial<Settings>) => {
+  const updateRaw = useCallback((patch: Partial<Settings>) => {
     setSettings((prev) => {
       const next = { ...prev, ...patch };
       saveJSON(KEY, next);
       return next;
     });
   }, []);
+  const update = useCallback((patch: Partial<Settings>) => {
+    setSettings((prev) => {
+      const id = (prev.homeHub ? getChosenPerson() : null) ?? prev.accountPersonId;
+      const next = routePatch(prev, id, patch);
+      saveJSON(KEY, next);
+      return next;
+    });
+  }, []);
 
-  const value = useMemo(() => ({ settings, loaded, update }), [settings, loaded, update]);
+  const chosen = useChosenPerson();
+  const activePersonId = (settings.homeHub ? chosen : null) ?? settings.accountPersonId;
+  const view = useMemo(() => personalView(settings, activePersonId), [settings, activePersonId]);
+  const value = useMemo(
+    () => ({ settings: view, loaded, update, raw: settings, updateRaw, activePersonId }),
+    [view, loaded, update, settings, updateRaw, activePersonId],
+  );
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
 }
 

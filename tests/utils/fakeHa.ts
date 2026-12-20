@@ -148,7 +148,13 @@ function defaultHandlers(): Record<string, Handler> {
     'media_source/resolve_media': (m) => ({ url: `/media/${String(m.media_content_id).split('/').pop()}?authSig=x`, mime_type: 'image/jpeg' }),
     'media_source/local_source/remove': () => ({}),
     'input_select/create': (m) => ({ id: m.name, name: m.name }),
-    'input_text/create': (m) => ({ id: m.name, name: m.name }),
+    'input_text/create': (m) => {
+      const id = String(m.name).toLowerCase().replace(/[^a-z0-9]+/g, '_');
+      const now = new Date().toISOString();
+      ha.push([{ entity_id: `input_text.${id}`, state: String(m.initial ?? ''), attributes: { friendly_name: m.name, mode: m.mode }, last_changed: now, last_updated: now, context: { id: 'c', parent_id: null, user_id: null } } as HassEntity]);
+      return { id, name: m.name };
+    },
+    get_states: () => Object.values(ha.entities),
     'calendar/event/create': () => ({}),
     'calendar/event/delete': () => ({}),
   };

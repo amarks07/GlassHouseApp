@@ -1,13 +1,15 @@
 /**
- * Settings that follow the signed-in user (Supabase table `profiles`). Pure, covered by
- * tests/account.test.js.
+ * Settings shared by the whole home (Supabase table `profiles`, one row per home). Pure, covered
+ * by tests/account.test.js.
  *
- * Every setting belongs to the user, kept in one of three places:
- * - shared: the same on every device (theme, background, schedules, alerts, apps…)
+ * Every setting is kept in one of four places:
+ * - shared: the same on every device in the home (schedules, alerts, apps, calendars…)
+ * - each person's own (`settings.people`, see src/people/household.ts): their look, touch
+ *   preferences and Home dashboard. It travels inside `shared`, one entry per person.
  * - per kind of device: phones and wall hubs keep their own (screensaver, fullscreen, columns,
- *   walk-up chimes, garage geofence…), so a hub stays a hub and a phone stays a phone
- * - this device only: the Home Assistant sign-in itself and things tied to this device (its push token, its
- *   location helper, photos and pictures stored on it)
+ *   walk-up chimes…), so a hub stays a hub and a phone stays a phone
+ * - this device only: the Home Assistant sign-in itself and things tied to this device (its push
+ *   token, its location helper, the garage geofence, photos and pictures stored on it)
  */
 import type { Settings } from '@/state/settings';
 
@@ -30,6 +32,17 @@ export const LOCAL_KEYS = [
   'defaultsVersion',
   'customBackgrounds',
   'customBackgroundUri',
+  // whether this device is the home hub, and who is signed in on it
+  'homeHub',
+  'accountPersonId',
+  // the garage geofence runs on one phone, for whoever carries it
+  'garageAutoEnabled',
+  'garageAutoEntities',
+  'garageAutoHome',
+  'garageAutoRadius',
+  'garageAutoOpen',
+  'garageAutoClose',
+  'garageAutoMinAway',
 ] as const satisfies readonly (keyof Settings)[];
 
 /** One value for phones, one for wall hubs and tablets. */
@@ -62,13 +75,6 @@ export const PER_KIND_KEYS = [
   'quietHours',
   'quietStart',
   'quietEnd',
-  'garageAutoEnabled',
-  'garageAutoEntities',
-  'garageAutoHome',
-  'garageAutoRadius',
-  'garageAutoOpen',
-  'garageAutoClose',
-  'garageAutoMinAway',
 ] as const satisfies readonly (keyof Settings)[];
 
 type Bag = Record<string, unknown>;
@@ -123,7 +129,14 @@ export function fromProfile(p: ProfileSettings, kind: DeviceKind, current: Setti
   return patch as Partial<Settings>;
 }
 
+/** JSON with object keys sorted, so the same settings always read the same. */
+export function stableJson(v: unknown): string {
+  return JSON.stringify(v, (_k, x: unknown) =>
+    x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x as Bag).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : x,
+  );
+}
+
 /** Stable text for "did anything change since the last upload?". */
 export function profileKey(settings: ProfileSettings, dashboards: unknown): string {
-  return JSON.stringify([settings, dashboards]);
+  return stableJson([settings, dashboards]);
 }

@@ -76,9 +76,12 @@ test('sign in with Home Assistant: its login page, then who signed in, then the 
   expect(await screen.findByRole('tab', { name: 'Home' }, { timeout: 5000 })).toBeTruthy();
   expect(await saved()).toMatchObject({ haUrl: 'http://ha.local:8123', haToken: '', haAuth: { refreshToken: 'oauth-refresh' }, onboarded: true });
 
-  // no separate account: the profile keys live in Home Assistant's user data
+  // no separate account: an administrator's first sign-in keeps the home's keys in a Home Assistant helper
   await settle(2000);
-  await waitFor(() => expect(ha.userData.haus_marks_profile).toBeTruthy());
+  await waitFor(() => expect(ha.entities['input_text.haus_marks_home']?.state).toMatch(/^[0-9a-f]{32}:[0-9a-f]{64}$/));
+  expect(ha.entities['input_text.haus_marks_home'].attributes.mode).toBe('password');
+  // and the person signed in is who this device is for
+  await waitFor(async () => expect(await saved()).toMatchObject({ accountPersonId: 'ha_user_1', people: { ha_user_1: { name: 'Pat Owner', theme: 'system' } } }));
   await waitFor(() => expect(sb.session).toBeTruthy());
   await waitFor(() => expect(sb.tables.profiles[0]?.settings).toBeTruthy());
   expect(JSON.stringify(sb.tables.profiles[0])).not.toContain('oauth-refresh');
@@ -93,14 +96,93 @@ test('closing the login page leaves you on the sign-in screen', async () => {
   expect(screen.queryByText('Pat Owner')).toBeNull();
 });
 
-test('another device signed in as the same Home Assistant user gets their settings', async () => {
-  ha.userData.haus_marks_profile = PROFILE;
-  sb.users.push({ id: 'user-1', email: `${PROFILE.id}@ha-users.invalid`, password: PROFILE.key });
-  sb.tables.profiles.push({ user_id: 'user-1', settings: { shared: { theme: 'dark' }, phone: { largeTouchTargets: true }, hub: {} }, dashboards: null, updated_at: '2026-12-20T00:00:00Z' });
+function homeHelper() {
+  const now = new Date().toISOString();
+  ha.push([
+    {
+      entity_id: 'input_text.haus_marks_home',
+      state: `${PROFILE.id}:${PROFILE.key}`,
+      attributes: { friendly_name: 'Haus Marks home', mode: 'password' },
+      last_changed: now,
+      last_updated: now,
+      context: { id: 'c', parent_id: null, user_id: null },
+    },
+  ]);
+  sb.users.push({ id: 'home-1', email: `${PROFILE.id}@ha-users.invalid`, password: PROFILE.key });
+}
+
+test('another device in the home gets the shared settings and its person keeps their own look', async () => {
+  homeHelper();
+  sb.tables.profiles.push({
+    user_id: 'home-1',
+    settings: { shared: { calendarWeekStart: 1, people: { ha_user_1: { name: 'Pat Owner', theme: 'dark' } } }, phone: { largeTouchTargets: true }, hub: {} },
+    dashboards: null,
+    updated_at: '2026-12-20T00:00:00Z',
+  });
   await open({ haUrl: 'http://ha.local:8123', haAuth: oauth, onboarded: true });
   await screen.findByRole('tab', { name: 'Home' }, { timeout: 5000 });
   await settle(1000);
-  await waitFor(async () => expect(await saved()).toMatchObject({ theme: 'dark', largeTouchTargets: true }));
+  // no new keys: the home's helper was already there
+  expect(ha.conn?.sent.some((m) => m.type === 'input_text/create')).toBe(false);
+  await waitFor(async () =>
+    expect(await saved()).toMatchObject({ calendarWeekStart: 1, largeTouchTargets: true, accountPersonId: 'ha_user_1', people: { ha_user_1: { theme: 'dark' } } }),
+  );
+});
+
+test('changing the look on a phone saves it to the person, not the home', async () => {
+  await open({ haUrl: 'http://ha.local:8123', haAuth: oauth, onboarded: true, theme: 'light' });
+  await screen.findByRole('tab', { name: 'Home' }, { timeout: 5000 });
+  await waitFor(async () => expect((await saved()).people?.ha_user_1).toBeTruthy());
+  // (let the home finish opening first)
+  await settle(2000);
+  await waitFor(() => expect(sb.session).toBeTruthy());
+  await go('/settings?section=display');
+  expect(await screen.findByText(/^Your theme, background and glass/)).toBeTruthy();
+  await act(async () => {
+    fireEvent.press(screen.getAllByRole('button', { name: 'Dark' })[0]);
+  });
+  await settle(300);
+  const s = await saved();
+  expect(s.people.ha_user_1.theme).toBe('dark');
+  expect(s.theme).toBe('light');
+  // and it's saved with the home, under Pat
+  await settle(2000);
+  await waitFor(() => expect((sb.tables.profiles[0]?.settings as { shared?: { people?: Record<string, { theme?: string }> } } | undefined)?.shared?.people?.ha_user_1?.theme).toBe('dark'));
+});
+
+test('a non-administrator in a home nobody has set up is told to ask an administrator', async () => {
+  ha.handlers['auth/current_user'] = () => ({ id: 'ha_user_2', name: 'Kid', is_owner: false, is_admin: false });
+  await open({ haUrl: 'http://ha.local:8123', haAuth: oauth, onboarded: true });
+  await screen.findByRole('tab', { name: 'Home' }, { timeout: 5000 });
+  await go('/settings?section=ha');
+  expect(await screen.findByText(/administrator of this Home Assistant needs to sign in/)).toBeTruthy();
+  expect(ha.entities['input_text.haus_marks_home']).toBeUndefined();
+});
+
+test('the home hub lists everyone and switches to the person picked at the top right', async () => {
+  const now = new Date().toISOString();
+  const person = (id: string, name: string, user: string) => ({ entity_id: id, state: 'home', attributes: { friendly_name: name, user_id: user }, last_changed: now, last_updated: now, context: { id: 'c', parent_id: null, user_id: null } });
+  ha.push([person('person.pat', 'Pat Owner', 'ha_user_1'), person('person.alex', 'Alex', 'ha_user_2')]);
+  setScreen('wall');
+  await AsyncStorage.setItem(
+    SETTINGS_KEY,
+    JSON.stringify({ ...defaultSettings, defaultsVersion: 99, haUrl: 'http://ha.local:8123', haAuth: oauth, onboarded: true, homeHub: true, people: { ha_user_2: { name: 'Alex', theme: 'dark' } } }),
+  );
+  await renderRouter(APP_DIR, { initialUrl: '/' });
+  const button = await screen.findByRole('button', { name: 'Showing Pat Owner. Switch person' }, { timeout: 5000 });
+  await act(async () => {
+    fireEvent.press(button);
+  });
+  expect(screen.getByRole('radio', { name: "Pat Owner, the hub's own" })).toBeTruthy();
+  await act(async () => {
+    fireEvent.press(screen.getByRole('radio', { name: 'Alex' }));
+  });
+  await settle(300);
+  expect(await screen.findByRole('button', { name: 'Showing Alex. Switch person' })).toBeTruthy();
+  expect(screen.getByText(/, Alex$/)).toBeTruthy();
+  // what Alex changes at the hub is Alex's
+  await go('/settings?section=display');
+  expect(await screen.findByText(/^Alex's theme, background and glass/)).toBeTruthy();
 });
 
 test('advanced: a long-lived token still works', async () => {

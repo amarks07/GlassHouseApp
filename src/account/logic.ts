@@ -3,15 +3,17 @@
  * tests/account.test.js.
  */
 
-/** Key in Home Assistant's per-user storage (`frontend/get_user_data`) holding the profile keys. */
-export const PROFILE_DATA_KEY = 'haus_marks_profile';
+/**
+ * The home's keys live in a Home Assistant text helper (input_text, shown as a password), so every
+ * Home Assistant user in the home can read them and opens the same saved home. Only an
+ * administrator can make the helper; the first one to sign in does it.
+ */
+export const HOME_HELPER_NAME = 'Haus Marks home';
+export const HOME_HELPER_ID = 'input_text.haus_marks_home';
 /** Supabase Edge Function that makes the profile's login (supabase/functions/ha-profile). */
 export const PROFILE_FUNCTION = 'ha-profile';
 
-/**
- * A Home Assistant user's way into their Haus Marks profile. Made once, stored in that user's
- * Home Assistant user data, so any device signed in as them can open the same profile.
- */
+/** The home's way into its saved settings. Made once, kept in the Haus Marks home helper. */
 export interface ProfileKeys {
   /** 32 hex characters: names the profile */
   id: string;
@@ -26,6 +28,27 @@ export function readProfileKeys(value: unknown): ProfileKeys | null {
   if (!/^[0-9a-f]{32}$/.test(id) || !/^[0-9a-f]{64}$/.test(key)) return null;
   return { id, key };
 }
+
+/** The helper's value: `id:key`. */
+export function encodeHomeKeys(k: ProfileKeys): string {
+  return `${k.id}:${k.key}`;
+}
+
+/** The home's keys from Home Assistant's states (the helper, or one renamed but still named so). */
+export function findHomeKeys(states: { entity_id: string; state: string; attributes?: Record<string, unknown> }[]): ProfileKeys | null {
+  const helpers = states
+    .filter((e) => e.entity_id === HOME_HELPER_ID || (e.entity_id.startsWith('input_text.') && e.attributes?.friendly_name === HOME_HELPER_NAME))
+    .sort((a, b) => (a.entity_id === HOME_HELPER_ID ? -1 : b.entity_id === HOME_HELPER_ID ? 1 : a.entity_id.localeCompare(b.entity_id)));
+  for (const h of helpers) {
+    const [id, key] = h.state.split(':');
+    const keys = readProfileKeys({ id, key });
+    if (keys) return keys;
+  }
+  return null;
+}
+
+/** shown until an administrator has opened the app once */
+export const NEEDS_ADMIN = 'An administrator of this Home Assistant needs to sign in to Haus Marks once to share the home. Until then, settings stay on this device.';
 
 /** The profile's sign-in name (never emailed: .invalid is a reserved domain). */
 export function profileEmail(id: string): string {
