@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { TextInput } from '@/components/TextInput';
 
 import { CodeBlock } from '@/components/CodeBlock';
 import { Button, LoadingBlock, Segmented, T } from '@/components/controls';

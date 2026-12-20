@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Linking, ScrollView, TextInput, View } from 'react-native';
+import { Linking, ScrollView, View } from 'react-native';
+import { TextInput } from '@/components/TextInput';
 
 import { useAccount } from '@/account/AccountProvider';
 import { useConfirm } from '@/components/Confirm';

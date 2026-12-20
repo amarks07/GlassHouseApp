@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Platform, Pressable, TextInput, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
+import { TextInput } from '@/components/TextInput';
 
 import { fireAlert } from '@/alerts/engines';
 import { playChime } from '@/alerts/chime';

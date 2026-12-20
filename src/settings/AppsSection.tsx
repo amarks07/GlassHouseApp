@@ -1,6 +1,7 @@
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
-import { Platform, TextInput, View } from 'react-native';
+import { Platform, View } from 'react-native';
+import { TextInput } from '@/components/TextInput';
 
 import { APPS_GUIDE_URL } from '@/apps/guide';
 import { iconForMdi, useHaPanels } from '@/apps/haPanels';

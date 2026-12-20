@@ -10,19 +10,36 @@ import { AccessibilityInfo, Animated, Easing, Platform, type StyleProp, type Vie
  */
 export type EntryKind = 'rise' | 'from-right' | 'from-left';
 
-let entry: { kind: EntryKind; seq: number; out?: boolean } = { kind: 'rise', seq: 0 };
+let entry: { kind: EntryKind; seq: number; out?: boolean; held?: boolean } = { kind: 'rise', seq: 0 };
 const listeners = new Set<() => void>();
 export function playEntry(kind: EntryKind) {
-  entry = { kind, seq: entry.seq + 1 };
+  // while the launch screen holds the entry, tiles stay hidden; the release plays 'rise'
+  entry = { kind, seq: entry.seq + 1, held: entry.held };
   listeners.forEach((l) => l());
 }
+
+/**
+ * The launch screen holds every <Enter> hidden while it's up, so the dashboard doesn't animate
+ * in underneath it. Releasing (once the launch screen has faded out) plays the 'rise' entry.
+ */
+export function holdEntry() {
+  if (entry.held) return;
+  entry = { ...entry, seq: entry.seq + 1, held: true };
+  listeners.forEach((l) => l());
+}
+export function releaseEntry() {
+  if (!entry.held) return;
+  entry = { kind: 'rise', seq: entry.seq + 1 };
+  listeners.forEach((l) => l());
+}
+export const entryHeld = () => !!entry.held;
 
 /**
  * Leaving a page: everything wrapped in <Enter> fades out (and slides away from the direction
  * of travel), then `then` runs — usually the navigation, which plays the next page's entry.
  */
 export function playExit(kind: EntryKind, then: () => void) {
-  entry = { kind, seq: entry.seq + 1, out: true };
+  entry = { kind, seq: entry.seq + 1, out: true, held: entry.held };
   listeners.forEach((l) => l());
   setTimeout(then, reduceMotion ? 60 : EXIT_MS);
 }
@@ -54,6 +71,10 @@ export function Enter({ index = 0, children, style }: { index?: number; children
 
   useEffect(() => {
     const index = order.current;
+    if (e.held) {
+      v.setValue(0);
+      return;
+    }
     if (e.out) {
       const out = Animated.timing(v, {
         toValue: 0,
@@ -76,7 +97,7 @@ export function Enter({ index = 0, children, style }: { index?: number; children
     });
     anim.start();
     return () => anim.stop();
-  }, [e.seq, e.kind, e.out, v]);
+  }, [e.seq, e.kind, e.out, e.held, v]);
 
   // entering: come from the side you're travelling toward; leaving: drift out the other way
   const dx = e.out ? (e.kind === 'from-right' ? -50 : e.kind === 'from-left' ? 50 : 0) : e.kind === 'from-right' ? 70 : e.kind === 'from-left' ? -70 : 0;

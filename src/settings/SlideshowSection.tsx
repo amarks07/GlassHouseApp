@@ -3,7 +3,8 @@ import { Image } from 'expo-image';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useState } from 'react';
-import { Platform, Pressable, TextInput, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
+import { TextInput } from '@/components/TextInput';
 
 import { Button, LoadingBlock, Segmented, T, Toggle } from '@/components/controls';
 import { useConfirm } from '@/components/Confirm';
