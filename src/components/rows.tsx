@@ -2,6 +2,7 @@ import type { HassEntity } from 'home-assistant-js-websocket';
 import { Pressable, View } from 'react-native';
 
 import { nameOf, relativeTime } from '@/ha/format';
+import { wattsText } from '@/ha/roomDevices';
 import { useEntity, useHass, useIsPending } from '@/ha/HomeAssistantProvider';
 import { usePalette } from '@/state/theme';
 import { colors } from '@/theme';
@@ -95,7 +96,7 @@ export function OutletRow({ entity, powerId, onOpen }: { entity: HassEntity; pow
   const name = nameOf(entity);
   const on = entity.state === 'on';
   const offline = entity.state === 'unavailable';
-  const watts = power && on && !Number.isNaN(Number(power.state)) ? ` · ${Math.round(Number(power.state))} ${String(power.attributes.unit_of_measurement ?? 'W')}` : '';
+  const watts = wattsText(on, power);
   return (
     <View style={rowStyle}>
       <Pressable

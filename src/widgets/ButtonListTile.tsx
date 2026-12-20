@@ -5,7 +5,8 @@ import { Pressable, View } from 'react-native';
 import { Bubble, Button, T, Toggle } from '@/components/controls';
 import type { IconName } from '@/components/Icon';
 import { domainOf, nameOf, relativeTime } from '@/ha/format';
-import { useEntities, useHass, useIsPending } from '@/ha/HomeAssistantProvider';
+import { useEntities, useEntity, useHass, useIsPending } from '@/ha/HomeAssistantProvider';
+import { isOutlet, powerSensorFor, wattsText } from '@/ha/roomDevices';
 import { usePalette } from '@/state/theme';
 import { canSchedulePower } from '@/automation/schedules';
 import { openDeviceMenu, useSheets } from '@/sheets/context';
@@ -25,8 +26,9 @@ function needsAttention(e: HassEntity) {
   return (d === 'lock' && e.state !== 'locked') || (d === 'cover' && e.state !== 'closed');
 }
 
-function stateText(e: HassEntity, pending: boolean) {
+function stateText(e: HassEntity, pending: boolean, power?: HassEntity) {
   const d = domainOf(e.entity_id);
+  if (isOutlet(e.entity_id, e.attributes)) return `${e.state === 'on' ? 'On' : e.state === 'off' ? 'Off' : e.state === 'unavailable' ? 'Offline' : e.state}${wattsText(e.state === 'on', power)}`;
   if (d === 'lock') return `${lockLabel(e.state, pending)}${e.state === 'unlocked' ? ` · ${relativeTime(e.last_changed)}` : ''}`;
   if (d === 'cover') return { closed: 'Closed', open: 'Open', opening: 'Opening…', closing: 'Closing…', unknown: 'Position unknown', unavailable: 'Offline' }[e.state] ?? e.state;
   if (d === 'scene' || d === 'script' || d === 'button' || d === 'input_button') return d === 'scene' ? 'Scene' : 'Run';
@@ -61,6 +63,9 @@ function Row({ entity, first }: { entity: HassEntity; first: boolean }) {
   const id = entity.entity_id;
   const sheets = useSheets();
   const hasMenu = canSchedulePower(id);
+  const outlet = isOutlet(id, entity.attributes);
+  const { store } = useHass();
+  const power = useEntity(outlet ? powerSensorFor(id, store.entityDevice, (s) => store.get(s)?.attributes.device_class) : undefined);
 
   // the action on the right, like the Security tab's lock rows
   const action =
@@ -90,7 +95,7 @@ function Row({ entity, first }: { entity: HassEntity; first: boolean }) {
 
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, borderTopWidth: first ? 0 : 1, borderTopColor: p.divider }}>
-      <Bubble size={32} icon={d === 'lock' && entity.state !== 'locked' ? 'unlock' : ICON[d] ?? 'grid'} loading={pending} />
+      <Bubble size={32} icon={d === 'lock' && entity.state !== 'locked' ? 'unlock' : outlet ? 'plug' : ICON[d] ?? 'grid'} loading={pending} />
       <Pressable
         disabled={!hasMenu}
         onPress={hasMenu ? () => openDeviceMenu(sheets, id) : undefined}
@@ -99,7 +104,7 @@ function Row({ entity, first }: { entity: HassEntity; first: boolean }) {
         style={{ flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center' }}>
         <T v="body" numberOfLines={1}>{name}</T>
         <T v="caption" numberOfLines={1} style={attention ? { color: colors.orange, fontWeight: '600' } : undefined}>
-          {hint ?? stateText(entity, pending)}
+          {hint ?? stateText(entity, pending, power)}
         </T>
       </Pressable>
       {action}

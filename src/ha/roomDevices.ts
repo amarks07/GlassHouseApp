@@ -45,3 +45,16 @@ export function roomSummary(c: Counts): string {
   if (!parts.length) parts.push(`${c.devices} ${c.devices === 1 ? 'device' : 'devices'}`);
   return parts.join(' · ');
 }
+
+/** A plug's own power sensor: a sensor on the same device that reports power (watts). */
+export function powerSensorFor(entityId: string, entityDevice: Record<string, string>, deviceClassOf: (id: string) => unknown): string | undefined {
+  const device = entityDevice[entityId];
+  if (!device) return undefined;
+  return Object.keys(entityDevice).find((s) => s.startsWith('sensor.') && entityDevice[s] === device && deviceClassOf(s) === 'power');
+}
+
+/** " · 45 W" for an outlet that's on and reports its draw, else "". */
+export function wattsText(on: boolean, power: { state: string; attributes: { unit_of_measurement?: unknown } } | undefined): string {
+  if (!on || !power || power.state === '' || Number.isNaN(Number(power.state))) return '';
+  return ` · ${Math.round(Number(power.state))} ${String(power.attributes.unit_of_measurement ?? 'W')}`;
+}

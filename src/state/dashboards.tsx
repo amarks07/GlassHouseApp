@@ -12,6 +12,7 @@ export type WidgetType =
   | 'camera'
   | 'lock'
   | 'cover'
+  | 'outlet'
   | 'climate'
   | 'weather'
   | 'scenes'
@@ -156,6 +157,7 @@ function phoneSize(type: WidgetType | undefined, item: GridItem): { w: number; h
       return { w: 2, h: 2 };
     case 'weather':
     case 'cover':
+    case 'outlet':
     case 'climate':
       return { w: 2, h: 1 };
     case 'light':

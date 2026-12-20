@@ -1,3 +1,4 @@
+import type { HassEntity } from 'home-assistant-js-websocket';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { TextInput } from '@/components/TextInput';
@@ -11,12 +12,15 @@ import { colors } from '@/theme';
 
 export function EntityPicker({
   domains,
+  match,
   value,
   onChange,
   multi,
   maxHeight = 320,
 }: {
   domains: string[];
+  /** narrows the list within `domains` */
+  match?: (e: HassEntity) => boolean;
   value: string[];
   onChange: (ids: string[]) => void;
   multi?: boolean;
@@ -28,11 +32,11 @@ export function EntityPicker({
   const list = useMemo(() => {
     const query = q.trim().toLowerCase();
     return Object.values(all)
-      .filter((e) => domains.includes(domainOf(e.entity_id)))
+      .filter((e) => domains.includes(domainOf(e.entity_id)) && (!match || match(e)))
       .filter((e) => !query || e.entity_id.includes(query) || nameOf(e).toLowerCase().includes(query))
       .sort((a, b) => nameOf(a).localeCompare(nameOf(b)))
       .slice(0, 150);
-  }, [all, domains, q]);
+  }, [all, domains, match, q]);
 
   const toggle = (id: string) => {
     if (!multi) return onChange([id]);

@@ -11,7 +11,7 @@ import { useOpenClimateSettings } from '@/sheets/ThermostatSheet';
 import { climateStatus, hvacColor } from '@/widgets/climate';
 import { PageTitle, Screen, SectionTitle } from '@/components/Screen';
 import { isAccessoryEntity } from '@/ha/accessory';
-import { isGarageDoor, isOpenCover, isOutlet, roomSummary } from '@/ha/roomDevices';
+import { isGarageDoor, isOpenCover, isOutlet, powerSensorFor, roomSummary } from '@/ha/roomDevices';
 import { domainOf, isOn, nameOf } from '@/ha/format';
 import { cameraInfos } from '@/ha/cameras';
 import { useAllEntities, useAreas, useHass } from '@/ha/HomeAssistantProvider';
@@ -76,13 +76,7 @@ function RoomDetail({ room, onBack }: { room: Room; onBack?: () => void }) {
   const cameras = keep.map((id) => store.get(id)).filter((e): e is NonNullable<typeof e> => !!e);
   const otherCovers = by('cover').filter((e) => !isGarageDoor(e.entity_id, e.attributes));
   // a smart plug's own power sensor (same device), to show what it's drawing
-  const powerSensorOf = (id: string) => {
-    const device = store.entityDevice[id];
-    if (!device) return undefined;
-    return Object.keys(store.entityDevice).find(
-      (s) => s.startsWith('sensor.') && store.entityDevice[s] === device && store.get(s)?.attributes.device_class === 'power',
-    );
-  };
+  const powerSensorOf = (id: string) => powerSensorFor(id, store.entityDevice, (s) => store.get(s)?.attributes.device_class);
 
   return (
     <View>
