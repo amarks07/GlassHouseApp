@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-import { automationId, dailyPlan, dayProfile, describeAction, describeDays, nextRun, parseTime, toAutomation , nightPlanFrom, nightSchedules, toAutomation as toAuto2, DEFAULT_NIGHT } from '../src/automation/schedules.ts';
+import { automationId, dailyPlan, dayProfile, describeAction, describeDays, nextRun, parseTime, toAutomation , nightPlanFrom, nightSchedules, toAutomation as toAuto2, DEFAULT_NIGHT, groupKey, canSchedulePower } from '../src/automation/schedules.ts';
 
 
 test('days and times', () => {
@@ -86,4 +86,27 @@ test('night plan: bedtime arms Night unless Away, wake-up only undoes Night, nex
   const [h] = nightSchedules('input_select.glass_house_security', { ...DEFAULT_NIGHT, enabled: true });
   assert.equal(toAuto2(h).actions[0].action, 'input_select.select_option');
   assert.deepEqual(nightPlanFrom([a, b]), { enabled: true, start: '22:30', end: '06:30', days: [0, 1, 2, 3, 4], morning: 'armed_home', code: undefined });
+});
+
+test('power schedules → automation', () => {
+  const base = { id: 'p', kind: 'power', enabled: true, time: '19:00', days: [] };
+  const plug = toAutomation({ ...base, entityId: 'switch.porch_plug', device: 'Porch plug', power: { on: true } });
+  assert.deepEqual(plug.actions, [{ action: 'switch.turn_on', target: { entity_id: 'switch.porch_plug' } }]);
+  assert.match(plug.alias, /Porch plug · Turn on at 19:00/);
+  const dim = toAutomation({ ...base, entityId: 'light.desk', power: { on: true, brightness: 140 } });
+  assert.deepEqual(dim.actions, [{ action: 'light.turn_on', target: { entity_id: 'light.desk' }, data: { brightness_pct: 100 } }]);
+  const off = toAutomation({ ...base, entityId: 'light.desk', power: { on: false, brightness: 40 } });
+  assert.deepEqual(off.actions, [{ action: 'light.turn_off', target: { entity_id: 'light.desk' } }]);
+  assert.equal(describeAction({ ...base, entityId: 'light.desk', power: { on: true, brightness: 40 } }), 'Turn on at 40%');
+  assert.equal(describeAction({ ...base, entityId: 'fan.x', power: { on: false } }), 'Turn off');
+});
+
+test('room-wide power schedule targets every light', () => {
+  const ids = ['light.b', 'light.a'];
+  assert.equal(groupKey(ids), 'lights:light.a,light.b');
+  const a = toAutomation({ id: 'r', kind: 'power', entityId: groupKey(ids), targets: ids, enabled: true, time: '23:00', days: [], power: { on: false } });
+  assert.deepEqual(a.actions, [{ action: 'light.turn_off', target: { entity_id: ids } }]);
+  const mixed = toAutomation({ id: 'm', kind: 'power', entityId: 'x', targets: ['light.a', 'switch.b'], enabled: true, time: '23:00', days: [], power: { on: true } });
+  assert.equal(mixed.actions[0].action, 'homeassistant.turn_on');
+  assert.ok(canSchedulePower('switch.b') && canSchedulePower('light.a') && !canSchedulePower('sensor.t'));
 });

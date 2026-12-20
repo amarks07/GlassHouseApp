@@ -1,10 +1,10 @@
 /**
- * Schedules made in Haus Marks (alarm arming, thermostat changes) are saved to Home
+ * Schedules made in Haus Marks (alarm arming, thermostat changes, turning lights and plugs on/off) are saved to Home
  * Assistant as ordinary automations, so they run even when the tablet is asleep or off.
  * Pure: building the automation config and describing a schedule. Tested in tests/schedules.test.mjs.
  */
 
-export type ScheduleKind = 'alarm' | 'climate';
+export type ScheduleKind = 'alarm' | 'climate' | 'power';
 
 export interface AlarmAction {
   mode: 'disarmed' | 'armed_home' | 'armed_away' | 'armed_night';
@@ -22,6 +22,19 @@ export interface ClimateAction {
   fanMode?: string;
 }
 
+export interface PowerAction {
+  on: boolean;
+  /** lights only: brightness when turning on, 1–100 */
+  brightness?: number;
+}
+
+/** Devices that can have on/off schedules from their menu. */
+export const POWER_DOMAINS = ['light', 'switch', 'fan', 'input_boolean'] as const;
+export const canSchedulePower = (entityId: string) => (POWER_DOMAINS as readonly string[]).includes(entityId.split('.')[0]);
+
+/** The key a room-wide light schedule is filed under (several lights, no HA group). */
+export const groupKey = (ids: string[]) => `lights:${[...ids].sort().join(',')}`;
+
 export interface Schedule {
   id: string;
   kind: ScheduleKind;
@@ -34,6 +47,11 @@ export interface Schedule {
   name?: string;
   alarm?: AlarmAction;
   climate?: ClimateAction;
+  power?: PowerAction;
+  /** the device's name when the schedule was saved, so it reads well in Home Assistant */
+  device?: string;
+  /** several devices at once (a room's lights); `entityId` is then their groupKey() */
+  targets?: string[];
   /** part of the Night schedule (shown on its own card, not in the schedule list) */
   group?: 'night';
   /** only act when the alarm / security mode is currently one of these */
@@ -79,6 +97,7 @@ export function describeDays(days: number[]): string {
 }
 
 export function describeAction(s: Schedule, unit = '°'): string {
+  if (s.kind === 'power') return s.power ? (s.power.on ? `Turn on${s.power.brightness !== undefined ? ` at ${s.power.brightness}%` : ''}` : 'Turn off') : '';
   if (s.kind === 'alarm') return s.alarm ? (s.alarm.mode === 'disarmed' ? 'Turn alarm off' : `Arm ${ALARM_LABEL[s.alarm.mode]}`) : '';
   const c = s.climate ?? {};
   const parts: string[] = [];
@@ -102,7 +121,7 @@ export function toAutomation(s: Schedule, guard?: { awayOnlyWhenEmpty?: string }
   // with phone locations on, arming Away waits until nobody is home
   if (s.kind === 'alarm' && s.alarm?.mode === 'armed_away' && guard?.awayOnlyWhenEmpty) conditions.push({ condition: 'template', value_template: guard.awayOnlyWhenEmpty });
   if (s.onlyFrom?.length) conditions.push({ condition: 'state', entity_id: s.entityId, state: s.onlyFrom });
-  const target = { entity_id: s.entityId };
+  const target = { entity_id: s.targets?.length ? s.targets : s.entityId };
   const actions: Record<string, unknown>[] = [];
   if (s.kind === 'alarm' && s.alarm && s.entityId.startsWith('input_select.')) {
     // the Haus Marks security helper (homes with cameras but no alarm panel)
@@ -119,9 +138,19 @@ export function toAutomation(s: Schedule, guard?: { awayOnlyWhenEmpty?: string }
       if (c.fanMode) actions.push({ action: 'climate.set_fan_mode', target, data: { fan_mode: c.fanMode } });
     }
   }
+  if (s.kind === 'power' && s.power) {
+    const ids = s.targets?.length ? s.targets : [s.entityId];
+    const domains = [...new Set(ids.map((i) => i.split('.')[0]))];
+    const service = s.power.on ? 'turn_on' : 'turn_off';
+    if (domains.length === 1 && domains[0] === 'light' && s.power.on && s.power.brightness !== undefined) {
+      actions.push({ action: 'light.turn_on', target, data: { brightness_pct: Math.min(100, Math.max(1, Math.round(s.power.brightness))) } });
+    } else {
+      actions.push({ action: `${domains.length === 1 ? domains[0] : 'homeassistant'}.${service}`, target });
+    }
+  }
   return {
     id: automationId(s),
-    alias: `Haus Marks: ${s.name || describeAction(s)} at ${at.slice(0, 5)}`,
+    alias: `Haus Marks: ${s.device ? `${s.device} · ` : ''}${s.name || describeAction(s)} at ${at.slice(0, 5)}`,
     description: `Made in Haus Marks (${describeDays(s.days)}). Edit it from the app so the two stay in sync.`,
     mode: 'single',
     triggers: [{ trigger: 'time', at }],

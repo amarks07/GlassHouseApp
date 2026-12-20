@@ -1,12 +1,14 @@
 import type { HassEntity } from 'home-assistant-js-websocket';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { Bubble, Button, T, Toggle } from '@/components/controls';
 import type { IconName } from '@/components/Icon';
 import { domainOf, nameOf, relativeTime } from '@/ha/format';
 import { useEntities, useHass, useIsPending } from '@/ha/HomeAssistantProvider';
 import { usePalette } from '@/state/theme';
+import { canSchedulePower } from '@/automation/schedules';
+import { openDeviceMenu, useSheets } from '@/sheets/context';
 import { colors } from '@/theme';
 import { lockLabel, UNLOCK_HOLD_MS, useLockAction } from './LockButton';
 import { styles, TilePlaceholder, TileShell, useTileStatus, type WidgetProps } from './TileShell';
@@ -57,6 +59,8 @@ function Row({ entity, first }: { entity: HassEntity; first: boolean }) {
   const name = nameOf(entity);
   const attention = needsAttention(entity);
   const id = entity.entity_id;
+  const sheets = useSheets();
+  const hasMenu = canSchedulePower(id);
 
   // the action on the right, like the Security tab's lock rows
   const action =
@@ -87,12 +91,17 @@ function Row({ entity, first }: { entity: HassEntity; first: boolean }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, borderTopWidth: first ? 0 : 1, borderTopColor: p.divider }}>
       <Bubble size={32} icon={d === 'lock' && entity.state !== 'locked' ? 'unlock' : ICON[d] ?? 'grid'} loading={pending} />
-      <View style={{ flex: 1, minWidth: 0 }}>
+      <Pressable
+        disabled={!hasMenu}
+        onPress={hasMenu ? () => openDeviceMenu(sheets, id) : undefined}
+        accessibilityRole={hasMenu ? 'button' : undefined}
+        accessibilityHint={hasMenu ? 'Opens its controls and automations' : undefined}
+        style={{ flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center' }}>
         <T v="body" numberOfLines={1}>{name}</T>
         <T v="caption" numberOfLines={1} style={attention ? { color: colors.orange, fontWeight: '600' } : undefined}>
           {hint ?? stateText(entity, pending)}
         </T>
-      </View>
+      </Pressable>
       {action}
     </View>
   );

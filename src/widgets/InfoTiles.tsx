@@ -6,7 +6,8 @@ import { Icon, type IconName } from '@/components/Icon';
 import { domainOf, nameOf, weatherLabel } from '@/ha/format';
 import { useForecast, type ForecastItem, type ForecastType } from '@/ha/forecast';
 import { useEntities, useEntity, useHass, useIsPending } from '@/ha/HomeAssistantProvider';
-import { useSheets } from '@/sheets/context';
+import { canSchedulePower } from '@/automation/schedules';
+import { openDeviceMenu, useSheets } from '@/sheets/context';
 import { usePalette } from '@/state/theme';
 import { colors } from '@/theme';
 import { useClimatePrefs } from '@/climate/ClimateControls';
@@ -426,6 +427,7 @@ const TOGGLEABLE = ['switch', 'input_boolean', 'fan', 'light', 'automation'];
 
 export function EntityTile({ config, editing, w, h }: WidgetProps) {
   const e = useEntity(config.entityId);
+  const sheets = useSheets();
   const { callService } = useHass();
   const status = useTileStatus([config.entityId]);
   const pending = useIsPending(config.entityId);
@@ -434,9 +436,16 @@ export function EntityTile({ config, editing, w, h }: WidgetProps) {
   const on = e?.state === 'on';
   const unit = (e?.attributes.unit_of_measurement as string | undefined) ?? '';
   const toggle = () => config.entityId && callService(domain === 'automation' ? 'automation' : 'homeassistant', 'toggle', { entity_id: config.entityId });
+  const hasMenu = !!config.entityId && canSchedulePower(config.entityId);
+  const openMenu = () => config.entityId && openDeviceMenu(sheets, config.entityId, config.title);
   if (status !== 'ok') return <TilePlaceholder status={status} title={config.title} entityId={config.entityId} editing={editing} w={w} h={h} />;
   return (
-    <TileShell editing={editing} active={toggleable && on} onPress={toggleable ? toggle : undefined}>
+    <TileShell
+      editing={editing}
+      active={toggleable && on}
+      onPress={toggleable ? toggle : undefined}
+      onLongPress={hasMenu ? openMenu : undefined}
+      longPressLabel={hasMenu ? 'Open menu and automations' : undefined}>
       <View style={styles.between}>
         <Bubble icon={config.icon ?? (domain === 'fan' ? 'fan' : domain === 'sensor' ? 'zap' : 'grid')} color={on ? colors.warm : undefined} iconColor={on ? colors.warmIcon : undefined} loading={pending} />
         {toggleable && <Toggle label={config.title ?? nameOf(e, config.entityId)} value={on} onChange={toggle} scale={0.9} />}
