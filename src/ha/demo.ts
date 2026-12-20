@@ -51,6 +51,11 @@ export const demoEntityAreas: Record<string, string> = {
   'camera.garage': 'garage',
   'cover.garage_door': 'garage',
   'cover.garage_door_2': 'garage',
+  'switch.shop_door_relay': 'garage',
+  'binary_sensor.shop_door_contact': 'garage',
+  'switch.side_gate_open': 'outside',
+  'switch.side_gate_close': 'outside',
+  'binary_sensor.side_gate_closed': 'outside',
 };
 
 export function createDemoEntities(): HassEntities {
@@ -94,6 +99,12 @@ export function createDemoEntities(): HassEntities {
       ];
     }),
     entity('event.front_doorbell', new Date(Date.now() - 5 * 3600e3).toISOString(), { friendly_name: 'Front Doorbell', device_class: 'doorbell', event_type: 'ring', event_types: ['ring'] }),
+    // a garage door and a gate wired to Z-Wave relays, with contact sensors (Settings → Doors & gates)
+    entity('switch.shop_door_relay', 'off', { friendly_name: 'Shop Door Relay', icon: 'mdi:electric-switch' }),
+    entity('binary_sensor.shop_door_contact', 'off', { friendly_name: 'Shop Door Contact', device_class: 'garage_door' }),
+    entity('switch.side_gate_open', 'off', { friendly_name: 'Side Gate Open Relay' }),
+    entity('switch.side_gate_close', 'off', { friendly_name: 'Side Gate Close Relay' }),
+    entity('binary_sensor.side_gate_closed', 'on', { friendly_name: 'Side Gate Closed', device_class: 'opening' }),
     entity('binary_sensor.porch_motion', 'off', { friendly_name: 'Porch Motion', device_class: 'motion' }),
     entity('binary_sensor.hallway_presence', 'off', { friendly_name: 'Hallway Presence', device_class: 'occupancy' }),
     entity('sensor.washer_status', 'running', { friendly_name: 'Washer', options: ['idle', 'running', 'rinsing', 'complete'] }),
@@ -170,7 +181,8 @@ export function applyDemoService(
       case 'cover.toggle': {
         const opening = service === 'open_cover' || (service === 'toggle' && e.state !== 'open' && e.state !== 'opening');
         touch(opening ? 'opening' : 'closing');
-        later = { delay: 3000, changes: [{ ...e, state: opening ? 'open' : 'closed', last_changed: now(), last_updated: now() }] };
+        // several doors at once each finish (don't let the last one replace the others)
+        later = { delay: 3000, changes: [...(later?.changes ?? []), { ...e, state: opening ? 'open' : 'closed', last_changed: now(), last_updated: now() }] };
         break;
       }
       case 'climate.set_temperature':
