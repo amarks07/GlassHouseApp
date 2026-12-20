@@ -144,6 +144,8 @@ export interface Settings {
   alertRules: AlertRule[];
   /** alarm + thermostat schedules (mirrored to Home Assistant automations) */
   schedules: Schedule[];
+  /** this device's schedules were copied up to Home Assistant, which now holds the shared list */
+  schedulesShared?: boolean;
   /** cameras follow the security mode / phone locations (mirrored to Home Assistant automations) */
   security: SecurityPrefs;
   /** what was last saved to Home Assistant for `security` (to notice when it needs saving again) */
