@@ -114,7 +114,7 @@ export function CoverTile({ config, w, h, width, height, editing }: WidgetProps)
   const state = e?.state ?? 'unavailable';
   const open = state === 'open' || state === 'opening';
   const moving = state === 'opening' || state === 'closing' || pending;
-  const label = { open: 'Open', closed: 'Closed', opening: 'Opening…', closing: 'Closing…' }[state] ?? state;
+  const label = { open: 'Open', closed: 'Closed', opening: 'Opening…', closing: 'Closing…', unknown: 'Position unknown', unavailable: 'Offline' }[state] ?? state;
   const since = relativeTime(e?.last_changed);
   const act = () => {
     haptic('medium');

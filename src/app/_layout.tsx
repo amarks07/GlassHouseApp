@@ -15,6 +15,7 @@ import { AppShell } from '@/shell/AppShell';
 import { Screensaver, useIdleScreensaver } from '@/shell/Screensaver';
 import { FeedVisible, useAppActive } from '@/widgets/feedVisibility';
 import { SystemEffects } from '@/shell/SystemEffects';
+import { UpdateBanner } from '@/update/UpdateBanner';
 import { NotificationLinks } from '@/push/NotificationLinks';
 import { AlertsEngine, PresenceEngine } from '@/alerts/engines';
 import { NotificationsFeed } from '@/alerts/seen';
@@ -83,6 +84,7 @@ function Root() {
                     <AlertsEngine />
                     <PresenceEngine />
                     <PersonThemeEngine asleep={asleep} />
+                    <UpdateBanner />
                   </SheetHost>
                 </ConfirmProvider>
               </FeedVisible>

@@ -12,7 +12,7 @@ const SKIP = /^(Close|Swipe down to close)$/;
 type Target = ReturnType<typeof controls>[number];
 const key = (t: Target) => `${t.role}|${t.name}|${t.index}`;
 
-export async function crawl(size: Size, tab: string, opts: { only?: RegExp; settings?: NonNullable<Parameters<typeof renderApp>[0]>['settings'] } = {}) {
+export async function crawl(size: Size, tab: string, opts: { only?: RegExp; part?: [number, number]; settings?: NonNullable<Parameters<typeof renderApp>[0]>['settings'] } = {}) {
   await renderApp({ size, settings: opts.settings });
   await go(HREF[tab]);
   const top = controls().filter((t) => !SKIP.test(t.name));
@@ -23,8 +23,10 @@ export async function crawl(size: Size, tab: string, opts: { only?: RegExp; sett
     if (!screen.queryByRole('tab', { name: tab })) await wakeUp();
     if (!atTop()) await go(HREF[tab]);
   };
-  for (const t of top) {
+  for (const [i, t] of top.entries()) {
     if (opts.only && !opts.only.test(t.name)) continue;
+    // part [k, n]: only every n-th control starting at k, so a big screen can be split across files
+    if (opts.part && i % opts.part[1] !== opts.part[0]) continue;
     await home();
     if (!(await pressTarget(t))) continue;
     const inner = controls().filter((c) => !SKIP.test(c.name) && !topKeys.has(key(c)));

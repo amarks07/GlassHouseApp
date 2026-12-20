@@ -114,3 +114,21 @@ test('locks: off by default, locks chosen doors when armed into an "on" mode', (
   assert.deepEqual(selectedLocks({ ...p, locks: ['lock.back', 'lock.gone'] }, ['lock.front', 'lock.back']), ['lock.back']);
   assert.deepEqual(selectedLocks(p, ['lock.front']), ['lock.front']);
 });
+
+import { closeAutomation, selectedDoors } from '../src/security/automation.ts';
+
+test('garage: off by default; closes chosen doors that are open when switched to Away or Night', () => {
+  assert.equal(closeAutomation(D2, 'alarm_control_panel.home', ['cover.garage']), null);
+  const p = { ...D2, closeOnArm: true };
+  const a = closeAutomation(p, 'alarm_control_panel.home', ['cover.garage', 'cover.gate']);
+  assert.deepEqual(a.triggers[0].to, ['armed_away', 'armed_night']);
+  assert.deepEqual(a.actions[0].repeat.for_each, ['cover.garage', 'cover.gate']);
+  // never presses a door that's already closed (a one-button opener would open it)
+  assert.match(a.actions[0].repeat.sequence[0].value_template, /not in \['closed', 'closing', 'unavailable', 'unknown'\]/);
+  assert.equal(a.actions[0].repeat.sequence[1].action, 'cover.close_cover');
+  assert.deepEqual(closeAutomation({ ...p, closeModes: ['armed_night'] }, 'x.y', ['cover.g']).triggers[0].to, ['armed_night']);
+  assert.equal(closeAutomation({ ...p, closeModes: [] }, 'x.y', ['cover.g']), null);
+  assert.equal(closeAutomation(p, '', ['cover.g']), null);
+  assert.deepEqual(selectedDoors({ ...p, closeDoors: ['cover.gate', 'cover.gone'] }, ['cover.garage', 'cover.gate']), ['cover.gate']);
+  assert.deepEqual(selectedDoors(p, ['cover.garage']), ['cover.garage']);
+});

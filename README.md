@@ -20,6 +20,8 @@ Design mockups: [Figma](https://www.figma.com/design/ZqFOnp08ueWhTBQcE58bcA)
 - **Connection states.** A full-screen page covers the app while it starts (**Starting Haus Marks**), while it reconnects after the connection drops (**Reconnecting…**, shown only if it lasts over 1.5 s) and when Home Assistant can't be reached (**Disconnected**, with the reason, **Try again**, **Connection settings** and **Use demo house**). Each has its own icon and message. A ping every 30 s catches connections that die quietly (Wi-Fi drops, the device sleeps). If nothing is configured you get a **Set up connection** prompt. Settings always stays reachable.
 - **Confirmations.** Deleting or resetting anything (dashboards, layouts, widgets, schedules, pop-ups, rooms, calendar events, apps, people, photos) asks first.
 - **Loading spinners** on tiles, camera feeds and panel popups while they load, and on any light, lock, cover or scene while Home Assistant confirms a command.
+- **Doors & gates from relays.** Settings → Doors & gates turns a garage opener, gate or door strike wired to a Z-Wave or Zigbee relay into one garage door. Pick how it's driven (one button that opens and closes, separate open and close relays with an optional stop, or a relay held on while open), the relay(s), and the contact or tilt sensor that says where it is (plus an optional fully-open sensor for Opening / Closing). It's saved to Home Assistant as a template cover helper (needs an administrator token), so it works in every widget, on the Security tab, in garage automation, Home Assistant automations and voice assistants. With one relay, Open only presses when the sensor says closed and Close only when it says open, so a press can't send the door the wrong way.
+- **Close the garage when armed.** Security → When armed → "Close the garage when armed" saves a Home Assistant automation that closes the chosen garage doors and gates when the security mode switches to the modes you pick (Away and Night by default). Doors already closed are left alone.
 - **Garage automation by GPS (phone app).** Settings → Garage automation opens your garage when you arrive home and closes it when you leave, even with the app closed. Choose which garage doors it controls (nothing happens until you pick at least one), use Home Assistant's home zone or your current spot as home, and choose the trigger distance. For safety, arriving only opens the door if the phone saw you leave and you were gone a minimum time (2–30 min), and it only opens a closed door or closes an open one. Recent arrivals and departures are listed with what happened. Needs location set to "Allow all the time".
 - **Calendar tab.** A month view with a colored dot per person, an agenda for the selected day and the two weeks after it, and filter chips to show or hide each calendar. Add events (title, calendar, all-day or timed with touch steppers, location, notes) and delete them; changes go to Google through Home Assistant. Multiple people's Google calendars sync through Home Assistant's Google Calendar integration: add it once per person, then name and color each calendar in Settings → Calendars.
 - **Screensaver.** The interface fades away so only your background (shaded), the clock, weather and door status remain. Chips show every lock and garage/door/gate cover, with anything unlocked or open listed first in red.
@@ -109,7 +111,17 @@ npx eas-cli@latest login
 npm run build:apk     # EAS "preview" profile → a standalone APK
 ```
 
-Open the link EAS prints on each device and install the APK (allow "install unknown apps" for your browser). The same APK works on both. Pushing a tag like `v0.1.0` also triggers this build from GitHub Actions once you add an `EXPO_TOKEN` secret.
+Open the link EAS prints on each device and install the APK (allow "install unknown apps" for your browser). The same APK works on both.
+
+### Shipping an update
+
+On GitHub: **Actions → Release Android app → Run workflow**, pick **patch**, **minor** or **major** (or type an exact version), and run it. It needs an `EXPO_TOKEN` repository secret (make one at https://expo.dev/settings/access-tokens).
+
+The workflow runs typecheck, lint and tests, raises the version in `app.json` and `package.json`, commits it to `main` with a `vX.Y.Z` tag, builds the APK on EAS, waits for it and publishes it as a GitHub release with notes from the merged PRs. EAS raises the Android version code on every build, so the new APK installs over the old one and settings stay. Locally, `node scripts/bump-version.mjs patch` does just the version bump.
+
+Installed apps check the latest release on launch, every 6 hours and when they come back to the front. When there is a newer version, a glass banner offers **Update** (downloads the APK in the browser, then Android installs it) or **Later** (hidden until the next version). **Settings → About → Updates** always shows the status, the release notes and a **Check for updates** button. Apps installed before this feature need one manual install of the new APK.
+
+The web build (`npm run build:web`) writes `dist/version.json` with a build id. A running web app polls it and offers **Reload** when a new build is deployed.
 
 ### Connect Home Assistant
 

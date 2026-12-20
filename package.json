@@ -75,10 +75,10 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "jest",
-    "build:web": "expo export -p web",
-    "build:apk": "npx eas-cli@latest build -p android --profile preview",
     "test:coverage": "jest --coverage",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "build:web": "node scripts/build-web.mjs",
+    "build:apk": "npx eas-cli@latest build -p android --profile preview"
   },
   "private": true
 }

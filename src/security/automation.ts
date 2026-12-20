@@ -25,6 +25,7 @@ export const HELPER_ENTITY = 'input_select.glass_house_security';
 export const CAMERA_AUTOMATION_ID = 'glass_house_camera_alerts';
 export const PRESENCE_AUTOMATION_ID = 'glass_house_presence';
 export const LOCK_AUTOMATION_ID = 'glass_house_lock_on_arm';
+export const CLOSE_AUTOMATION_ID = 'glass_house_close_on_arm';
 
 export type SwitchKind = 'record' | 'push';
 
@@ -50,6 +51,11 @@ export interface SecurityPrefs {
   lockOnArm: boolean;
   /** the locks to lock; null = every lock */
   locks: string[] | null;
+  /** close garage doors and gates that are open when the mode becomes one of `closeModes` */
+  closeOnArm?: boolean;
+  closeModes?: SecurityMode[];
+  /** the doors to close; null = every garage door and gate */
+  closeDoors?: string[] | null;
 }
 
 export const DEFAULT_SECURITY: SecurityPrefs = {
@@ -63,7 +69,12 @@ export const DEFAULT_SECURITY: SecurityPrefs = {
   leaveDelay: 5,
   lockOnArm: false,
   locks: null,
+  closeOnArm: false,
+  closeModes: ['armed_away', 'armed_night'],
+  closeDoors: null,
 };
+
+export const DEFAULT_CLOSE_MODES: SecurityMode[] = ['armed_away', 'armed_night'];
 
 export interface ReolinkSwitch {
   entityId: string;
@@ -185,6 +196,40 @@ export function lockAutomation(prefs: SecurityPrefs, modeEntity: string, locks: 
     triggers: [{ trigger: 'state', entity_id: [modeEntity], to }],
     conditions: [],
     actions: [{ action: 'lock.lock', target: { entity_id: locks } }],
+  };
+}
+
+export function selectedDoors(prefs: SecurityPrefs, all: string[]): string[] {
+  const chosen = prefs.closeDoors ?? null;
+  return chosen === null ? all : chosen.filter((d) => all.includes(d));
+}
+
+/**
+ * Switching to Away or Night (or whichever modes were chosen) closes the chosen garage doors and
+ * gates, but only the ones that aren't already closed — a one-button opener pressed while closed
+ * would open it. Null when off or nothing to close.
+ */
+export function closeAutomation(prefs: SecurityPrefs, modeEntity: string, doors: string[]): Record<string, unknown> | null {
+  const modes = (prefs.closeModes ?? DEFAULT_CLOSE_MODES).filter((m) => m !== 'disarmed');
+  if (!prefs.closeOnArm || !doors.length || !modeEntity || !modes.length) return null;
+  return {
+    id: CLOSE_AUTOMATION_ID,
+    alias: 'Haus Marks: close garage doors when armed',
+    description: 'Made in Haus Marks. Closes garage doors and gates that are open when the security mode changes. Edit it from the app.',
+    mode: 'single',
+    triggers: [{ trigger: 'state', entity_id: [modeEntity], to: modes }],
+    conditions: [],
+    actions: [
+      {
+        repeat: {
+          for_each: doors,
+          sequence: [
+            { condition: 'template', value_template: "{{ states(repeat.item) not in ['closed', 'closing', 'unavailable', 'unknown'] }}" },
+            { action: 'cover.close_cover', target: { entity_id: '{{ repeat.item }}' } },
+          ],
+        },
+      },
+    ],
   };
 }
 

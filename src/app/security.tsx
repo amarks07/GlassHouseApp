@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { TextInput, View } from 'react-native';
 
@@ -175,21 +176,27 @@ export default function SecurityScreen() {
           </Enter>
         </>
       )}
-      {covers.length > 0 && (
-        <>
-          <SectionTitle>Garage & gates</SectionTitle>
-          <Enter index={2}>
-          <Glass style={{ paddingHorizontal: 16 }}>
-            {covers.map((c, i) => (
-              <View key={c.entity_id}>
-                {i > 0 && <Divider />}
-                <CoverRow entity={c} />
-              </View>
-            ))}
-          </Glass>
-          </Enter>
-        </>
-      )}
+      <SectionTitle>Garage & gates</SectionTitle>
+      <Enter index={2}>
+      <Glass style={{ paddingHorizontal: 16, paddingBottom: 12 }}>
+        {covers.map((c, i) => (
+          <View key={c.entity_id}>
+            {i > 0 && <Divider />}
+            <CoverRow entity={c} />
+          </View>
+        ))}
+        {covers.length === 0 && (
+          <T v="caption" style={{ paddingTop: 14 }}>No garage doors or gates yet. If yours runs on a relay, add it from the relay and its sensor.</T>
+        )}
+        <Button
+          label="Add a door from relays"
+          icon="plus"
+          accessibilityHint="Opens Settings, Doors and gates"
+          style={{ marginTop: 12, alignSelf: 'flex-start' }}
+          onPress={() => router.navigate('/settings?section=doors' as never)}
+        />
+      </Glass>
+      </Enter>
     </>
   );
 

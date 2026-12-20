@@ -26,7 +26,7 @@ function needsAttention(e: HassEntity) {
 function stateText(e: HassEntity, pending: boolean) {
   const d = domainOf(e.entity_id);
   if (d === 'lock') return `${lockLabel(e.state, pending)}${e.state === 'unlocked' ? ` · ${relativeTime(e.last_changed)}` : ''}`;
-  if (d === 'cover') return { closed: 'Closed', open: 'Open', opening: 'Opening…', closing: 'Closing…' }[e.state] ?? e.state;
+  if (d === 'cover') return { closed: 'Closed', open: 'Open', opening: 'Opening…', closing: 'Closing…', unknown: 'Position unknown', unavailable: 'Offline' }[e.state] ?? e.state;
   if (d === 'scene' || d === 'script' || d === 'button' || d === 'input_button') return d === 'scene' ? 'Scene' : 'Run';
   return e.state === 'on' ? 'On' : e.state === 'off' ? 'Off' : e.state;
 }
