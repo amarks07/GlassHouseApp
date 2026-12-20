@@ -1,0 +1,38 @@
+/// <reference types="jest" />
+/**
+ * Crawl helpers: press every control on a screen and, for each one that opens something
+ * (a sheet, a settings page, a dialog), every new control inside it too, then back out.
+ */
+import { screen } from '@testing-library/react-native';
+
+import { controls, go, pressBack, pressTarget, renderApp, wakeUp, type Size } from './app';
+
+export const HREF: Record<string, string> = { Home: '/', Rooms: '/rooms', Cameras: '/cameras', Calendar: '/calendar', Security: '/security', Apps: '/apps', Settings: '/settings' };
+const SKIP = /^(Close|Swipe down to close)$/;
+type Target = ReturnType<typeof controls>[number];
+const key = (t: Target) => `${t.role}|${t.name}|${t.index}`;
+
+export async function crawl(size: Size, tab: string, opts: { only?: RegExp } = {}) {
+  await renderApp({ size });
+  await go(HREF[tab]);
+  const top = controls().filter((t) => !SKIP.test(t.name));
+  const topKeys = new Set(top.map(key));
+  const atTop = () => !!screen.queryByRole('tab', { name: tab, selected: true }) && controls().filter((c) => topKeys.has(key(c))).length >= topKeys.size * 0.8;
+  const home = async () => {
+    for (let i = 0; i < 4 && !atTop(); i++) await pressBack();
+    if (!screen.queryByRole('tab', { name: tab })) await wakeUp();
+    if (!atTop()) await go(HREF[tab]);
+  };
+  for (const t of top) {
+    if (opts.only && !opts.only.test(t.name)) continue;
+    await home();
+    if (!(await pressTarget(t))) continue;
+    const inner = controls().filter((c) => !SKIP.test(c.name) && !topKeys.has(key(c)));
+    for (const c of inner) {
+      await home();
+      if (!(await pressTarget(t))) break;
+      await pressTarget(c);
+    }
+  }
+  await home();
+}
