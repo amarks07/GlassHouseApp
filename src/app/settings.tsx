@@ -23,6 +23,7 @@ import { ClimateSection } from '@/settings/ClimateSection';
 import { RemoteAddressField } from '@/presence/PhonePresenceRows';
 import { worksAway } from '@/presence/presence';
 import { RecordingsSection } from '@/settings/RecordingsSection';
+import { RelayDoorsSection } from '@/settings/RelayDoorsSection';
 import { SlideshowSection } from '@/settings/SlideshowSection';
 import { AerialSection } from '@/settings/AerialSection';
 import { AppsSection } from '@/settings/AppsSection';
@@ -47,7 +48,7 @@ import { useSettings, type Orientation } from '@/state/settings';
 import { usePalette } from '@/state/theme';
 import { backgroundPresets, colors, type GlassStyle, type ThemeMode } from '@/theme';
 
-type SectionId = 'recordings' | 'ha' | 'apps' | 'alerts' | 'people' | 'climate' | 'garage' | 'calendar' | 'display' | 'touch' | 'dashboards' | 'about';
+type SectionId = 'recordings' | 'ha' | 'apps' | 'alerts' | 'people' | 'climate' | 'doors' | 'garage' | 'calendar' | 'display' | 'touch' | 'dashboards' | 'about';
 
 /** old section links (before Tabs joined Apps and Appearance joined Display) */
 const SECTION_ALIASES: Record<string, SectionId> = { tabs: 'apps', appearance: 'display' };
@@ -58,7 +59,8 @@ const SECTIONS: { id: SectionId; label: string; icon: IconName; hint: string }[]
   { id: 'alerts', label: 'Pop-ups & chimes', icon: 'bell', hint: 'Doorbell camera, appliance alerts, welcome chime' },
   { id: 'people', label: 'People & themes', icon: 'users', hint: 'A different look for whoever walks up' },
   { id: 'climate', label: 'Thermostats', icon: 'thermo', hint: 'Schedules and which options each thermostat offers' },
-  { id: 'garage', label: 'Garage automation', icon: 'garage', hint: 'Open and close by location' },
+  { id: 'doors', label: 'Doors & gates', icon: 'garage', hint: 'Garage doors and gates run by relays and sensors' },
+  { id: 'garage', label: 'Garage automation', icon: 'pin', hint: 'Open and close by location' },
   { id: 'calendar', label: 'Calendars', icon: 'calendar', hint: 'Names, colors and who is who' },
   { id: 'recordings', label: 'Recordings', icon: 'film', hint: 'Camera recordings, saving and deleting' },
   { id: 'display', label: 'Display & app', icon: 'image', hint: 'Background, glass, fullscreen, screensaver' },
@@ -824,6 +826,7 @@ const CONTENT: Record<SectionId, () => ReactNode> = {
   alerts: AlertsSection,
   people: PeopleSection,
   climate: ClimateSection,
+  doors: RelayDoorsSection,
   garage: GarageSection,
   calendar: CalendarSection,
   display: DisplaySection,
