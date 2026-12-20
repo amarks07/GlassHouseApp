@@ -1,6 +1,5 @@
-// Run with: npm test  (Node ≥ 22.18 strips TypeScript types natively)
+// Run with: npm test
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
 
 import { addItem, collides, compact, findFreeSpot, moveItem, reflow, removeItem, resizeItem, rows, scaleLayout, scaleSize } from '../src/layout/engine.ts';
 

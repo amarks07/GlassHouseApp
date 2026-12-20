@@ -1,4 +1,3 @@
-import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { worksAway, clampRadius, displayName, distanceM, helperName, isGlassHousePhone, remoteProblem, urlsFor } from '../src/presence/presence.ts';
 

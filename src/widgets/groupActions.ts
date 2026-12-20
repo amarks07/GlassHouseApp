@@ -112,3 +112,25 @@ export function buttonCommand(b: ButtonLike, state: string | undefined): Service
       return { domain: 'homeassistant', service: 'toggle', data: target };
   }
 }
+
+const channel = (c: number) => {
+  const s = c / 255;
+  return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+};
+
+/** WCAG relative luminance of a #rgb / #rrggbb colour (0 = black, 1 = white). */
+export function luminance(hex: string): number {
+  let h = hex.replace('#', '');
+  if (h.length === 3) h = h.replace(/./g, (c) => c + c);
+  const n = parseInt(h.slice(0, 6), 16);
+  if (Number.isNaN(n)) return 0;
+  return 0.2126 * channel((n >> 16) & 255) + 0.7152 * channel((n >> 8) & 255) + 0.0722 * channel(n & 255);
+}
+
+/** White or near-black text, whichever reads better on a custom button colour (WCAG contrast). */
+export function textOn(hex: string): string {
+  const l = luminance(hex);
+  const onWhite = 1.05 / (l + 0.05);
+  const onDark = (l + 0.05) / (luminance('#1c1c1e') + 0.05);
+  return onWhite >= onDark ? '#fff' : '#1c1c1e';
+}

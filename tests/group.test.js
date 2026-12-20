@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
 
 import { buttonCommand, buttonIsOn, needsHold, parseServiceData } from '../src/widgets/groupActions.ts';
 

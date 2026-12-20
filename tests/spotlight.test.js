@@ -1,4 +1,3 @@
-import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cameraStem, findSpotlight, isSpotlight } from '../src/camera/spotlight.ts';
 

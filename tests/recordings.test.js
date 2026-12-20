@@ -1,6 +1,7 @@
-import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { absoluteUrl, cameraKey, clipLength, dayLabel, matchCameraNode, parseClips, parseDays, pickResolution, triggerFolders } from '../src/recordings/reolink.ts';
+
+import { cameraFolder, clipWhen, filePath, forCamera, keptPath, sortClips, splitMediaId, toFileClip } from '../src/recordings/folder.ts';
 
 const n = (title, id) => ({ title, media_content_id: `media-source://reolink/${id}` });
 
@@ -43,8 +44,6 @@ test('labels and urls', () => {
   assert.equal(absoluteUrl('/api/reolink/video/x?authSig=1', 'http://192.168.8.228/'), 'http://192.168.8.228/api/reolink/video/x?authSig=1');
   assert.equal(absoluteUrl('https://x.y/v.mp4', 'http://h'), 'https://x.y/v.mp4');
 });
-
-import { cameraFolder, clipWhen, filePath, forCamera, keptPath, sortClips, splitMediaId, toFileClip } from '../src/recordings/folder.ts';
 
 test('when a file was recorded, from its name or folders', () => {
   assert.deepEqual(clipWhen('Reolink/Front Door/Front Door_00_20261214150451.mp4'), { date: '2026-12-14', start: '15:04:51' });

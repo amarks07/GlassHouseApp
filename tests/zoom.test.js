@@ -1,4 +1,3 @@
-import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bound, doubleTap, NO_ZOOM, pan, pinch } from '../src/components/zoom.ts';
 

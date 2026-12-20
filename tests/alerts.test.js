@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
 
 import { changedFraction, inQuietHours, ruleFires, toGray } from '../src/alerts/rules.ts';
 

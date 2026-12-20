@@ -1,4 +1,3 @@
-import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { isPushToken, jinjaString, routeFor, pushAction, pushDeviceName, pushDevices, pushHelperName, PUSH_YAML } from '../src/push/push.ts';
 

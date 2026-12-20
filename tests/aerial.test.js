@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
 
 import { aerialUrlForPlatform, needsRefresh, parseAerialEntries, untarFile, decodeUtf8 } from '../src/aerial/feed.ts';
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
 
-import { automationId, describeAction, describeDays, nextRun, parseTime, toAutomation } from '../src/automation/schedules.ts';
+import { automationId, dailyPlan, dayProfile, describeAction, describeDays, nextRun, parseTime, toAutomation , nightPlanFrom, nightSchedules, toAutomation as toAuto2, DEFAULT_NIGHT } from '../src/automation/schedules.ts';
+
 
 test('days and times', () => {
   assert.equal(describeDays([]), 'Every day');
@@ -48,7 +48,7 @@ test('next run', () => {
 });
 
 test('day profile carries the night over and splits the day', async () => {
-  const { dayProfile, dailyPlan } = await import('../src/automation/schedules.ts');
+
   const plan = dailyPlan({ entityId: 'climate.t', mode: 'heat', comfort: 70, days: [1, 2, 3, 4, 5], idFor: (i) => `p${i}` });
   assert.deepEqual(plan.map((s) => [s.name, s.time, s.climate.temperature]), [
     ['Wake', '06:30', 70],
@@ -70,8 +70,6 @@ test('day profile carries the night over and splits the day', async () => {
   const cool = dailyPlan({ entityId: 'c', mode: 'cool', comfort: 74, days: [], idFor: String });
   assert.deepEqual(cool.map((s) => s.climate.temperature), [74, 80, 74, 77]);
 });
-
-import { nightPlanFrom, nightSchedules, toAutomation as toAuto2, DEFAULT_NIGHT } from '../src/automation/schedules.ts';
 test('night plan: bedtime arms Night unless Away, wake-up only undoes Night, next-day wrap', () => {
   const [a, b] = nightSchedules('alarm_control_panel.home', { ...DEFAULT_NIGHT, enabled: true, days: [0, 1, 2, 3, 4], start: '22:30', end: '06:30' });
   assert.deepEqual(a.days, [0, 1, 2, 3, 4]);

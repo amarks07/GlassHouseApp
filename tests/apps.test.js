@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
 
 import { entityAllowed, parseManifest, serviceAllowed } from '../src/apps/manifest.ts';
 

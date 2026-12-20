@@ -1,4 +1,3 @@
-import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_SECURITY } from '../src/security/automation.ts';
 import { DEFAULT_DETECTIONS, detectAutomationId, detectionAutomation, findDetectionCameras, notifyTargets, targetName } from '../src/security/detections.ts';

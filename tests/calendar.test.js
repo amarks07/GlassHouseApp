@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
 
 import { dayKey, eventDayKeys, eventsByDay, fromHaEvent, monthGrid, nextQuarterHour, toLocalIso } from '../src/calendar/dates.ts';
 
