@@ -30,6 +30,8 @@ export function GarageSection() {
   const { isPhone } = useLayoutMetrics();
   const g = useGarageAutomation();
   const live = status === 'connected';
+  // Home Assistant names the automation's entity from its alias; find it by the id we gave it
+  const automation = g.id ? Object.values(entities).find((e) => e.entity_id.startsWith('automation.') && e.attributes.id === g.id) : undefined;
 
   const covers = Object.values(entities).filter(
     (e) => e.entity_id.startsWith('cover.') && ['garage', 'gate', 'door', undefined].includes(e.attributes.device_class as string | undefined),
@@ -42,7 +44,7 @@ export function GarageSection() {
 
   const synced = g.synced;
   const saving = live && !!g.config && synced?.sig !== g.sig && !synced?.error;
-  const lastRan = g.entity?.attributes.last_triggered as string | null | undefined;
+  const lastRan = automation?.attributes.last_triggered as string | null | undefined;
   const status_: { tone: 'ok' | 'warn' | 'bad'; text: string } = !live
     ? { tone: 'warn', text: 'Connect to Home Assistant to save this' }
     : !g.person
@@ -55,7 +57,7 @@ export function GarageSection() {
             ? { tone: 'bad', text: `Couldn't save to Home Assistant: ${synced.error}` }
             : saving
               ? { tone: 'warn', text: 'Saving to Home Assistant…' }
-              : g.entity?.state === 'off'
+              : automation?.state === 'off'
                 ? { tone: 'warn', text: 'Turned off in Home Assistant. Turn it back on there under Automations.' }
                 : { tone: 'ok', text: `Running in Home Assistant, even with Haus Marks closed${lastRan ? ` · last ran ${relativeTime(lastRan)}` : ''}` };
   const dot = status_.tone === 'ok' ? colors.green : status_.tone === 'bad' ? colors.red : colors.orange;

@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 
-import { useAllEntities, useHass } from '@/ha/HomeAssistantProvider';
+import { useEntity, useHass } from '@/ha/HomeAssistantProvider';
 import { useSettings } from '@/state/settings';
 import { garageAutomation, garagePerson, type GarageAutoPrefs } from './garageAuto';
 
-/** The garage settings on this device, and the Home Assistant automation they make. */
+/**
+ * The garage settings on this device, and the Home Assistant automation they make. Mounted at
+ * the root, so it subscribes only to the one person it watches (not every entity).
+ */
 export function useGarageAutomation() {
   const { settings } = useSettings();
-  const entities = useAllEntities();
   const person = garagePerson(settings.garageAutoPerson, settings.phonePresence?.enabled ? settings.phonePresence.entityId : null);
   const prefs: GarageAutoPrefs = {
     enabled: settings.garageAutoEnabled,
@@ -17,13 +19,12 @@ export function useGarageAutomation() {
     close: settings.garageAutoClose,
     minAway: settings.garageAutoMinAway,
   };
-  const personName = person ? String(entities[person]?.attributes.friendly_name ?? person.split('.')[1]) : '';
+  const personEntity = useEntity(person ?? undefined);
+  const personName = person ? String(personEntity?.attributes.friendly_name ?? person.split('.')[1]) : '';
   const config = garageAutomation(prefs, personName);
   const sig = JSON.stringify(config);
   const id = config ? String(config.id) : null;
-  // Home Assistant names the automation's entity from its alias; find it by the id we gave it
-  const entity = useMemo(() => (id ? Object.values(entities).find((e) => e.entity_id.startsWith('automation.') && e.attributes.id === id) : undefined), [entities, id]);
-  return { prefs, person, personName, config, sig, id, entity, synced: settings.garageAutoSynced };
+  return { prefs, person, personName, config, sig, id, synced: settings.garageAutoSynced };
 }
 
 /**
