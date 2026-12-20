@@ -30,7 +30,9 @@ export async function crawl(size: Size, tab: string, opts: { only?: RegExp; part
     await home();
     if (!(await pressTarget(t))) continue;
     await fillInputs();
-    const inner = controls().filter((c) => !SKIP.test(c.name) && !topKeys.has(key(c)));
+    // identical buttons (one Move per room) run the same code, so press each name once
+    const seen = new Set<string>();
+    const inner = controls().filter((c) => !SKIP.test(c.name) && !topKeys.has(key(c)) && !seen.has(c.name) && !!seen.add(c.name));
     for (const c of inner) {
       await home();
       if (!(await pressTarget(t))) break;
