@@ -4,7 +4,7 @@ import { Spinner, T, useHaptic } from '@/components/controls';
 import { Icon, type IconName } from '@/components/Icon';
 import { colors } from '@/theme';
 
-/** A round-cornered control floating on the camera video (spotlight, sound, talk). */
+/** A round-cornered control in the bar under the camera video (spotlight, sound, talk). */
 function VideoControl({
   icon,
   label,
@@ -23,7 +23,7 @@ function VideoControl({
   hint?: string;
 }) {
   const haptic = useHaptic();
-  const bg = danger ? '#e5484d' : on ? colors.warm : 'rgba(20,22,28,0.62)';
+  const bg = danger ? '#e5484d' : on ? colors.warm : 'rgba(255,255,255,0.1)';
   const fg = on && !danger ? colors.warmIcon : '#fff';
   return (
     <Pressable
@@ -68,8 +68,9 @@ export type TalkControls = {
 };
 
 /**
- * The controls along the bottom of the live view: spotlight on/off, the camera's sound,
- * and talking through the camera (push Talk, then Mute / End while connected).
+ * The controls in a bar under the live view (never on the video): spotlight on/off, the
+ * camera's sound, and talking through the camera (push Talk, then Mute / End while
+ * connected), with any note about what the camera can't do above them.
  */
 export function CameraControls({
   spotlight,
@@ -79,6 +80,7 @@ export function CameraControls({
   talkSetup,
   notice,
   stream,
+  compact,
 }: {
   spotlight: { on: boolean; unavailable: boolean; toggle: () => void } | null;
   siren: { on: boolean; unavailable: boolean; toggle: () => void } | null;
@@ -90,19 +92,28 @@ export function CameraControls({
   notice?: string | null;
   /** a stream Home Assistant has but keeps off */
   stream?: { busy: boolean; enable: () => void } | null;
+  /** full-screen video on a sideways phone: the note beside the controls, not above them */
+  compact?: boolean;
 }) {
   const talking = talk.phase === 'connecting' || talk.phase === 'talking';
   const message = talk.error ?? notice;
+  const anyControl = !!(spotlight || siren || stream || sound || talk.available || talkSetup || talking);
+  if (!message && !anyControl) return null;
   return (
-    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 14, alignItems: 'center', gap: 10, paddingHorizontal: 12 }}>
+    <View
+      style={
+        compact
+          ? { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 8 }
+          : { alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 12 }
+      }>
       {message ? (
-        <View style={{ maxWidth: 520, backgroundColor: 'rgba(20,22,28,0.82)', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10 }}>
+        <View accessibilityLiveRegion="polite" style={{ maxWidth: 560, flexShrink: 1, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10 }}>
           <T v="caption" media style={{ textAlign: 'center' }}>
             {message}
           </T>
         </View>
       ) : null}
-      <View pointerEvents="box-none" style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10 }}>
         {spotlight ? (
           <VideoControl
             icon={spotlight.on ? 'flashlight' : 'flashlightOff'}
