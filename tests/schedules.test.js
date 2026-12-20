@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-import { automationId, dailyPlan, dayProfile, describeAction, describeDays, nextRun, parseTime, toAutomation , nightPlanFrom, nightSchedules, toAutomation as toAuto2, DEFAULT_NIGHT, groupKey, canSchedulePower } from '../src/automation/schedules.ts';
+import { automationId, dailyPlan, dayProfile, describeAction, describeDays, nextRun, parseTime, toAutomation , nightPlanFrom, nightSchedules, toAutomation as toAuto2, DEFAULT_NIGHT, groupKey, canSchedulePower, scheduleFromAutomation } from '../src/automation/schedules.ts';
 
 
 test('days and times', () => {
@@ -109,4 +109,22 @@ test('room-wide power schedule targets every light', () => {
   const mixed = toAutomation({ id: 'm', kind: 'power', entityId: 'x', targets: ['light.a', 'switch.b'], enabled: true, time: '23:00', days: [], power: { on: true } });
   assert.equal(mixed.actions[0].action, 'homeassistant.turn_on');
   assert.ok(canSchedulePower('switch.b') && canSchedulePower('light.a') && !canSchedulePower('sensor.t'));
+});
+
+test('schedules round-trip through Home Assistant so every device sees them', () => {
+  const s = { id: 'abc', kind: 'power', entityId: 'switch.porch_plug', enabled: true, time: '19:00', days: [1, 2], power: { on: true }, device: 'Porch plug' };
+  const cfg = toAutomation(s);
+  assert.deepEqual(cfg.variables.haus_marks_schedule.enabled, undefined);
+  assert.equal(cfg.triggers[0].enabled, undefined);
+  assert.deepEqual(scheduleFromAutomation(cfg, 'on'), s);
+  // someone turned the automation off in Home Assistant
+  assert.equal(scheduleFromAutomation(cfg, 'off').enabled, false);
+  // turned off in the app: kept in HA with its trigger disabled
+  const off = toAutomation({ ...s, enabled: false });
+  assert.equal(off.triggers[0].enabled, false);
+  assert.equal(scheduleFromAutomation(off, 'on').enabled, false);
+  // not a schedule, or tampered with
+  assert.equal(scheduleFromAutomation({ id: 'glass_house_close_on_arm', triggers: [] }), null);
+  assert.equal(scheduleFromAutomation({ ...cfg, id: 'glass_house_other' }), null);
+  assert.equal(scheduleFromAutomation(null), null);
 });

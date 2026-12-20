@@ -8,6 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { Background } from '@/components/Background';
 import { playEntry } from '@/components/Enter';
+import { SharedSchedulesProvider } from '@/automation/SharedSchedules';
 import { ConfirmProvider } from '@/components/Confirm';
 import { BlurTargetContext, type BlurTargetRef } from '@/components/Glass';
 import { HomeAssistantProvider } from '@/ha/HomeAssistantProvider';
@@ -108,9 +109,11 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <SettingsProvider>
           <HomeAssistantProvider>
-            <DashboardsProvider>
-              <Root />
-            </DashboardsProvider>
+            <SharedSchedulesProvider>
+              <DashboardsProvider>
+                <Root />
+              </DashboardsProvider>
+            </SharedSchedulesProvider>
           </HomeAssistantProvider>
         </SettingsProvider>
       </SafeAreaProvider>

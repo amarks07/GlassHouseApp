@@ -208,7 +208,7 @@ export function ScheduleList({
         <Icon name="clock" size={14} color={p.textDim} />
         <T v="caption" style={{ flex: 1 }}>
           {sched.synced
-            ? 'Saved to Home Assistant as automations, so they run even when this screen is off. Needs an administrator token.'
+            ? 'Saved in Home Assistant as automations, so they run with this screen off and everyone using this Home Assistant sees and edits the same schedules. Needs an administrator token.'
             : 'Demo mode: schedules are kept in the app only. Connected to Home Assistant they are saved as automations.'}
         </T>
       </View>

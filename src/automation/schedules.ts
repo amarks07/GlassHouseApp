@@ -1,6 +1,8 @@
 /**
  * Schedules made in Haus Marks (alarm arming, thermostat changes, turning lights and plugs on/off) are saved to Home
- * Assistant as ordinary automations, so they run even when the tablet is asleep or off.
+ * Assistant as ordinary automations, so they run even when the tablet is asleep or off. Each
+ * automation carries the schedule itself (in `variables`), so every phone and tablet signed in
+ * to the same Home Assistant reads the same list back: Home Assistant is the shared copy.
  * Pure: building the automation config and describing a schedule. Tested in tests/schedules.test.mjs.
  */
 
@@ -148,14 +150,44 @@ export function toAutomation(s: Schedule, guard?: { awayOnlyWhenEmpty?: string }
       actions.push({ action: `${domains.length === 1 ? domains[0] : 'homeassistant'}.${service}`, target });
     }
   }
+  // what the app reads back on every device; `enabled` lives on the trigger instead
+  const { enabled: _enabled, ...stored } = s;
   return {
     id: automationId(s),
     alias: `Haus Marks: ${s.device ? `${s.device} · ` : ''}${s.name || describeAction(s)} at ${at.slice(0, 5)}`,
     description: `Made in Haus Marks (${describeDays(s.days)}). Edit it from the app so the two stay in sync.`,
     mode: 'single',
-    triggers: [{ trigger: 'time', at }],
+    triggers: [{ trigger: 'time', at, ...(s.enabled ? {} : { enabled: false }) }],
     conditions,
     actions,
+    variables: { [SCHEDULE_VAR]: stored },
+  };
+}
+
+/** Where an automation keeps its schedule (see toAutomation). */
+export const SCHEDULE_VAR = 'haus_marks_schedule';
+export const AUTOMATION_PREFIX = 'glass_house_';
+
+const KINDS: ScheduleKind[] = ['alarm', 'climate', 'power'];
+
+/**
+ * Read a schedule back from a Home Assistant automation config. Returns null for automations
+ * Haus Marks didn't make as a schedule (e.g. close-the-garage-when-armed). It's off when its
+ * trigger is disabled, or when someone turned the automation itself off in Home Assistant.
+ */
+export function scheduleFromAutomation(config: unknown, automationState?: string): Schedule | null {
+  if (!config || typeof config !== 'object') return null;
+  const c = config as { id?: unknown; variables?: Record<string, unknown>; triggers?: unknown; trigger?: unknown };
+  const raw = c.variables?.[SCHEDULE_VAR] as Partial<Schedule> | undefined;
+  if (!raw || typeof raw !== 'object') return null;
+  if (typeof raw.id !== 'string' || typeof raw.entityId !== 'string' || typeof raw.time !== 'string' || !KINDS.includes(raw.kind as ScheduleKind)) return null;
+  if (typeof c.id === 'string' && c.id !== automationId(raw as Schedule)) return null;
+  const triggers = (Array.isArray(c.triggers) ? c.triggers : Array.isArray(c.trigger) ? c.trigger : []) as { enabled?: boolean }[];
+  const triggerOn = triggers.length > 0 && triggers[0].enabled !== false;
+  return {
+    ...(raw as Schedule),
+    days: Array.isArray(raw.days) ? raw.days.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6) : [],
+    enabled: triggerOn && automationState !== 'off',
   };
 }
 
