@@ -137,3 +137,29 @@ export async function wakeUp() {
   await settle(600);
   return true;
 }
+
+/** A plausible value for a text box, from its label / placeholder. */
+export function sampleText(hint: string): string {
+  const h = hint.toLowerCase();
+  if (/json|manifest|data/.test(h)) return '{"brightness_pct": 50}';
+  if (/token|password|code|pin/.test(h)) return '1234';
+  if (/url|address|http|link|server|nas|feed|webdav/.test(h)) return 'http://nas.local/photos/';
+  if (/minute|second|delay|radius|number|temp|°|degrees|interval|volume|%/.test(h)) return '5';
+  if (/service/.test(h)) return 'light.turn_on';
+  if (/entity/.test(h)) return 'light.kitchen';
+  if (/time|start|end/.test(h)) return '07:30';
+  return 'Test';
+}
+
+/** Type into every text box on screen (then submit and leave it). */
+export async function fillInputs() {
+  const inputs = screen.container.queryAll((n) => n.type === 'TextInput');
+  for (const el of inputs) {
+    if (!el.props.onChangeText && !el.props.onSubmitEditing) continue;
+    if (el.props.editable === false) continue;
+    const hint = `${el.props.accessibilityLabel ?? ''} ${el.props.placeholder ?? ''}`;
+    await tap(el as never, 'changeText', sampleText(hint));
+    if (el.props.onSubmitEditing) await tap(el as never, 'submitEditing', { nativeEvent: { text: sampleText(hint) } });
+    if (el.props.onBlur) await tap(el as never, 'blur');
+  }
+}

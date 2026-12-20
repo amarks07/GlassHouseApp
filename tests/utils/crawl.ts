@@ -5,7 +5,7 @@
  */
 import { screen } from '@testing-library/react-native';
 
-import { controls, go, pressBack, pressTarget, renderApp, wakeUp, type Size } from './app';
+import { controls, fillInputs, go, pressBack, pressTarget, renderApp, wakeUp, type Size } from './app';
 
 export const HREF: Record<string, string> = { Home: '/', Rooms: '/rooms', Cameras: '/cameras', Calendar: '/calendar', Security: '/security', Apps: '/apps', Settings: '/settings' };
 const SKIP = /^(Close|Swipe down to close)$/;
@@ -29,11 +29,13 @@ export async function crawl(size: Size, tab: string, opts: { only?: RegExp; part
     if (opts.part && i % opts.part[1] !== opts.part[0]) continue;
     await home();
     if (!(await pressTarget(t))) continue;
+    await fillInputs();
     const inner = controls().filter((c) => !SKIP.test(c.name) && !topKeys.has(key(c)));
     for (const c of inner) {
       await home();
       if (!(await pressTarget(t))) break;
       await pressTarget(c);
+      await fillInputs();
     }
   }
   await home();
