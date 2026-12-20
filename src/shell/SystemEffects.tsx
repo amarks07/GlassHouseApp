@@ -5,7 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 
-import { pickFence, syncGarageGeofence } from '@/automation/garage';
+import { stopLegacyGarageGeofence } from '@/automation/garage';
 import { flushPendingPresence, syncPresenceGeofence } from '@/presence/task';
 import { useLayoutMetrics } from '@/layout/useLayoutMetrics';
 import { cameraOpenStore } from '@/sheets/context';
@@ -43,12 +43,10 @@ export function SystemEffects() {
     // leaving the camera: snap back to portrait right away
   }, [loaded, settings.orientation, isPhone, cameraOpen]);
 
-  // Keep the OS garage geofence in step with settings (no-op on web). Keyed on
-  // just the fields it uses so unrelated setting changes don't re-register it.
-  const fence = JSON.stringify(pickFence(settings));
+  // The garage now runs as a Home Assistant automation: stop the old on-phone geofence
   useEffect(() => {
-    if (loaded) syncGarageGeofence(JSON.parse(fence));
-  }, [loaded, fence]);
+    if (loaded) stopLegacyGarageGeofence();
+  }, [loaded]);
 
   // Same for this phone's home / away geofence; and send a report that couldn't get through
   const presenceFence = JSON.stringify({ phonePresence: settings.phonePresence });

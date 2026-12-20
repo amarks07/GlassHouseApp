@@ -125,12 +125,14 @@ export interface Settings {
   haptics: boolean;
   swipeDashboards: boolean;
   largeTouchTargets: boolean;
-  // Garage geofence (phone app)
+  // Garage by location: saved to Home Assistant as an automation (src/automation/garageAuto.ts)
   garageAutoEnabled: boolean;
-  /** the garage doors the geofence controls — chosen by the user, never assumed */
+  /** the garage doors it controls — chosen by the user, never assumed */
   garageAutoEntities: string[];
-  garageAutoHome: { latitude: number; longitude: number } | null;
-  garageAutoRadius: number; // meters
+  /** whose comings and goings (person / tracker / Haus Marks phone); null = this phone's own entity */
+  garageAutoPerson: string | null;
+  /** what was last saved to Home Assistant from this device */
+  garageAutoSynced?: { id: string | null; sig: string; error?: string };
   garageAutoOpen: boolean;
   garageAutoClose: boolean;
   garageAutoMinAway: number; // minutes away before arriving opens the door
@@ -235,8 +237,7 @@ export const defaultSettings: Settings = {
   largeTouchTargets: false,
   garageAutoEnabled: false,
   garageAutoEntities: [],
-  garageAutoHome: null,
-  garageAutoRadius: 150,
+  garageAutoPerson: null,
   garageAutoOpen: true,
   garageAutoClose: true,
   garageAutoMinAway: 5,
