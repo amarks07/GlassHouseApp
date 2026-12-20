@@ -2,7 +2,8 @@
   "expo": {
     "name": "Haus Marks",
     "slug": "glass-house",
-    "version": "0.1.0",
+    "owner": "amarks07",
+    "version": "2.1.0",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": [
