@@ -9,6 +9,7 @@ import { DEFAULT_DETECTIONS, type DetectionPrefs } from '@/security/detections';
 import type { PersonProfile } from '@/people/match';
 import type { ClimatePrefs } from '@/widgets/climate';
 import type { InstalledApp } from '@/apps/manifest';
+import type { HaOAuth } from '@/ha/auth';
 import type { GlassStyle, ThemeMode } from '@/theme';
 import { DEFAULT_COLUMNS, MAX_COLUMNS, MIN_COLUMNS } from '@/layout/engine';
 import { demoHouseAvailable } from './flags';
@@ -68,13 +69,12 @@ export type Orientation = 'auto' | 'landscape' | 'portrait';
 export interface Settings {
   /** first-run setup finished (address entered or demo chosen) */
   onboarded: boolean;
-  /** the signed-in account this device's Home Assistant link belongs to (src/account) */
-  accountUserId: string | null;
-  /** the account keeps the access token, so the owner's other devices connect without it */
-  accountKeepToken: boolean;
   // Home Assistant
   haUrl: string;
+  /** a long-lived access token (the advanced way in); '' when signed in through Home Assistant */
   haToken: string;
+  /** signed in through Home Assistant's login page (src/ha/auth.ts); stays on this device */
+  haAuth: HaOAuth | null;
   /** address that works away from home (https, e.g. DuckDNS); used for phone presence */
   haRemoteUrl: string;
   /** this phone reports home / away to Home Assistant itself (Security → phone locations) */
@@ -193,8 +193,7 @@ export interface Settings {
 
 export const defaultSettings: Settings = {
   onboarded: false,
-  accountUserId: null,
-  accountKeepToken: true,
+  haAuth: null,
   haUrl: '',
   haToken: '',
   haRemoteUrl: '',
@@ -303,7 +302,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     loadJSON(KEY, deviceDefaults()).then((loadedSettings) => {
       let s = loadedSettings;
       // The demo house is gone from the app (test builds only): a device left in it starts setup.
-      if (s.demoMode && !demoHouseAvailable) s = { ...s, demoMode: false, onboarded: !!(s.haUrl && s.haToken) && s.onboarded };
+      if (s.demoMode && !demoHouseAvailable) s = { ...s, demoMode: false, onboarded: !!(s.haUrl && (s.haToken || s.haAuth)) && s.onboarded };
       // Installs from before phones had their own defaults saved fullscreen + keep awake on.
       // Turn those off once on phones; anything you change afterwards is kept.
       if ((s.defaultsVersion ?? 0) < DEFAULTS_VERSION) {

@@ -5,6 +5,7 @@
  * websocket). Leaving, the phone is usually off your Wi-Fi already, so it uses the
  * "away from home" address. A report that can't get through is kept and sent next time.
  */
+import { accessTokenFor } from '@/ha/auth';
 import { GeofencingEventType, type LocationRegion } from 'expo-location';
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
@@ -58,11 +59,13 @@ export async function reportPresence(state: typeof HOME | typeof AWAY, event: 'a
   const settings = await loadJSON<Settings>(SETTINGS_KEY, defaultSettings);
   const p = settings.phonePresence;
   const saved = await loadJSON(STATE_KEY, empty);
-  if (!p?.enabled || !p.entityId || settings.demoMode || !settings.haToken) return false;
+  if (!p?.enabled || !p.entityId || settings.demoMode || !(settings.haToken || settings.haAuth)) return false;
   const errors: string[] = [];
   for (const url of urlsFor(event, settings.haUrl, settings.haRemoteUrl ?? '')) {
     try {
-      await post(url, settings.haToken, '/api/services/input_select/select_option', { entity_id: p.entityId, option: state });
+      // a signed-in phone refreshes its access through the same address (away, that's the remote one)
+      const token = await accessTokenFor({ ...settings, haUrl: url });
+      await post(url, token, '/api/services/input_select/select_option', { entity_id: p.entityId, option: state });
       await saveJSON(STATE_KEY, { pending: null, log: [{ at: Date.now(), state, result: `Sent via ${url.replace(/^https?:\/\//, '')}`, ok: true }, ...saved.log].slice(0, LOG_LIMIT) });
       return true;
     } catch (e) {

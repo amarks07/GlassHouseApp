@@ -6,7 +6,7 @@ const globals = require('globals');
 module.exports = defineConfig([
   expoConfig,
   {
-    ignores: ['dist/*', '.expo/*', 'design/**', 'public/**', 'coverage/**', 'playwright-report/**', 'test-results/**'],
+    ignores: ['dist/*', '.expo/*', 'design/**', 'public/**', 'coverage/**', 'playwright-report/**', 'test-results/**', 'supabase/functions/**'],
   },
   {
     files: ['*.config.js', 'e2e/*.mjs'],

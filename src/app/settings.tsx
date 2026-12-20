@@ -26,10 +26,9 @@ import { RelayDoorsSection } from '@/settings/RelayDoorsSection';
 import { SlideshowSection } from '@/settings/SlideshowSection';
 import { AerialSection } from '@/settings/AerialSection';
 import { AppsSection } from '@/settings/AppsSection';
-import { AccountSection } from '@/settings/AccountSection';
 import { useAccount } from '@/account/AccountProvider';
 import { HaUserCard } from '@/shell/HaUserCard';
-import { accountsEnabled } from '@/account/supabase';
+import { tokenDaysLeft, tokenExpiryText, TOKEN_WARN_DAYS } from '@/ha/token';
 import {
   geofenceSupported,
   hasGeofencePermission,
@@ -39,8 +38,7 @@ import {
 } from '@/automation/garage';
 import { CALENDAR_COLORS, useCalendars } from '@/calendar/useCalendar';
 import { nameOf, relativeTime } from '@/ha/format';
-import { addressCandidates } from '@/ha/diagnose';
-import { findConnection, normalizeHaAddress, useAllEntities, useHass } from '@/ha/HomeAssistantProvider';
+import { findConnection, useAllEntities, useHass } from '@/ha/HomeAssistantProvider';
 import { BREAKPOINTS, MAX_COLUMNS, MIN_COLUMNS, type Breakpoint } from '@/layout/engine';
 import { breakpointLabel, useLayoutMetrics } from '@/layout/useLayoutMetrics';
 import { useInputStyle } from '@/sheets/EntityPicker';
@@ -52,14 +50,13 @@ import { usePalette } from '@/state/theme';
 import { backgroundPresets, colors, type GlassStyle, type ThemeMode } from '@/theme';
 import { checkForUpdate, currentVersion, installUpdate, openReleaseNotes, updatesSupported, useUpdateState } from '@/update/useUpdateCheck';
 
-type SectionId = 'account' | 'recordings' | 'ha' | 'apps' | 'alerts' | 'people' | 'climate' | 'doors' | 'garage' | 'calendar' | 'display' | 'touch' | 'dashboards' | 'about';
+type SectionId = 'recordings' | 'ha' | 'apps' | 'alerts' | 'people' | 'climate' | 'doors' | 'garage' | 'calendar' | 'display' | 'touch' | 'dashboards' | 'about';
 
 /** old section links (before Tabs joined Apps and Appearance joined Display) */
 const SECTION_ALIASES: Record<string, SectionId> = { tabs: 'apps', appearance: 'display' };
 
 const SECTIONS: { id: SectionId; label: string; icon: IconName; hint: string }[] = [
-  { id: 'account', label: 'Account', icon: 'account', hint: 'Sign-in, password and your saved Home Assistant' },
-  { id: 'ha', label: 'Home Assistant', icon: 'home', hint: 'Server and access token' },
+  { id: 'ha', label: 'Home Assistant', icon: 'home', hint: 'Who is signed in, sign out' },
   { id: 'apps', label: 'Apps & tabs', icon: 'puzzle', hint: 'Tabs, Home Assistant panels and apps, and their order' },
   { id: 'alerts', label: 'Pop-ups & chimes', icon: 'bell', hint: 'Doorbell camera, appliance alerts, welcome chime' },
   { id: 'people', label: 'People & themes', icon: 'users', hint: 'A different look for whoever walks up' },
@@ -83,24 +80,15 @@ function HomeAssistantSection() {
   const { status, error, reconnect, haUser } = useHass();
   const account = useAccount();
   const confirm = useConfirm();
-  const logOut = async () => {
-    const ok = await confirm({
-      title: 'Log out of Home Assistant?',
-      message: account.email
-        ? 'This device disconnects and your account forgets this server. You go back to setup to enter an address and access token.'
-        : 'This device disconnects and goes back to setup to enter an address and access token.',
-      confirmLabel: 'Log out',
-      icon: 'logOut',
-    });
-    if (ok) await account.disconnectHome();
-  };
   const p = usePalette();
   const inputStyle = useInputStyle();
-  const [url, setUrl] = useState(settings.haUrl);
-  const [token, setToken] = useState(settings.haToken);
+  const [token, setToken] = useState('');
   const [testing, setTesting] = useState(false);
   const [testError, setTestError] = useState<string | null>(null);
-  const normalized = normalizeHaAddress(url);
+  // decided once when the page opens (no Date.now() during render)
+  const [now] = useState(() => new Date());
+  const expiry = settings.haAuth ? null : tokenExpiryText(settings.haToken, now);
+  const daysLeft = settings.haAuth ? null : tokenDaysLeft(settings.haToken, now);
   const statusText = {
     demo: 'Demo mode (sample house)',
     unconfigured: 'Not set up',
@@ -110,16 +98,37 @@ function HomeAssistantSection() {
   }[status];
   const statusColor = { demo: colors.blue, unconfigured: p.textFaint, connecting: colors.orange, connected: colors.green, error: colors.red }[status];
 
-  const connect = async () => {
+  const signOut = async () => {
+    const ok = await confirm({
+      title: haUser ? `Sign out ${haUser.name}?` : 'Sign out of Home Assistant?',
+      message: 'This device signs out of Home Assistant and goes back to the sign-in screen. Your settings stay saved for next time.',
+      confirmLabel: 'Sign out',
+      icon: 'logOut',
+    });
+    if (ok) await account.signOut();
+  };
+
+  const replaceToken = async () => {
     setTesting(true);
     setTestError(null);
-    const res = await findConnection(url, token.trim());
+    const res = await findConnection(settings.haUrl, token.trim());
     setTesting(false);
     if (!res.ok) {
       setTestError(res.error);
       return;
     }
-    update({ haUrl: res.url, haToken: token.trim(), demoMode: false, onboarded: true });
+    if (haUser && res.user && res.user.id !== haUser.id) {
+      const ok = await confirm({
+        title: `Switch to ${res.user.name}?`,
+        message: `This token belongs to ${res.user.name}, not ${haUser.name}. Haus Marks will act as ${res.user.name} in Home Assistant.`,
+        confirmLabel: `Use ${res.user.name}`,
+        destructive: false,
+        icon: 'key',
+      });
+      if (!ok) return;
+    }
+    setToken('');
+    update({ haUrl: res.url, haToken: token.trim(), haAuth: null });
   };
 
   return (
@@ -134,55 +143,68 @@ function HomeAssistantSection() {
         {error && status === 'error' && <T v="caption" style={{ marginTop: 8, color: colors.red }}>{error}</T>}
         {haUser ? (
           <View style={{ marginTop: 14 }}>
-            <T v="section" style={{ marginBottom: 8 }}>Signed in to Home Assistant as</T>
+            <T v="section" style={{ marginBottom: 8 }}>Signed in as</T>
             <HaUserCard user={haUser} server={settings.haUrl} />
+          </View>
+        ) : null}
+        {account.enabled && status !== 'demo' ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }} accessibilityLiveRegion="polite">
+            {account.syncing ? <Spinner size="small" /> : null}
+            <T v="caption" style={account.syncError ? { color: colors.red, flex: 1 } : { flex: 1 }}>
+              {account.syncing
+                ? 'Opening your saved settings…'
+                : account.syncError
+                  ? account.syncError
+                  : account.userId
+                    ? 'Your settings and dashboards are saved for your other devices.'
+                    : 'Your settings are saved once you are connected.'}
+            </T>
           </View>
         ) : null}
         {status !== 'demo' && settings.haUrl ? (
           <View style={{ flexDirection: 'row', marginTop: 14 }}>
-            <Button label="Log out of Home Assistant" icon="logOut" kind="danger" onPress={logOut} />
+            <Button label="Sign out" icon="logOut" kind="danger" onPress={signOut} />
           </View>
         ) : null}
       </Card>
-      <Card title="Server">
-        <T v="section" style={{ marginBottom: 6 }}>IP address or hostname</T>
-        <TextInput
-          value={url}
-          onChangeText={setUrl}
-          placeholder="192.168.1.50 or homeassistant.local"
-          placeholderTextColor={p.placeholder}
-          autoCapitalize="none"
-          autoCorrect={false}
-          keyboardType="url"
-          style={inputStyle}
-        />
-        {url.trim() !== '' && normalized !== url.trim() && <T v="caption" style={{ marginTop: 6 }}>{tryText(url)}</T>}
-        <T v="section" style={{ marginTop: 14, marginBottom: 6 }}>Long-lived access token</T>
-        <TextInput
-          value={token}
-          onChangeText={setToken}
-          placeholder="Paste token"
-          placeholderTextColor={p.placeholder}
-          autoCapitalize="none"
-          autoCorrect={false}
-          secureTextEntry
-          style={inputStyle}
-        />
-        <T v="caption" style={{ marginTop: 8 }}>
-          In Home Assistant open your profile → Security → Long-lived access tokens → Create token.
-        </T>
-        {testError && <T v="caption" style={{ marginTop: 10, color: colors.red }}>{testError}</T>}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 16 }}>
-          <Button
-            label={testing ? 'Connecting…' : 'Connect'}
-            kind="primary"
-            icon="check"
-            loading={testing}
-            disabled={testing || !url.trim() || !token.trim()}
-            onPress={connect}
+      {settings.haAuth ? (
+        <Card title="Sign-in">
+          <T v="caption">
+            {'Signed in through Home Assistant\u2019s login page. Access renews itself; it only ends when you sign out here or remove Haus Marks under your Home Assistant profile → Security → Refresh tokens.'}
+          </T>
+        </Card>
+      ) : settings.haUrl ? (
+        <Card title="Access token">
+          {expiry ? (
+            <T v="caption" style={{ marginBottom: 10, color: daysLeft !== null && daysLeft <= TOKEN_WARN_DAYS ? colors.red : undefined }}>
+              {expiry}
+              {daysLeft !== null && daysLeft <= TOKEN_WARN_DAYS ? '. Paste a new token below before then, or sign out and sign in with Home Assistant instead.' : ''}
+            </T>
+          ) : null}
+          <T v="section" style={{ marginBottom: 6 }}>Replace the long-lived access token</T>
+          <TextInput
+            value={token}
+            onChangeText={(t) => {
+              setToken(t);
+              setTestError(null);
+            }}
+            placeholder="Paste a new token"
+            placeholderTextColor={p.placeholder}
+            autoCapitalize="none"
+            autoCorrect={false}
+            secureTextEntry
+            accessibilityLabel="New access token"
+            style={inputStyle}
           />
-        </View>
-      </Card>
+          <T v="caption" style={{ marginTop: 8 }}>
+            In Home Assistant open your profile → Security → Long-lived access tokens → Create token.
+          </T>
+          {testError && <T v="caption" style={{ marginTop: 10, color: colors.red }}>{testError}</T>}
+          <View style={{ flexDirection: 'row', marginTop: 16 }}>
+            <Button label={testing ? 'Checking…' : 'Use new token'} kind="primary" icon="check" loading={testing} disabled={testing || !token.trim()} onPress={replaceToken} />
+          </View>
+        </Card>
+      ) : null}
       {/* only needed when the server address above works on the home network only */}
       {(!worksAway(settings.haUrl) || !!settings.haRemoteUrl) && (
         <Card title="Away from home">
@@ -900,7 +922,6 @@ function CalendarSection() {
 
 
 const CONTENT: Record<SectionId, () => ReactNode> = {
-  account: AccountSection,
   ha: HomeAssistantSection,
   apps: AppsSection,
   alerts: AlertsSection,
@@ -944,7 +965,7 @@ export default function SettingsScreen() {
 
   const nav = (
     <View style={{ gap: 8 }}>
-      {SECTIONS.filter((s) => s.id !== 'account' || accountsEnabled).map((s, i) => {
+      {SECTIONS.map((s, i) => {
         const on = s.id === section;
         return (
           <Enter key={s.id} index={i + 1}>
@@ -1007,9 +1028,4 @@ export default function SettingsScreen() {
       </View>
     </View>
   );
-}
-
-function tryText(input: string): string {
-  const c = addressCandidates(input);
-  return c.length > 1 ? `Will try ${c[0]}, then ${c.slice(1).join(', ')}` : `Will connect to ${c[0] ?? ''}`;
 }

@@ -6,7 +6,7 @@
  * - shared: the same on every device (theme, background, schedules, alerts, apps…)
  * - per kind of device: phones and wall hubs keep their own (screensaver, fullscreen, columns,
  *   walk-up chimes, garage geofence…), so a hub stays a hub and a phone stays a phone
- * - this device only: the connection itself and things tied to this device (its push token, its
+ * - this device only: the Home Assistant sign-in itself and things tied to this device (its push token, its
  *   location helper, photos and pictures stored on it)
  */
 import type { Settings } from '@/state/settings';
@@ -17,13 +17,12 @@ export function deviceKind(shortestSide: number): DeviceKind {
   return shortestSide < 600 ? 'phone' : 'hub';
 }
 
-/** Never leaves this device. (The Home Assistant link syncs separately, through ha_homes.) */
+/** Never leaves this device: each device signs in to Home Assistant itself. */
 export const LOCAL_KEYS = [
   'onboarded',
-  'accountUserId',
-  'accountKeepToken',
   'haUrl',
   'haToken',
+  'haAuth',
   'haRemoteUrl',
   'push',
   'phonePresence',

@@ -6,14 +6,40 @@ import { renderRouter } from 'expo-router/testing-library';
 import { defaultSettings, SETTINGS_KEY } from '@/state/settings';
 import { APP_DIR, go, setScreen, settle } from '../utils/app';
 import { withFakeHa } from '../utils/connected';
+import { ERR_INVALID_AUTH, ha } from '../utils/fakeHa';
 import { sb } from '../utils/fakeSupabase';
 
 jest.mock('home-assistant-js-websocket', () => require('../utils/fakeHa').wsModule);
 jest.mock('@/account/supabase', () => require('../utils/fakeSupabase').supabaseModule);
+jest.mock('expo-crypto', () => ({
+  getRandomBytes: (n: number) => new Uint8Array(n).map((_, i) => (i * 37 + 11) % 256),
+  digestStringAsync: async () => 'Y2hhbGxlbmdl',
+  CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
+  CryptoEncoding: { BASE64: 'base64' },
+}));
+const browser = { closed: false, opened: [] as string[] };
+jest.mock('expo-web-browser', () => ({
+  maybeCompleteAuthSession: () => ({ type: 'failed' }),
+  // the login page: the user signs in and Home Assistant redirects back with a code
+  openAuthSessionAsync: async (url: string, redirect: string) => {
+    browser.opened.push(url);
+    if (browser.closed) return { type: 'cancel' };
+    const state = new URL(url).searchParams.get('state');
+    return { type: 'success', url: `${redirect}?code=the-code&state=${state}` };
+  },
+  openBrowserAsync: jest.fn(),
+}));
 withFakeHa();
 jest.setTimeout(60000);
 
-beforeEach(() => sb.reset());
+beforeEach(() => {
+  sb.reset();
+  browser.closed = false;
+  browser.opened = [];
+});
+
+const oauth = { clientId: 'https://example.com/app', accessToken: 'oauth-access', refreshToken: 'oauth-refresh', expires: Date.parse('2099-01-01') };
+const PROFILE = { id: 'a'.repeat(32), key: 'b'.repeat(64) };
 
 async function open(settings: Record<string, unknown> = {}) {
   setScreen('phone');
@@ -22,11 +48,10 @@ async function open(settings: Record<string, unknown> = {}) {
 }
 
 async function press(name: string | RegExp) {
-  // the last match: segmented tabs above can share a submit button's name
+  // the last match: a confirm dialog's button shares the name of the one that opened it
   const all = await screen.findAllByRole('button', { name });
-  const el = all[all.length - 1];
   await act(async () => {
-    fireEvent.press(el);
+    fireEvent.press(all[all.length - 1]);
   });
   await settle(400);
 }
@@ -37,126 +62,97 @@ async function type(label: string, text: string) {
   });
 }
 
-async function signIn(email = 'pat@example.com', password = 'correct-horse') {
-  await screen.findByText('Sign in to Haus Marks');
-  await type('Email', email);
-  await type('Password', password);
-  await press(/^Sign in$/);
-}
+const saved = async () => JSON.parse((await AsyncStorage.getItem(SETTINGS_KEY)) ?? '{}');
 
-test('sign in, then link Home Assistant and see whose token it is', async () => {
+test('sign in with Home Assistant: its login page, then who signed in, then the app', async () => {
   await open();
-  expect(screen.queryByText(/demo house/)).toBeNull();
-  await signIn('pat@example.com', 'wrong-password');
-  expect(await screen.findByText(/don't match an account/)).toBeTruthy();
+  await type('Home Assistant address', 'http://ha.local:8123');
+  await press('Sign in with Home Assistant');
+  expect(browser.opened[0]).toMatch(/^http:\/\/ha\.local:8123\/auth\/authorize\?/);
+  expect(browser.opened[0]).toContain('code_challenge=');
+  expect(ha.tokenRequests[0]).toMatchObject({ grant_type: 'authorization_code', code: 'the-code' });
+  expect(await screen.findByText('Pat Owner')).toBeTruthy();
+  await press('Continue as Pat Owner');
+  expect(await screen.findByRole('tab', { name: 'Home' }, { timeout: 5000 })).toBeTruthy();
+  expect(await saved()).toMatchObject({ haUrl: 'http://ha.local:8123', haToken: '', haAuth: { refreshToken: 'oauth-refresh' }, onboarded: true });
 
-  await signIn();
-  expect(await screen.findByText('Link your Home Assistant')).toBeTruthy();
+  // no separate account: the profile keys live in Home Assistant's user data
+  await settle(2000);
+  await waitFor(() => expect(ha.userData.haus_marks_profile).toBeTruthy());
+  await waitFor(() => expect(sb.session).toBeTruthy());
+  await waitFor(() => expect(sb.tables.profiles[0]?.settings).toBeTruthy());
+  expect(JSON.stringify(sb.tables.profiles[0])).not.toContain('oauth-refresh');
+});
+
+test('closing the login page leaves you on the sign-in screen', async () => {
+  browser.closed = true;
+  await open();
+  await type('Home Assistant address', 'http://ha.local:8123');
+  await press('Sign in with Home Assistant');
+  expect(screen.getByText('Welcome to Haus Marks')).toBeTruthy();
+  expect(screen.queryByText('Pat Owner')).toBeNull();
+});
+
+test('another device signed in as the same Home Assistant user gets their settings', async () => {
+  ha.userData.haus_marks_profile = PROFILE;
+  sb.users.push({ id: 'user-1', email: `${PROFILE.id}@ha-users.invalid`, password: PROFILE.key });
+  sb.tables.profiles.push({ user_id: 'user-1', settings: { shared: { theme: 'dark' }, phone: { largeTouchTargets: true }, hub: {} }, dashboards: null, updated_at: '2026-12-20T00:00:00Z' });
+  await open({ haUrl: 'http://ha.local:8123', haAuth: oauth, onboarded: true });
+  await screen.findByRole('tab', { name: 'Home' }, { timeout: 5000 });
+  await settle(1000);
+  await waitFor(async () => expect(await saved()).toMatchObject({ theme: 'dark', largeTouchTargets: true }));
+});
+
+test('advanced: a long-lived token still works', async () => {
+  await open();
+  await press('Advanced: use a long-lived access token');
   await type('Home Assistant address', 'http://ha.local:8123');
   await type('Access token', 'test-token');
   await press('Connect');
-  expect(await screen.findByText('Pat Owner')).toBeTruthy();
-  expect(screen.getByText(/Owner · ha.local:8123/)).toBeTruthy();
   await press('Continue as Pat Owner');
   expect(await screen.findByRole('tab', { name: 'Home' }, { timeout: 5000 })).toBeTruthy();
-
-  // the connection and the settings are saved to the account
-  await settle(2000);
-  await waitFor(() => expect(sb.tables.ha_homes[0]).toMatchObject({ user_id: 'user-1', ha_url: 'http://ha.local:8123', ha_token: 'test-token' }));
-  await waitFor(() => expect(sb.tables.profiles[0]?.settings).toBeTruthy());
-  expect(JSON.stringify(sb.tables.profiles[0])).not.toContain('test-token');
+  expect(await saved()).toMatchObject({ haToken: 'test-token', haAuth: null });
 });
 
-test("a new device takes the account's home and settings at sign-in", async () => {
-  sb.tables.ha_homes.push({ user_id: 'user-1', ha_url: 'http://ha.local:8123', ha_remote_url: null, ha_token: 'test-token', keep_token: true });
-  sb.tables.profiles.push({ user_id: 'user-1', settings: { shared: { theme: 'dark' }, phone: { largeTouchTargets: true }, hub: {} }, dashboards: null, updated_at: '2026-12-20T00:00:00Z' });
-  await open();
-  await signIn();
-  expect(await screen.findByRole('tab', { name: 'Home' }, { timeout: 5000 })).toBeTruthy();
-  await settle(500);
-  const saved = JSON.parse((await AsyncStorage.getItem(SETTINGS_KEY)) ?? '{}');
-  expect(saved).toMatchObject({ haUrl: 'http://ha.local:8123', haToken: 'test-token', theme: 'dark', largeTouchTargets: true, onboarded: true });
-});
-
-test('Settings → Account: change password and sign out back to the sign-in screen', async () => {
-  sb.signInAs('pat@example.com');
-  sb.tables.ha_homes.push({ user_id: 'user-1', ha_url: 'http://ha.local:8123', ha_remote_url: null, ha_token: 'test-token', keep_token: true });
-  await open({ haUrl: 'http://ha.local:8123', haToken: 'test-token', onboarded: true, accountUserId: 'user-1', theme: 'dark' });
-  await screen.findByRole('tab', { name: 'Home' }, { timeout: 5000 });
-  await go('/settings?section=account');
-  expect(await screen.findByText('pat@example.com')).toBeTruthy();
-
-  await type('New password', 'short');
-  await press('Change password');
-  expect(await screen.findByText(/at least 8/)).toBeTruthy();
-  await type('New password', 'a-new-password');
-  await press('Change password');
-  expect(await screen.findByText('Password changed.')).toBeTruthy();
-  expect(sb.users[0].password).toBe('a-new-password');
-
-  // keep the token only on devices
-  await act(async () => {
-    fireEvent.press(screen.getByRole('switch', { name: 'Keep the access token in my account' }));
-  });
-  await settle(1000);
-  await waitFor(() => expect(sb.tables.ha_homes[0]).toMatchObject({ ha_token: null, keep_token: false }));
-
-  await press('Sign out');
-  await press(/^Sign out$/);
-  expect(await screen.findByText('Sign in to Haus Marks')).toBeTruthy();
-  const saved = JSON.parse((await AsyncStorage.getItem(SETTINGS_KEY)) ?? '{}');
-  expect(saved).toMatchObject({ haToken: '', onboarded: false, theme: 'system', accountUserId: null });
-});
-
-test('log out of Home Assistant goes back to setup and forgets the server', async () => {
-  sb.signInAs('pat@example.com');
-  sb.tables.ha_homes.push({ user_id: 'user-1', ha_url: 'http://ha.local:8123', ha_remote_url: null, ha_token: 'test-token', keep_token: true });
-  await open({ haUrl: 'http://ha.local:8123', haToken: 'test-token', onboarded: true, accountUserId: 'user-1' });
+test('sign out: revokes the sign-in and goes back to the sign-in screen', async () => {
+  await open({ haUrl: 'http://ha.local:8123', haAuth: oauth, onboarded: true, theme: 'dark' });
   await screen.findByRole('tab', { name: 'Home' }, { timeout: 5000 });
   await go('/settings?section=ha');
-  expect(await screen.findByText('Signed in to Home Assistant as')).toBeTruthy();
-  await press('Log out of Home Assistant');
-  await press(/^Log out$/);
-  expect(await screen.findByText('Link your Home Assistant')).toBeTruthy();
-  await waitFor(() => expect(sb.tables.ha_homes).toHaveLength(0));
+  expect(await screen.findByText('Signed in as')).toBeTruthy();
+  await press('Sign out');
+  await press(/^Sign out$/);
+  expect(await screen.findByText('Welcome to Haus Marks')).toBeTruthy();
+  expect(ha.revoked).toEqual(['oauth-refresh']);
+  await settle(500);
+  expect(await saved()).toMatchObject({ haUrl: '', haAuth: null, onboarded: false });
 });
 
-test('forgot password: sign in with an emailed code', async () => {
-  await open();
-  await screen.findByText('Sign in to Haus Marks');
-  await press('Forgot password? Email me a code');
-  await type('Email', 'pat@example.com');
-  await press('Email me a code');
-  expect(sb.sentCodes).toEqual(['pat@example.com']);
-  await type('Sign-in code', '000000');
-  await press('Sign in with code');
-  expect(await screen.findByText(/has expired/)).toBeTruthy();
-  await type('Sign-in code', '123456');
-  await press('Sign in with code');
-  expect(await screen.findByText('Link your Home Assistant')).toBeTruthy();
+test('an expired long-lived token asks for a new one', async () => {
+  ha.connectError = ERR_INVALID_AUTH;
+  await open({ haUrl: 'http://ha.local:8123', haToken: 'old-token', onboarded: true });
+  expect(await screen.findByText('Home Assistant needs a new access token', {}, { timeout: 5000 })).toBeTruthy();
+  ha.connectError = null;
+  await type('New access token', 'new-token');
+  await press('Use new token');
+  await settle(1000);
+  expect(await saved()).toMatchObject({ haToken: 'new-token' });
 });
 
-test('new account that must confirm its email', async () => {
-  sb.confirmEmail = true;
-  await open();
-  await screen.findByText('Sign in to Haus Marks');
-  await act(async () => {
-    fireEvent.press(screen.getByText('New account'));
-  });
-  await type('Email', 'new@example.com');
-  await type('Password', 'short');
-  await press('Create account');
-  expect(await screen.findByText(/at least 8 characters/)).toBeTruthy();
-  await type('Password', 'long-enough');
-  await press('Create account');
-  expect(await screen.findByText(/open the link we emailed/)).toBeTruthy();
+test('a revoked Home Assistant sign-in asks to sign in again', async () => {
+  ha.oauthRevoked = true;
+  await open({ haUrl: 'http://ha.local:8123', haAuth: oauth, onboarded: true });
+  expect(await screen.findByText('Sign in to Home Assistant again', {}, { timeout: 5000 })).toBeTruthy();
+  ha.oauthRevoked = false;
+  ha.tokenRequests = [];
+  await press('Sign in again');
+  await settle(1000);
+  expect(ha.tokenRequests).toHaveLength(1);
 });
 
-test('offline: the account page says it could not sync', async () => {
-  sb.signInAs('pat@example.com');
-  sb.offline = true;
-  await open({ haUrl: 'http://ha.local:8123', haToken: 'test-token', onboarded: true, accountUserId: 'user-1' });
+test('without the settings service, the app still works and says so', async () => {
+  sb.noFunction = true;
+  await open({ haUrl: 'http://ha.local:8123', haAuth: oauth, onboarded: true });
   await screen.findByRole('tab', { name: 'Home' }, { timeout: 5000 });
-  await go('/settings?section=account');
-  expect(await screen.findByText(/Couldn't sync/)).toBeTruthy();
+  await go('/settings?section=ha');
+  expect(await screen.findByText(/isn't set up yet/)).toBeTruthy();
 });

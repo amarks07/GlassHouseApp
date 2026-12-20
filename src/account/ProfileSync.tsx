@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { AppState, Dimensions } from 'react-native';
 
 import { useDashboards, type Stored } from '@/state/dashboards';
-import { deviceDefaults, useSettings } from '@/state/settings';
+import { deviceDefaults, useSettings, type Settings } from '@/state/settings';
 import { useAccount } from './AccountProvider';
-import { deviceKind, fromProfile, profileKey, toProfile, type ProfileSettings } from './profile';
+import { deviceKind, fromProfile, LOCAL_KEYS, profileKey, toProfile, type ProfileSettings } from './profile';
 import { supabase } from './supabase';
 
 interface ProfileRow {
@@ -22,7 +22,8 @@ const kindNow = () => {
 /**
  * Keeps the signed-in user's settings and dashboards in their Supabase profile:
  * read after sign-in (and when the app comes back to the front), saved a moment after any
- * change, and cleared from the device on sign-out. Renders nothing.
+ * change, and cleared from the device on sign-out (or when another Home Assistant user's
+ * profile opens). Renders nothing.
  */
 export function ProfileSync() {
   const account = useAccount();
@@ -108,8 +109,10 @@ export function ProfileSync() {
     if (!signedOut) return;
     remote.current = { settings: null, updatedAt: null, key: null };
     pulledRef.current = null;
-    const { haUrl } = latest.current.settings;
-    update({ ...deviceDefaults(), haUrl });
+    // everything the profile held goes back to this device's defaults; the sign-in stays
+    // (signing out of Home Assistant clears that itself)
+    const defaults = deviceDefaults() as unknown as Record<string, unknown>;
+    update(Object.fromEntries(Object.entries(defaults).filter(([k]) => !(LOCAL_KEYS as readonly string[]).includes(k))) as Partial<Settings>);
     replaceStored(null);
   }, [userId, update, replaceStored]);
 

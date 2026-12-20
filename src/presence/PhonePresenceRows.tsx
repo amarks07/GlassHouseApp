@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { accessTokenFor } from '@/ha/auth';
 import { TextInput, View } from 'react-native';
 
 import { Button, T, Toggle } from '@/components/controls';
@@ -22,7 +23,7 @@ export function RemoteAddressField() {
 
   const check = async () => {
     setChecking(true);
-    const problem = await testRemote(value, settings.haToken);
+    const problem = await testRemote(value, await accessTokenFor({ ...settings, haUrl: value.trim().replace(/\/+$/, '') }).catch(() => settings.haToken));
     setChecking(false);
     if (problem) setResult({ ok: false, text: problem });
     else {

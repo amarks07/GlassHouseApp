@@ -6,8 +6,9 @@ import { Animated, Linking, Platform, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { AccountProvider, useAccount } from '@/account/AccountProvider';
+import { AccountProvider } from '@/account/AccountProvider';
 import { gate } from '@/account/logic';
+import { completeWebSignIn } from '@/ha/auth';
 import { ProfileSync } from '@/account/ProfileSync';
 import { Background } from '@/components/Background';
 import { Spinner } from '@/components/controls';
@@ -25,26 +26,20 @@ import { AlertsEngine, PresenceEngine } from '@/alerts/engines';
 import { NotificationsFeed } from '@/alerts/seen';
 import { PersonThemeEngine } from '@/people/PersonThemeEngine';
 import { Onboarding } from '@/shell/Onboarding';
-import { SignIn } from '@/shell/SignIn';
 import { SheetHost } from '@/sheets/SheetHost';
 import { DashboardsProvider } from '@/state/dashboards';
 import { SettingsProvider, useSettings } from '@/state/settings';
 import { usePalette } from '@/state/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+// web: the Home Assistant sign-in popup lands here and hands its result back
+completeWebSignIn();
 
 function Root() {
   const target = useRef(null) as unknown as BlurTargetRef;
   const { loaded, settings } = useSettings();
-  const account = useAccount();
-  const screen = gate({
-    accountsOn: account.enabled,
-    authLoading: account.loading,
-    signedIn: account.userId !== null,
-    settingsLoaded: loaded,
-    onboarded: settings.onboarded,
-    demoMode: settings.demoMode,
-  });
+  const screen = gate({ settingsLoaded: loaded, onboarded: settings.onboarded });
+
   const p = usePalette();
   const { asleep, poke, wake } = useIdleScreensaver();
   const appActive = useAppActive();
@@ -94,8 +89,6 @@ function Root() {
               <Spinner size="large" />
             </View>
           ) : null
-        ) : screen === 'signIn' ? (
-          <SignIn />
         ) : screen === 'app' ? (
           <>
             <Animated.View style={{ flex: 1, opacity: ui }} pointerEvents={asleep ? 'none' : 'auto'} importantForAccessibility={asleep ? 'no-hide-descendants' : 'auto'}>
@@ -130,13 +123,13 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <SettingsProvider>
-          <AccountProvider>
-            <HomeAssistantProvider>
+          <HomeAssistantProvider>
+            <AccountProvider>
               <DashboardsProvider>
                 <Root />
               </DashboardsProvider>
-            </HomeAssistantProvider>
-          </AccountProvider>
+            </AccountProvider>
+          </HomeAssistantProvider>
         </SettingsProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

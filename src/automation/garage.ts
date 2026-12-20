@@ -13,6 +13,7 @@
  *  - It only opens a door that Home Assistant reports as closed, and only closes
  *    one that's open, so a stale event can't reverse something you just did.
  */
+import { accessTokenFor } from '@/ha/auth';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { GeofencingEventType, type LocationRegion } from 'expo-location';
 import * as Location from 'expo-location';
@@ -55,7 +56,7 @@ async function record(state: GeofenceState, entry: Omit<GarageLogEntry, 'at'>, p
 async function ha(settings: Settings, path: string, body?: object) {
   const res = await fetch(`${settings.haUrl.replace(/\/$/, '')}${path}`, {
     method: body ? 'POST' : 'GET',
-    headers: { Authorization: `Bearer ${settings.haToken}`, 'Content-Type': 'application/json' },
+    headers: { Authorization: `Bearer ${await accessTokenFor(settings)}`, 'Content-Type': 'application/json' },
     body: body ? JSON.stringify(body) : undefined,
   });
   if (!res.ok) throw new Error(`Home Assistant answered ${res.status}`);
@@ -69,7 +70,7 @@ async function handle(event: 'arrive' | 'leave') {
   const doors = settings.garageAutoEntities ?? [];
 
   if (!settings.garageAutoEnabled || doors.length === 0) return;
-  if (settings.demoMode || !settings.haUrl || !settings.haToken) {
+  if (settings.demoMode || !settings.haUrl || !(settings.haToken || settings.haAuth)) {
     await record(state, { event, result: 'Not connected to Home Assistant', ok: false }, leftPatch);
     return;
   }

@@ -1,65 +1,64 @@
 import assert from 'node:assert/strict';
 import { deviceKind, fromProfile, toProfile } from '../src/account/profile.ts';
 import { defaultSettings } from '../src/state/settings.tsx';
-import { credentialsProblem, friendlyAuthError, gate, isEmail, linkFromRow, linkKey, rowFromLink, settingsFromLink } from '../src/account/logic.ts';
+import { friendlyAuthError, gate, profileEmail, readProfileKeys } from '../src/account/logic.ts';
+import { authorizeUrl, base64Url, bytesToBase64, parseRedirect } from '../src/ha/auth.ts';
+import { tokenDaysLeft, tokenExpiry, tokenExpiryText } from '../src/ha/token.ts';
 
-const base = { accountsOn: true, authLoading: false, signedIn: false, settingsLoaded: true, onboarded: false, demoMode: false };
-
-test('without Supabase keys the app behaves as before', () => {
-  assert.equal(gate({ ...base, accountsOn: false }), 'linkHome');
-  assert.equal(gate({ ...base, accountsOn: false, onboarded: true }), 'app');
-});
-test('accounts on: sign in first, then link Home Assistant, then the app', () => {
-  assert.equal(gate(base), 'signIn');
-  assert.equal(gate({ ...base, onboarded: true }), 'signIn');
-  assert.equal(gate({ ...base, signedIn: true }), 'linkHome');
-  assert.equal(gate({ ...base, signedIn: true, onboarded: true }), 'app');
-});
-test('the demo house never needs an account', () => {
-  assert.equal(gate({ ...base, demoMode: true, onboarded: true }), 'app');
-});
-test('waits for saved settings and the saved session', () => {
-  assert.equal(gate({ ...base, settingsLoaded: false }), 'loading');
-  assert.equal(gate({ ...base, authLoading: true }), 'loading');
+test('sign in first, then the app', () => {
+  assert.equal(gate({ settingsLoaded: false, onboarded: false }), 'loading');
+  assert.equal(gate({ settingsLoaded: true, onboarded: false }), 'signIn');
+  assert.equal(gate({ settingsLoaded: true, onboarded: true }), 'app');
 });
 
-test('email and password checks', () => {
-  assert.ok(isEmail(' adam@example.com '));
-  assert.ok(!isEmail('adam@'));
-  assert.match(credentialsProblem('nope', 'x', false), /email/);
-  assert.match(credentialsProblem('a@b.co', '', false), /password/);
-  assert.match(credentialsProblem('a@b.co', 'short', true), /8 characters/);
-  assert.equal(credentialsProblem('a@b.co', 'short', false), null);
+test('profile keys from Home Assistant user data are checked', () => {
+  const keys = { id: 'a'.repeat(32), key: 'b'.repeat(64) };
+  assert.deepEqual(readProfileKeys(keys), keys);
+  assert.equal(readProfileKeys(null), null);
+  assert.equal(readProfileKeys({ id: 'short', key: 'b'.repeat(64) }), null);
+  assert.equal(readProfileKeys({ id: 'A'.repeat(32), key: 'b'.repeat(64) }), null);
+  assert.equal(profileEmail('a'.repeat(32)), `${'a'.repeat(32)}@ha-users.invalid`);
 });
 
-test('Supabase errors read as plain language', () => {
-  assert.match(friendlyAuthError('Invalid login credentials'), /don't match/);
-  assert.match(friendlyAuthError('Email not confirmed'), /Confirm your email/);
+test('profile errors read as plain language', () => {
   assert.match(friendlyAuthError('TypeError: Failed to fetch'), /internet/);
+  assert.match(friendlyAuthError('Edge Function returned a non-2xx status code'), /isn't set up/);
+  assert.match(friendlyAuthError('Invalid login credentials'), /Sign out and in again/);
   assert.equal(friendlyAuthError('Something specific'), 'Something specific');
+  assert.match(friendlyAuthError(''), /went wrong/);
 });
 
-test('the token is only stored when the owner allows it', () => {
-  const link = { haUrl: 'http://192.168.1.50:8123', haRemoteUrl: '', haToken: 'secret', keepToken: true };
-  assert.equal(rowFromLink('u1', link).ha_token, 'secret');
-  assert.equal(rowFromLink('u1', { ...link, keepToken: false }).ha_token, null);
-  assert.equal(rowFromLink('u1', link).ha_remote_url, null);
-  assert.deepEqual(linkFromRow(rowFromLink('u1', link)), link);
-  assert.equal(linkFromRow(null), null);
+test('the Home Assistant login page link', () => {
+  const u = new URL(authorizeUrl('http://ha.local:8123', { clientId: 'https://x.example/app', redirectUri: 'hausmarks://auth-callback', state: 's1', codeChallenge: 'c' }));
+  assert.equal(u.pathname, '/auth/authorize');
+  assert.equal(u.searchParams.get('client_id'), 'https://x.example/app');
+  assert.equal(u.searchParams.get('redirect_uri'), 'hausmarks://auth-callback');
+  assert.equal(u.searchParams.get('code_challenge_method'), 'S256');
+  assert.ok(!new URL(authorizeUrl('http://h', { clientId: 'c', redirectUri: 'r', state: 's' })).searchParams.has('code_challenge'));
 });
 
-test("an account without a token keeps this device's token for the same server", () => {
-  const link = { haUrl: 'http://ha:8123', haRemoteUrl: '', haToken: '', keepToken: false };
-  assert.deepEqual(settingsFromLink(link, { haUrl: 'http://ha:8123', haToken: 'local' }), { haUrl: 'http://ha:8123', haRemoteUrl: '', haToken: 'local', demoMode: false, onboarded: true });
-  // a different server: ask for its token
-  assert.equal(settingsFromLink(link, { haUrl: 'http://other:8123', haToken: 'local' }).onboarded, false);
-  assert.equal(settingsFromLink({ ...link, haToken: 'acct', keepToken: true }, { haUrl: '', haToken: '' }).haToken, 'acct');
+test('the code comes back only with our state', () => {
+  assert.deepEqual(parseRedirect('hausmarks://auth-callback?code=abc&state=s1', 's1'), { code: 'abc' });
+  assert.ok('error' in parseRedirect('hausmarks://auth-callback?code=abc&state=other', 's1'));
+  assert.match(parseRedirect('hausmarks://auth-callback?error=access_denied&state=s1', 's1').error, /access_denied/);
 });
 
-test('token changes only count when the account keeps it', () => {
-  const a = { haUrl: 'u', haRemoteUrl: '', haToken: 't1', keepToken: false };
-  assert.equal(linkKey(a), linkKey({ ...a, haToken: 't2' }));
-  assert.notEqual(linkKey({ ...a, keepToken: true }), linkKey({ ...a, keepToken: true, haToken: 't2' }));
+test('base64 without Buffer', () => {
+  assert.equal(bytesToBase64(new Uint8Array([104, 105])), 'aGk=');
+  assert.equal(bytesToBase64(new Uint8Array([255, 254, 253])), '//79');
+  assert.equal(base64Url('a+b/c=='), 'a-b_c');
+});
+
+test('long-lived token expiry', () => {
+  const jwt = (payload) => `x.${Buffer.from(JSON.stringify(payload)).toString('base64url')}.y`;
+  const now = new Date('2026-12-20T00:00:00Z');
+  const t = jwt({ exp: Date.parse('2027-01-01T00:00:00Z') / 1000 });
+  assert.equal(tokenExpiry(t).toISOString(), '2027-01-01T00:00:00.000Z');
+  assert.equal(tokenDaysLeft(t, now), 12);
+  assert.match(tokenExpiryText(t, now), /in 12 days/);
+  assert.match(tokenExpiryText(jwt({ exp: Date.parse('2026-12-01T00:00:00Z') / 1000 }), now), /^Expired/);
+  assert.equal(tokenExpiry('not-a-jwt'), null);
+  assert.equal(tokenExpiryText(jwt({ sub: 'x' }), now), null);
 });
 
 describe('profile', () => {

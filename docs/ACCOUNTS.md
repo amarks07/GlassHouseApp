@@ -1,71 +1,91 @@
-# Accounts (Supabase)
+# Signing in and profiles
 
-Haus Marks asks people to sign in before they link their Home Assistant: it's sign in, or
-nothing (there's no demo house outside test builds). The account keeps the Home Assistant
-connection (server address, away-from-home address and, if the owner allows it, the access
-token) and the user's settings and dashboards, so a new phone or wall tablet connects and looks
-the same as soon as its owner signs in.
+**One sign-in:** the Home Assistant account is the Haus Marks account. There is no separate
+email or password, and no demo house outside test builds.
 
-Accounts are **off until the build has Supabase keys**. Without them the app works exactly as
-before (first-run setup asks for the server and token, no sign-in).
+## Signing in (`src/ha/auth.ts`, `src/shell/Onboarding.tsx`)
 
-## How it works
+1. Enter the Home Assistant address (bare hosts try port 8123, then 80). The app checks that
+   something answers like Home Assistant (`/api/` → 401).
+2. **Sign in with Home Assistant** opens Home Assistant's own login page (OAuth / IndieAuth, with
+   PKCE when the server offers it), the same way Home Assistant's own apps sign in. 2FA and every
+   login provider work, because Home Assistant handles the login.
+3. The screen shows who signed in (`auth/current_user`: name and Owner / Administrator / User) and
+   warns when that user isn't an administrator (saving schedules and automations needs one).
 
-- `src/account/supabase.ts` creates the Supabase client from `EXPO_PUBLIC_SUPABASE_URL` and
-  `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (the older `EXPO_PUBLIC_SUPABASE_ANON_KEY` name works too).
-  The session is kept in AsyncStorage on Android and refreshed while the app is in front.
-- `src/account/AccountProvider.tsx` holds the session and syncs the `ha_homes` row:
-  after sign-in it applies the account's home to the device; when the device connects to Home
-  Assistant (first-run setup or Settings → Home Assistant) it saves the connection to the account.
-- First screens (`gate()` in `src/account/logic.ts`): **Sign in** → **Link your Home Assistant** →
-  the app. After **Connect**, the screen shows which Home Assistant user the token belongs to
-  (websocket `auth/current_user`: name, and Owner / Administrator / User) before it's saved, and
-  warns when that user isn't an administrator (saving schedules and automations needs one).
-  Settings → Home Assistant shows the same, with **Log out of Home Assistant**: the device
-  disconnects, the account forgets the server, and the app goes back to setup.
-- `src/account/ProfileSync.tsx` + `profile.ts`: settings and dashboards live in the `profiles`
-  table. Shared settings (theme, background, schedules, alerts, apps…) are the same everywhere;
-  device-type settings (screensaver, fullscreen, columns, walk-up chimes, garage geofence…) are
-  kept once for phones and once for wall hubs/tablets, so each keeps its own defaults; the
-  connection, push and location helpers, and photos stored on the device never leave it. Saved
-  1.5 s after a change, read at sign-in and whenever the app comes back to the front. Signing out
-  saves once more, then resets the device to its defaults for the next person.
-- The demo house (`src/ha/demo.ts`) is a test fixture now: only in builds with
-  `EXPO_PUBLIC_DEMO_HOUSE=1` (CI's e2e build) and under Jest.
-- Settings → **Account**: who's signed in, sync status, *Keep the access token in my account*,
-  change password, sign out (asks first; the device disconnects, the address stays filled in).
-- Forgot password: **Email me a code** signs in with a one-time code, then set a new password in
-  Settings → Account. No deep links needed.
+The access token lasts 30 minutes and renews itself with the refresh token, which lasts until it's
+revoked. So a signed-in device never needs a new token. **Sign out** (Settings → Home Assistant)
+revokes it. The person can also remove it in Home Assistant under their profile → Security →
+Refresh tokens. If it's revoked, the app shows **Sign in to Home Assistant again**.
 
-## Setting up the Supabase project
+**Advanced: use a long-lived access token** is still on the sign-in screen. Settings → Home
+Assistant shows when that token expires and turns red 14 days ahead. If Home Assistant refuses it
+(expired or deleted), a full screen explains how to make a new token and takes it in place.
+
+### The redirect (one-time setup, already in the repo)
+
+Home Assistant only sends the user back to an address that the app's `client_id` page lists.
+
+- **Android** uses `hausmarks://auth-callback`. That address is listed by
+  [`docs/oauth/client.html`](oauth/client.html). By default the app uses the page's
+  raw.githubusercontent.com address. Home Assistant fetches that page once when someone signs in,
+  so the Home Assistant server needs internet access.
+- **GitHub Pages:** to show a nicer name on the login page, turn on GitHub Pages for `/docs` and
+  set `EXPO_PUBLIC_HA_CLIENT_ID=https://amarks07.github.io/GlassHouseApp/oauth/client.html` in
+  the EAS environment.
+- **Web build** uses its own address (`/auth-callback`), which needs no listing. Browsers also need
+  Home Assistant to allow the web app's origin (`http: cors_allowed_origins`) for the token
+  request.
+
+## Profiles (Supabase, optional)
+
+Without Supabase keys, everything works and settings stay on each device. With keys, each Home
+Assistant user's settings and dashboards follow them to every device:
+
+- On first sign-in, the app makes a random profile **id + key** and stores it in that user's
+  Home Assistant user data (`frontend/set_user_data`, key `haus_marks_profile`). Only that Home
+  Assistant user can read it.
+- The `ha-profile` Edge Function (`supabase/functions/ha-profile`) makes sure a Supabase user
+  `<id>@ha-users.invalid` exists with that key as its password. The app then signs in with it.
+  Nobody types anything, and no email is ever sent.
+- `src/account/ProfileSync.tsx` + `profile.ts` keep the `profiles` row up to date:
+  - **Shared** settings (theme, background, schedules, alerts, apps…) are the same on every device.
+  - **Per device kind** settings (screensaver, fullscreen, columns, chimes, garage geofence…) are
+    kept once for phones and once for wall hubs.
+  - **This device only**: the Home Assistant sign-in itself, the push and location helpers, and
+    photos stored on the device.
+- Saved 1.5 s after a change. Read at sign-in and whenever the app comes back to the front.
+  Signing out saves once more, then resets the device.
+
+One person on two different Home Assistant homes has two profiles, one per Home Assistant user.
+
+### Setting up the Supabase project
 
 1. Create a project at supabase.com.
-2. **SQL Editor** → run the files in `supabase/migrations/` in order (or `supabase db push`):
-   `ha_homes` (the Home Assistant link) and `profiles` (settings and dashboards), both with
-   row-level security so each user can only read and write their own row.
-3. **Authentication → Sign In / Providers → Email**: keep Email on. *Confirm email* can stay on;
-   the app tells new users to open the link and then sign in.
-4. **Authentication → Emails → Magic Link** template: add `{{ .Token }}` so the
-   "Email me a code" email contains the code, e.g. `<p>Your Haus Marks code: {{ .Token }}</p>`.
-5. **Project Settings → API keys**: copy the Project URL and the *publishable* (anon) key.
-   Never use the secret / `service_role` key in the app.
+2. **SQL Editor:** run `supabase/migrations/20261220000000_profiles.sql` (or `supabase db push`).
+   It creates `profiles` with row-level security, so each user can only read and write their own row.
+3. Deploy the function: `supabase functions deploy ha-profile`. It uses the `SUPABASE_URL` and
+   `SUPABASE_SERVICE_ROLE_KEY` that Supabase gives every function.
+4. **Authentication → Sign In / Providers:** you can turn off *Allow new users to sign up*. The
+   function makes profiles with the admin API, so nobody needs to sign up.
+5. **Project Settings → API keys:** copy the Project URL and the *publishable* (anon) key. Never
+   put the secret / `service_role` key in the app.
 
-## Putting the keys in a build
+### Putting the keys in a build
 
 - Local dev and web: copy `.env.example` to `.env.local` and fill both values (`.env.local` is
   git-ignored).
-- EAS builds don't upload git-ignored files, so add them as EAS environment variables
-  (plaintext visibility is fine, they're public values):
+- EAS builds don't upload git-ignored files, so add the keys as EAS environment variables
+  (plaintext is fine, they're public values):
 
   ```bash
   npx eas-cli@latest env:create --name EXPO_PUBLIC_SUPABASE_URL --value https://xxxx.supabase.co --environment preview --environment production --visibility plaintext
   npx eas-cli@latest env:create --name EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY --value sb_publishable_xxx --environment preview --environment production --visibility plaintext
   ```
 
-## Security notes
+## Test builds
 
-- With *Keep the access token in my account* on, the Home Assistant long-lived token is stored in
-  the `ha_homes` row, readable only by its owner through row-level security (and by anyone with
-  the project's secret key). Turn it off to keep the token on each device only.
-- Signing out clears the token from the device; a different account signing in on the same device
-  never inherits the previous owner's connection.
+The demo house (`src/ha/demo.ts`) is a test fixture. It's only offered when
+`EXPO_PUBLIC_DEMO_HOUSE=1` (set by CI's e2e build) and under Jest. App tests replace Supabase with
+`tests/utils/fakeSupabase.ts` and Home Assistant with `tests/utils/fakeHa.ts`, which also answers
+the sign-in endpoints.

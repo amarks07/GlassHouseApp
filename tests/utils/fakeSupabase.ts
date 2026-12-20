@@ -1,10 +1,11 @@
 /// <reference types="jest" />
 /**
- * A pretend Supabase project for tests of accounts (src/account). Replaces the client module:
+ * A pretend Supabase project for tests of profiles (src/account). Replaces the client module:
  *
  *   jest.mock('@/account/supabase', () => require('../utils/fakeSupabase').supabaseModule);
  *
- * Auth keeps one session in memory; tables are plain arrays keyed by user_id.
+ * Auth keeps one session in memory; `ha-profile` makes users like the real Edge Function;
+ * tables are plain arrays keyed by user_id.
  */
 type Row = Record<string, unknown> & { user_id: string };
 type Session = { access_token: string; user: { id: string; email: string } };
@@ -15,26 +16,21 @@ export const sb = {
   session: null as Session | null,
   tables: {} as Record<string, Row[]>,
   listeners: [] as AuthListener[],
-  /** next request fails like a network error (offline) */
+  /** requests fail like a network error (offline) */
   offline: false,
-  confirmEmail: false,
-  sentCodes: [] as string[],
+  /** the ha-profile function isn't deployed */
+  noFunction: false,
   reset() {
-    this.users = [{ id: 'user-1', email: 'pat@example.com', password: 'correct-horse' }];
+    this.users = [];
     this.session = null;
-    this.tables = { ha_homes: [], profiles: [] };
+    this.tables = { profiles: [] };
     this.listeners = [];
     this.offline = false;
-    this.confirmEmail = false;
-    this.sentCodes = [];
+    this.noFunction = false;
   },
   setSession(s: Session | null) {
     this.session = s;
     this.listeners.forEach((l) => l(s ? 'SIGNED_IN' : 'SIGNED_OUT', s));
-  },
-  signInAs(email: string) {
-    const u = this.users.find((x) => x.email === email)!;
-    this.setSession({ access_token: 't', user: { id: u.id, email: u.email } });
   },
 };
 
@@ -99,28 +95,7 @@ const auth = {
     if (sb.offline) return { error: netErr() };
     const u = sb.users.find((x) => x.email === email && x.password === password);
     if (!u) return { error: { message: 'Invalid login credentials' } };
-    sb.signInAs(email);
-    return { error: null };
-  },
-  signUp: async ({ email, password }: { email: string; password: string }) => {
-    if (sb.users.some((x) => x.email === email)) return { data: { session: null }, error: { message: 'User already registered' } };
-    sb.users.push({ id: `user-${sb.users.length + 1}`, email, password });
-    if (sb.confirmEmail) return { data: { session: null }, error: null };
-    sb.signInAs(email);
-    return { data: { session: sb.session }, error: null };
-  },
-  signInWithOtp: async ({ email }: { email: string }) => {
-    sb.sentCodes.push(email);
-    return { error: null };
-  },
-  verifyOtp: async ({ email, token }: { email: string; token: string }) => {
-    if (token !== '123456') return { error: { message: 'Token has expired or is invalid' } };
-    sb.signInAs(email);
-    return { error: null };
-  },
-  updateUser: async ({ password }: { password: string }) => {
-    const u = sb.users.find((x) => x.id === sb.session?.user.id);
-    if (u) u.password = password;
+    sb.setSession({ access_token: 't', user: { id: u.id, email: u.email } });
     return { error: null };
   },
   signOut: async () => {
@@ -131,9 +106,19 @@ const auth = {
   stopAutoRefresh: () => {},
 };
 
+const functions = {
+  invoke: async (name: string, { body }: { body: { id: string; key: string } }) => {
+    if (sb.offline) return { data: null, error: netErr() };
+    if (sb.noFunction || name !== 'ha-profile') return { data: null, error: { message: 'Edge Function returned a non-2xx status code' } };
+    const email = `${body.id}@ha-users.invalid`;
+    if (!sb.users.some((u) => u.email === email)) sb.users.push({ id: `user-${sb.users.length + 1}`, email, password: body.key });
+    return { data: { ok: true }, error: null };
+  },
+};
+
 export const supabaseModule = {
   accountsEnabled: true,
-  supabase: { auth, from: (t: string) => query(t) },
+  supabase: { auth, functions, from: (t: string) => query(t) },
 };
 
 sb.reset();
