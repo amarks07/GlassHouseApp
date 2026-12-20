@@ -1,3 +1,4 @@
+/* global __dirname */
 // Adds Firebase (needed for push notifications on Android) once google-services.json is in
 // the project. Everything else is in app.json.
 const fs = require('fs');
