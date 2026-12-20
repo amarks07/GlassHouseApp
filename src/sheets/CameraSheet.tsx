@@ -22,7 +22,7 @@ import { useRecordings, type Clip } from '@/recordings/useRecordings';
 import { setCameraOpen } from '@/sheets/context';
 import { useSettings } from '@/state/settings';
 import { colors } from '@/theme';
-import { CameraFeed, FeedShade, LiveBadge } from '@/widgets/CameraFeed';
+import { CameraFeed, LiveBadge } from '@/widgets/CameraFeed';
 
 export const CAMERA_ASPECT_RATIO = 16 / 9;
 const PANEL_WIDTH = 380;
@@ -142,6 +142,7 @@ export function CameraSheet({ entityId, reason, onClose }: { entityId: string; r
   const onLayout = (ev: LayoutChangeEvent) => setBox({ w: ev.nativeEvent.layout.width, h: ev.nativeEvent.layout.height });
   const side = !isPhone && box.w > box.h * 1.15; // landscape popup: recordings on the right
   const showPanel = !(isPhone && immersive);
+  const compactTop = isPhone && immersive && cameras.length > 1;
 
   const statusLine = clip ? (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}>
@@ -169,23 +170,47 @@ export function CameraSheet({ entityId, reason, onClose }: { entityId: string; r
     </View>
   );
 
+  // the camera picker sits above the video
+  const camChips =
+    cameras.length > 1 ? (
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={{ flexGrow: 0 }}
+        contentContainerStyle={
+          compactTop ? { gap: 8 } : { gap: 8, paddingLeft: (isPhone ? insets.left : 0) + 16, paddingRight: (isPhone ? insets.right : 0) + 16, paddingTop: 2, paddingBottom: 12 }
+        }>
+        {cameras.map((id, i) => (
+          <Chip key={id} index={i} icon="cam" label={cameraName(nameOf(all[id], id))} active={id === current} onPress={() => setCurrent(id)} />
+        ))}
+      </ScrollView>
+    ) : null;
+
   const header = (
     <View
       style={{
         flexDirection: 'row',
         alignItems: 'center',
         gap: 10,
-        paddingTop: isPhone ? insets.top + 10 : 18,
-        paddingBottom: 12,
+        paddingTop: isPhone ? insets.top + (compactTop ? 8 : 10) : 18,
+        paddingBottom: compactTop ? 8 : 12,
         paddingLeft: (isPhone ? insets.left : 0) + 20,
         paddingRight: (isPhone ? insets.right : 0) + 14,
       }}>
-      <View style={{ flex: 1 }}>
-        <T v="title" media numberOfLines={1}>
-          {name}
-        </T>
-        {statusLine}
-      </View>
+      {compactTop ? (
+        // full screen on a sideways phone: the camera picker takes the title's place
+        <View style={{ flex: 1, gap: 6 }}>
+          {camChips}
+          {statusLine}
+        </View>
+      ) : (
+        <View style={{ flex: 1 }}>
+          <T v="title" media numberOfLines={1}>
+            {name}
+          </T>
+          {statusLine}
+        </View>
+      )}
       {clip ? <Button label="Back to live" icon="cctv" kind="primary" onPress={() => setClip(null)} /> : null}
       {isPhone ? <IconButton icon="expand" size={44} onPress={() => setImmersive((v) => !v)} accessibilityLabel={immersive ? 'Show recordings' : 'Full-screen video'} /> : null}
       <IconButton icon="x" size={44} onPress={onClose} accessibilityLabel="Close camera" />
@@ -227,62 +252,54 @@ export function CameraSheet({ entityId, reason, onClose }: { entityId: string; r
             ) : (
               <CameraFeed entity={e} live refreshMs={1500} contentFit="contain" onLiveChange={setLive} audio={sound && !talk.active} />
             )}
-            <FeedShade />
           </>
         )}
       </ZoomableView>
-      {!clip ? (
-        <CameraControls
-          spotlight={spot && cam.spotlight ? { ...spot, toggle: () => void callService(cam.spotlight!.split('.')[0], 'toggle', { entity_id: cam.spotlight }).catch(() => {}) } : null}
-          siren={
-            siren && cam.siren
-              ? {
-                  ...siren,
-                  toggle: async () => {
-                    const id = cam.siren!;
-                    if (siren.on) return void callService('siren', 'turn_off', { entity_id: id }).catch(() => {});
-                    const ok = await confirmAsk({ title: 'Sound the siren?', message: `${name}'s siren goes off until you stop it.`, confirmLabel: 'Sound siren', destructive: true, icon: 'siren' });
-                    if (ok) callService('siren', 'turn_on', { entity_id: id }).catch(() => {});
-                  },
-                }
-              : null
-          }
-          sound={connected && cam.listen ? { on: sound, toggle: () => setSound((v) => !v) } : null}
-          talk={{ ...talk, available: connected && (cam.talk === 'ready' || cam.talk === 'try') }}
-          talkSetup={
-            connected && cam.talk === 'setup'
-              ? () =>
-                  setSetupNote((n) =>
-                    n ? null : "This camera has a speaker, but Home Assistant isn't offering talk for it yet: turn on “Two-way audio” in Settings → System → Labs and set the Reolink integration's Protocol option to RTSP.",
-                  )
-              : null
-          }
-          notice={notice}
-          stream={
-            connected && cam.disabledStream
-              ? {
-                  busy: enabling === cam.disabledStream.entity_id,
-                  enable: () => {
-                    const id = cam.disabledStream!.entity_id;
-                    setEnabling(id);
-                    cam.enableStream(id).catch(() => setEnabling(null));
-                  },
-                }
-              : null
-          }
-        />
-      ) : null}
     </View>
   );
 
-  const camChips =
-    cameras.length > 1 ? (
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingVertical: 12 }}>
-        {cameras.map((id, i) => (
-          <Chip key={id} index={i} icon="cam" label={cameraName(nameOf(all[id], id))} active={id === current} onPress={() => setCurrent(id)} />
-        ))}
-      </ScrollView>
-    ) : null;
+  const controls = !clip ? (
+    <CameraControls
+      spotlight={spot && cam.spotlight ? { ...spot, toggle: () => void callService(cam.spotlight!.split('.')[0], 'toggle', { entity_id: cam.spotlight }).catch(() => {}) } : null}
+      siren={
+        siren && cam.siren
+          ? {
+              ...siren,
+              toggle: async () => {
+                const id = cam.siren!;
+                if (siren.on) return void callService('siren', 'turn_off', { entity_id: id }).catch(() => {});
+                const ok = await confirmAsk({ title: 'Sound the siren?', message: `${name}'s siren goes off until you stop it.`, confirmLabel: 'Sound siren', destructive: true, icon: 'siren' });
+                if (ok) callService('siren', 'turn_on', { entity_id: id }).catch(() => {});
+              },
+            }
+          : null
+      }
+      sound={connected && cam.listen ? { on: sound, toggle: () => setSound((v) => !v) } : null}
+      talk={{ ...talk, available: connected && (cam.talk === 'ready' || cam.talk === 'try') }}
+      talkSetup={
+        connected && cam.talk === 'setup'
+          ? () =>
+              setSetupNote((n) =>
+                n ? null : "This camera has a speaker, but Home Assistant isn't offering talk for it yet: turn on “Two-way audio” in Settings → System → Labs and set the Reolink integration's Protocol option to RTSP.",
+              )
+          : null
+      }
+      notice={notice}
+      compact={isPhone && immersive}
+      stream={
+        connected && cam.disabledStream
+          ? {
+              busy: enabling === cam.disabledStream.entity_id,
+              enable: () => {
+                const id = cam.disabledStream!.entity_id;
+                setEnabling(id);
+                cam.enableStream(id).catch(() => setEnabling(null));
+              },
+            }
+          : null
+      }
+    />
+  ) : null;
 
   const panel = (
     <RecordingsPanel
@@ -295,24 +312,24 @@ export function CameraSheet({ entityId, reason, onClose }: { entityId: string; r
     />
   );
 
+  // camera picker above the video, its controls below, on every layout (full screen too)
   if (isPhone) {
     return (
       <View style={{ flex: 1, backgroundColor: BG }} onLayout={onLayout}>
-        {!immersive && header}
+        {header}
+        {!compactTop && camChips}
         {immersive ? (
-          <View style={{ flex: 1 }}>
-            {video}
-            <View style={{ position: 'absolute', top: 0, left: 0, right: 0 }}>{header}</View>
-          </View>
+          <>
+            <View style={{ flex: 1, marginLeft: insets.left, marginRight: insets.right }}>{video}</View>
+            <View style={{ paddingLeft: insets.left, paddingRight: insets.right, paddingBottom: insets.bottom }}>{controls}</View>
+          </>
         ) : (
-          <View style={{ width: '100%', aspectRatio: CAMERA_ASPECT_RATIO }}>{video}</View>
+          <>
+            <View style={{ width: '100%', aspectRatio: CAMERA_ASPECT_RATIO }}>{video}</View>
+            {controls}
+          </>
         )}
-        {showPanel && (
-          <View style={{ flex: 1, paddingBottom: insets.bottom }}>
-            {camChips}
-            {panel}
-          </View>
-        )}
+        {showPanel && <View style={{ flex: 1, paddingBottom: insets.bottom }}>{panel}</View>}
       </View>
     );
   }
@@ -321,16 +338,17 @@ export function CameraSheet({ entityId, reason, onClose }: { entityId: string; r
     <View style={{ flex: 1, backgroundColor: BG }} onLayout={onLayout}>
       {header}
       <View style={{ flex: 1, flexDirection: side ? 'row' : 'column' }}>
-        <View
-          style={
-            side ? { flex: 1, marginLeft: 18, marginBottom: 18, borderRadius: 18, overflow: 'hidden' } : { width: '100%', aspectRatio: CAMERA_ASPECT_RATIO, maxHeight: '62%' }
-          }>
-          {video}
-        </View>
-        <View style={side ? { width: PANEL_WIDTH } : { flex: 1 }}>
+        <View style={side ? { flex: 1, marginBottom: 18 } : undefined}>
           {camChips}
-          {panel}
+          <View
+            style={
+              side ? { flex: 1, marginLeft: 18, borderRadius: 18, overflow: 'hidden' } : { width: '100%', aspectRatio: CAMERA_ASPECT_RATIO, maxHeight: box.h ? box.h * 0.55 : undefined }
+            }>
+            {video}
+          </View>
+          {controls}
         </View>
+        <View style={side ? { width: PANEL_WIDTH } : { flex: 1 }}>{panel}</View>
       </View>
     </View>
   );
