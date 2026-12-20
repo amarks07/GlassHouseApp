@@ -1,9 +1,10 @@
 name: Release Android app
 
 # Run by hand: Actions → Release Android app → Run workflow.
-# Bumps the version in app.json and package.json, commits it to main with a vX.Y.Z tag,
-# builds the APK on EAS and publishes it as a GitHub release. Installed apps see the new
-# release within a few hours and offer the update (src/update/).
+# Bumps the version in app.json and package.json, builds the APK on EAS, then commits the
+# bump to main with a vX.Y.Z tag and publishes the APK as a GitHub release. A failed build
+# pushes nothing. Installed apps see the new release within a few hours and offer the update
+# (src/update/).
 #
 # Needs an EXPO_TOKEN repository secret (Settings → Secrets and variables → Actions),
 # made at https://expo.dev/settings/access-tokens
@@ -17,7 +18,7 @@ on:
         options: [patch, minor, major]
         default: patch
       version:
-        description: Or an exact version (e.g. 1.0.0); leave empty to use the bump above
+        description: Or an exact version (e.g. 1.0.0), or the current one to retry a failed release; empty uses the bump above
         required: false
         default: ''
 
@@ -35,6 +36,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
@@ -49,51 +51,86 @@ jobs:
           npm run lint
           npm test
 
-      - name: Bump the version
-        id: version
-        env:
-          BUMP: ${{ inputs.bump }}
-          EXACT: ${{ inputs.version }}
-        run: |
-          VERSION=$(node scripts/bump-version.mjs "${EXACT:-$BUMP}")
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
-          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null; then
-            echo "::error::Tag v$VERSION already exists."
-            exit 1
-          fi
-
-      - name: Commit and tag
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -am "Release ${{ steps.version.outputs.tag }}"
-          git tag "${{ steps.version.outputs.tag }}"
-          git push origin HEAD:main "${{ steps.version.outputs.tag }}"
-
       - uses: expo/expo-github-action@v8
         with:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
 
+      # The first run links (or creates) the Expo project @amarks07/glass-house and commits its id
+      # to app.json. eas init can't edit app.config.js, so it's set aside while init writes app.json.
+      - name: Link the EAS project
+        run: |
+          if [ "$(node -p "require('./app.json').expo.extra?.eas?.projectId ?? ''")" = "" ]; then
+            mv app.config.js /tmp/app.config.js
+            eas init --account amarks07 --non-interactive
+            mv /tmp/app.config.js app.config.js
+            node -e "const id=require('./app.json').expo.extra?.eas?.projectId; if(!id){console.error('eas init did not set a project id');process.exit(1)} console.log('EAS project', id)"
+          fi
+
+      # A run that failed after bumping (the tag exists but has no release) can be retried by
+      # typing that same version: it's built again without another bump.
+      - name: Choose the version
+        id: version
+        env:
+          BUMP: ${{ inputs.bump }}
+          EXACT: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          CURRENT=$(node -p "require('./app.json').expo.version")
+          if [ -n "$EXACT" ] && [ "$EXACT" = "$CURRENT" ]; then
+            if gh release view "v$CURRENT" >/dev/null 2>&1; then
+              echo "::error::v$CURRENT is already released. Pick a higher version."
+              exit 1
+            fi
+            VERSION=$CURRENT
+          else
+            VERSION=$(node scripts/bump-version.mjs "${EXACT:-$BUMP}")
+            if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null; then
+              echo "::error::Tag v$VERSION already exists."
+              exit 1
+            fi
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+
+      # Committed here (EAS builds what's committed) but only pushed once the build has worked.
+      - name: Commit locally
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A app.json package.json package-lock.json
+          git diff --cached --quiet || git commit -m "Release ${{ steps.version.outputs.tag }}"
+
       - name: Build the APK on EAS (waits for it)
-        run: eas build -p android --profile preview --non-interactive --wait --json > eas-output.json
+        run: eas build -p android --profile preview --non-interactive --wait --json > /tmp/eas-output.json
 
       - name: Download the APK
         run: |
-          URL=$(jq -r '(if type == "array" then .[0] else . end) | .artifacts.buildUrl // empty' eas-output.json)
+          URL=$(jq -r '(if type == "array" then .[0] else . end) | .artifacts.buildUrl // empty' /tmp/eas-output.json)
           if [ -z "$URL" ]; then
             echo "::error::No APK link in the EAS output"
-            cat eas-output.json
+            cat /tmp/eas-output.json
             exit 1
           fi
-          curl -fsSL "$URL" -o "haus-marks-${{ steps.version.outputs.tag }}.apk"
+          curl -fsSL "$URL" -o "/tmp/haus-marks-${{ steps.version.outputs.tag }}.apk"
+
+      - name: Push the version and tag
+        run: |
+          TAG="${{ steps.version.outputs.tag }}"
+          git pull --rebase origin main
+          git push origin HEAD:main
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+            echo "Tag $TAG already exists (retry of an earlier run)"
+          else
+            git tag "$TAG"
+            git push origin "$TAG"
+          fi
 
       # Published only once the APK is attached, so installed apps never see a release without one.
       - name: Publish the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${{ steps.version.outputs.tag }}" "haus-marks-${{ steps.version.outputs.tag }}.apk" \
+          gh release create "${{ steps.version.outputs.tag }}" "/tmp/haus-marks-${{ steps.version.outputs.tag }}.apk" \
             --title "Haus Marks ${{ steps.version.outputs.version }}" \
             --generate-notes --latest
