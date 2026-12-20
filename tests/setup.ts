@@ -36,3 +36,22 @@ jest.mock('expo-audio', () => ({
   useAudioRecorder: jest.fn(),
   AudioModule: { requestRecordingPermissionsAsync: jest.fn(async () => ({ granted: true })) },
 }));
+jest.mock('expo-location', () => ({
+  Accuracy: { Balanced: 3, High: 4 },
+  GeofencingEventType: { Enter: 1, Exit: 2 },
+  getBackgroundPermissionsAsync: jest.fn(async () => ({ status: 'denied', granted: false })),
+  requestBackgroundPermissionsAsync: jest.fn(async () => ({ status: 'granted', granted: true })),
+  requestForegroundPermissionsAsync: jest.fn(async () => ({ status: 'granted', granted: true })),
+  getCurrentPositionAsync: jest.fn(async () => ({ coords: { latitude: 41.88, longitude: -87.63, accuracy: 10 } })),
+  hasStartedGeofencingAsync: jest.fn(async () => false),
+  startGeofencingAsync: jest.fn(async () => undefined),
+  stopGeofencingAsync: jest.fn(async () => undefined),
+}));
+jest.mock('expo-task-manager', () => ({ defineTask: jest.fn(), isTaskDefined: jest.fn(() => true) }));
+jest.mock('expo-web-browser', () => ({ openBrowserAsync: jest.fn(async () => ({ type: 'opened' })) }));
+jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn(async () => ({ canceled: true, assets: null })) }));
+jest.mock('expo-screen-orientation', () => ({
+  OrientationLock: { DEFAULT: 0, PORTRAIT_UP: 3, LANDSCAPE: 5 },
+  lockAsync: jest.fn(async () => undefined),
+  unlockAsync: jest.fn(async () => undefined),
+}));

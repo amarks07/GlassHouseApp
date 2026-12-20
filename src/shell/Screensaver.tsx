@@ -347,6 +347,7 @@ export function Screensaver({ visible, onWake }: { visible: boolean; onWake: () 
       <Pressable
         style={[StyleSheet.absoluteFill, styles.wrap, { paddingTop: insets.top, paddingBottom: insets.bottom + 16 }]}
         onPress={onWake}
+        accessibilityRole="button"
         accessibilityLabel="Wake">
         {fx && <WeatherFx kind={fx} />}
         {/* equal spacers keep the clock centred; the doors sit centred in the space under the weather */}
