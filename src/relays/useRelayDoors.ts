@@ -28,6 +28,9 @@ interface FlowResult {
 interface RegistryEntry {
   entity_id: string;
   config_entry_id: string | null;
+  /** the name the user gave it in Home Assistant (null = the helper's own name) */
+  name?: string | null;
+  original_name?: string | null;
 }
 
 /* The demo house keeps its doors in memory (there's no server to save them to). */
@@ -78,13 +81,15 @@ export function useRelayDoors() {
       const reg = await registry();
       const out: RelayDoor[] = [];
       for (const e of entries) {
-        const entityId = reg.find((r) => r.config_entry_id === e.entry_id && r.entity_id.startsWith('cover.'))?.entity_id;
+        const entry = reg.find((r) => r.config_entry_id === e.entry_id && r.entity_id.startsWith('cover.'));
+        const entityId = entry?.entity_id;
         if (!entityId) continue;
         // the options form comes back filled in with what's saved; read it, then cancel
         const flow = await apiSend<FlowResult>('POST', '/api/config/config_entries/options/flow', { handler: e.entry_id });
         apiSend('DELETE', `/api/config/config_entries/options/flow/${flow.flow_id}`).catch(() => {});
         const saved = Object.fromEntries((flow.data_schema ?? []).map((f) => [f.name, f.description?.suggested_value]));
-        const name = (store.get(entityId)?.attributes.friendly_name as string | undefined) ?? e.title;
+        // the registry has the name as soon as it's saved; the live state can lag behind a rename
+        const name = entry?.name || (store.get(entityId)?.attributes.friendly_name as string | undefined) || entry?.original_name || e.title;
         const config = parseOptions(saved, name);
         if (config) out.push({ entryId: e.entry_id, entityId, config });
       }
@@ -119,16 +124,32 @@ export function useRelayDoors() {
         return entityId;
       }
       if (existing) {
-        const flow = await apiSend<FlowResult>('POST', '/api/config/config_entries/options/flow', { handler: existing.entryId });
-        const done = await apiSend<FlowResult>('POST', `/api/config/config_entries/options/flow/${flow.flow_id}`, templateOptions(config, { forCreate: false, deviceId }));
-        if (done.type !== 'create_entry') {
-          apiSend('DELETE', `/api/config/config_entries/options/flow/${flow.flow_id}`).catch(() => {});
-          throw new Error(flowError(done));
+        const name = config.name.trim();
+        const renamed = name !== existing.config.name;
+        // a new name alone doesn't need the door's setup saved again
+        const changed = JSON.stringify(templateOptions(config, { forCreate: false, deviceId })) !== JSON.stringify(templateOptions(existing.config, { forCreate: false, deviceId: store.entityDevice[existing.config.relay] }));
+        if (changed) {
+          const flow = await apiSend<FlowResult>('POST', '/api/config/config_entries/options/flow', { handler: existing.entryId });
+          const done = await apiSend<FlowResult>('POST', `/api/config/config_entries/options/flow/${flow.flow_id}`, templateOptions(config, { forCreate: false, deviceId }));
+          if (done.type !== 'create_entry') {
+            apiSend('DELETE', `/api/config/config_entries/options/flow/${flow.flow_id}`).catch(() => {});
+            throw new Error(flowError(done));
+          }
         }
-        if (existing.entityId && config.name !== existing.config.name) {
-          await sendMessage({ type: 'config/entity_registry/update', entity_id: existing.entityId, name: config.name }).catch(() => {});
-          await sendMessage({ type: 'config_entries/update', entry_id: existing.entryId, title: config.name }).catch(() => {});
+        if (renamed) {
+          if (!existing.entityId) throw new Error('Home Assistant is still setting this door up. Try renaming it again in a moment.');
+          try {
+            await sendMessage({ type: 'config/entity_registry/update', entity_id: existing.entityId, name });
+          } catch (e) {
+            // Home Assistant's own errors come back as { code, message }, not Error
+            const why = (e as { message?: unknown } | null)?.message;
+            throw new Error(`Home Assistant didn't rename it${typeof why === 'string' && why ? `: ${why}` : '.'}`);
+          }
+          // the helper's own title, so it matches in Home Assistant's helper list (not critical)
+          await sendMessage({ type: 'config_entries/update', entry_id: existing.entryId, title: name }).catch(() => {});
         }
+        // show the new name right away, before the reload comes back
+        setDoors((list) => list?.map((d) => (d.entryId === existing.entryId ? { ...d, config: { ...config, name } } : d)) ?? list);
         refresh();
         return existing.entityId;
       }
