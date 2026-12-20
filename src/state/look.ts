@@ -1,44 +1,24 @@
-import { useSyncExternalStore } from 'react';
-
-import type { PersonProfile } from '@/people/match';
+import type { PersonalSettings } from '@/people/household';
 import { useSettings } from './settings';
 
-/*
- * The look (theme, background, glass) can be borrowed by a person profile while that person
- * is at the hub. Your saved Appearance settings are never changed; the profile only overlays them.
- */
-let activeId: string | null = null;
-const listeners = new Set<() => void>();
-export function setActivePerson(id: string | null) {
-  if (id === activeId) return;
-  activeId = id;
-  listeners.forEach((l) => l());
-}
-const subscribe = (l: () => void) => {
-  listeners.add(l);
-  return () => {
-    listeners.delete(l);
-  };
-};
-const get = () => activeId;
-export const useActivePersonId = () => useSyncExternalStore(subscribe, get, get);
+export type ActivePerson = PersonalSettings & { id: string };
 
-export function useActivePerson(): PersonProfile | null {
-  const id = useActivePersonId();
-  const { settings } = useSettings();
-  if (!id || !settings.personThemesEnabled) return null;
-  return settings.personThemes.find((p) => p.id === id) ?? null;
+/** Whose settings are showing (the signed-in person, or the one picked at the hub), with their own settings. */
+export function useActivePerson(): ActivePerson | null {
+  const { raw, activePersonId } = useSettings();
+  if (!activePersonId) return null;
+  return { ...raw.people[activePersonId], id: activePersonId };
 }
 
-/** The look in effect right now: your Appearance settings, or the recognized person's. */
+/** The look in effect right now: the active person's own, over the home's. */
 export function useLook() {
   const { settings } = useSettings();
   const person = useActivePerson();
   return {
-    theme: person?.theme ?? settings.theme,
-    backgroundId: person ? person.backgroundId : settings.backgroundId,
-    customBackgroundUri: person ? person.customBackgroundUri : settings.customBackgroundUri,
-    glassStyle: person?.glassStyle ?? settings.glassStyle,
+    theme: settings.theme,
+    backgroundId: settings.backgroundId,
+    customBackgroundUri: settings.customBackgroundUri,
+    glassStyle: settings.glassStyle,
     backgroundBlur: settings.backgroundBlur,
     backgroundDim: settings.backgroundDim,
     person,

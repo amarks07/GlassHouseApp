@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 
@@ -17,6 +17,8 @@ import { breakpointLabel, useLayoutMetrics } from '@/layout/useLayoutMetrics';
 import { useSheets } from '@/sheets/context';
 import { TAB_BAR_HEIGHT } from '@/shell/AppShell';
 import { setTabSwipeBlocked } from '@/shell/tabSwipe';
+import { PersonMenu, PersonSwitcherButton, useHubPerson } from '@/people/PersonSwitcher';
+import { useSettings } from '@/state/settings';
 
 function greeting() {
   const h = new Date().getHours();
@@ -50,6 +52,12 @@ export default function HomeScreen() {
   const sheets = useSheets();
   const summary = useSummary();
   const [editing, setEditing] = useState(false);
+  // the home hub: who's using it, top right
+  const { raw } = useSettings();
+  const hub = raw.homeHub && status !== 'demo';
+  const { current: hubPerson } = useHubPerson();
+  const [personMenu, setPersonMenu] = useState(false);
+  const closePersonMenu = useCallback(() => setPersonMenu(false), []);
   const [interacting, setInteracting] = useState(false);
   const { updateWidget, setLayout } = useDashboards();
   // "Organize it for me": a proposed layout plus the widgets marked high priority
@@ -153,7 +161,7 @@ export default function HomeScreen() {
   ) : (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 20 }}>
       <View style={{ flex: 1 }}>
-        <T v="hero" numberOfLines={1}>{isPhone ? active.name : `${greeting()}`}</T>
+        <T v="hero" numberOfLines={1}>{isPhone ? active.name : hub && hubPerson ? `${greeting()}, ${hubPerson.name.split(' ')[0]}` : `${greeting()}`}</T>
         <T v="caption" numberOfLines={1} style={{ marginTop: 2, fontSize: 13.5 }}>
           {status === 'demo' ? `Demo mode · ${summary}` : status === 'connecting' ? `Reconnecting… · ${summary}` : status === 'error' ? `Offline · ${summary}` : summary}
         </T>
@@ -167,6 +175,7 @@ export default function HomeScreen() {
       )}
       <NotificationBell />
       <IconButton icon="pencil" onPress={() => setEditing(true)} accessibilityLabel="Edit layout" />
+      {hub && <PersonSwitcherButton open={personMenu} onPress={() => setPersonMenu(!personMenu)} />}
     </View>
   );
 
@@ -213,6 +222,7 @@ export default function HomeScreen() {
         )}
       </ScrollView>
       </View>
+      {hub && personMenu && <PersonMenu top={topInset + (isPhone ? 10 : 24) + 56} right={pad} onClose={closePersonMenu} />}
     </>
   );
 }

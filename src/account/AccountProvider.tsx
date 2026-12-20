@@ -4,7 +4,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { newProfileKeys, revokeSignIn } from '@/ha/auth';
 import { useHass } from '@/ha/HomeAssistantProvider';
 import { useSettings } from '@/state/settings';
-import { friendlyAuthError, profileEmail, PROFILE_DATA_KEY, PROFILE_FUNCTION, readProfileKeys, type ProfileKeys } from './logic';
+import { personalSnapshot } from '@/people/household';
+import { encodeHomeKeys, findHomeKeys, friendlyAuthError, HOME_HELPER_NAME, NEEDS_ADMIN, profileEmail, PROFILE_FUNCTION, type ProfileKeys } from './logic';
 import { accountsEnabled, supabase } from './supabase';
 
 interface AccountApi {
@@ -53,12 +54,13 @@ export function withTimeout<T>(p: PromiseLike<T>, ms = 12000): Promise<T> {
 
 /**
  * One sign-in: the Home Assistant user is the Haus Marks user. Once this device is connected,
- * the Home Assistant user's profile keys (kept in Home Assistant's own per-user storage, so only
- * that user can read them) open their Supabase profile, through the `ha-profile` function.
- * Nobody makes a separate account.
+ * the home's keys (kept in a Home Assistant helper every user of that Home Assistant can read)
+ * open the home's saved settings in Supabase, through the `ha-profile` function. Everyone in the
+ * home shares them; each person's own look and Home dashboard are kept per Home Assistant user
+ * inside (src/people/household.ts). Nobody makes a separate account.
  */
 export function AccountProvider({ children }: { children: ReactNode }) {
-  const { settings, update } = useSettings();
+  const { raw: settings, updateRaw: update } = useSettings();
   const { status, haUser, sendMessage } = useHass();
   const [session, setSession] = useState<Session | null>(null);
   const [sessionLoaded, setSessionLoaded] = useState(!accountsEnabled);
@@ -80,8 +82,18 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  // connected as a Home Assistant user: open that user's profile
+  // connected as a Home Assistant user: this device shows their settings from now on
   const haUserId = status === 'connected' ? (haUser?.id ?? null) : null;
+  const haUserName = haUser?.name ?? '';
+  useEffect(() => {
+    if (!haUserId) return;
+    const s = settings;
+    const mine = s.people[haUserId];
+    if (s.accountPersonId === haUserId && mine?.name === haUserName) return;
+    // the first time someone signs in, they keep the look they're looking at
+    update({ accountPersonId: haUserId, people: { ...s.people, [haUserId]: { ...(mine ?? personalSnapshot(s)), name: haUserName } } });
+  }, [haUserId, haUserName, settings, update]);
+  const isAdmin = !!haUser?.isAdmin;
   const sessionEmail = session?.user.email ?? null;
   // opened once per Home Assistant user: a failure waits for the next sign-in or app start
   // instead of retrying in a loop
@@ -94,15 +106,19 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     const done = (error: string | null) => alive && setSync({ busy: false, error });
     (async () => {
       try {
-        const stored = await sendMessage<{ value: unknown }>({ type: 'frontend/get_user_data', key: PROFILE_DATA_KEY });
-        let keys: ProfileKeys | null = readProfileKeys(stored?.value);
+        const states = await sendMessage<{ entity_id: string; state: string; attributes: Record<string, unknown> }[]>({ type: 'get_states' });
+        let keys: ProfileKeys | null = findHomeKeys(states ?? []);
         if (keys && sessionEmail === profileEmail(keys.id)) return done(null);
+        if (!keys && !isAdmin) {
+          if (sessionEmail) await client.auth.signOut({ scope: 'local' });
+          return done(NEEDS_ADMIN);
+        }
         if (alive) setSync({ busy: true, error: null });
         if (!keys) {
           keys = newProfileKeys();
-          await sendMessage({ type: 'frontend/set_user_data', key: PROFILE_DATA_KEY, value: keys });
+          await sendMessage({ type: 'input_text/create', name: HOME_HELPER_NAME, icon: 'mdi:home-heart', min: 0, max: 255, mode: 'password', initial: encodeHomeKeys(keys) });
         }
-        // a different Home Assistant user's profile was open on this device
+        // a different home was open on this device
         if (sessionEmail) await client.auth.signOut({ scope: 'local' });
         const made = await withTimeout(client.functions.invoke(PROFILE_FUNCTION, { body: keys }));
         if (made.error) throw made.error;
@@ -116,7 +132,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     return () => {
       alive = false;
     };
-  }, [haUserId, sessionEmail, sessionLoaded, sendMessage]);
+  }, [haUserId, isAdmin, sessionEmail, sessionLoaded, sendMessage]);
 
   const beforeSignOut = useRef(new Set<() => Promise<void>>());
   const onBeforeSignOut = useCallback((fn: () => Promise<void>) => {
@@ -137,7 +153,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     openedFor.current = null;
     const { haUrl, haAuth } = settingsRef.current;
     if (haAuth) await withTimeout(revokeSignIn(haUrl, haAuth), 5000).catch(() => {});
-    update({ haUrl: '', haToken: '', haAuth: null, haRemoteUrl: '', onboarded: false, demoMode: false });
+    update({ haUrl: '', haToken: '', haAuth: null, haRemoteUrl: '', onboarded: false, demoMode: false, accountPersonId: null });
     if (supabase) await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
   }, [update]);
 
