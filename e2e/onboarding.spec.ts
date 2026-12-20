@@ -1,8 +1,8 @@
 import { expect, openDemo, test } from './fixtures';
 
-test('first launch offers connect and the demo house', async ({ page }) => {
+test('first launch offers Home Assistant sign-in and, in test builds, the demo house', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Connect' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign in with Home Assistant' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Explore the demo house instead' })).toBeVisible();
 });
 

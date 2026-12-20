@@ -42,6 +42,9 @@ example
 /ios
 /android
 
+# local Supabase keys (see .env.example)
+.env
+
 # tests
 coverage/
 playwright-report/

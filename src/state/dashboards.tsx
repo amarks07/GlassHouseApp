@@ -86,7 +86,7 @@ function withLayout(d: Dashboard, bp: Breakpoint, items: GridItem[] | undefined,
   return { ...d, layouts: { ...d.layouts, [bp]: items } as Dashboard['layouts'], layoutCols: { ...d.layoutCols, [bp]: cols } };
 }
 
-interface Stored {
+export interface Stored {
   dashboards: Dashboard[];
   activeId: string;
 }
@@ -200,18 +200,28 @@ interface DashboardsContextValue {
   duplicateDashboard: (id: string, name: string) => string;
   renameDashboard: (id: string, name: string) => void;
   removeDashboard: (id: string) => void;
+  /** everything saved, for the signed-in user's profile (src/account/ProfileSync) */
+  stored: Stored;
+  /** saved dashboards have been read from this device */
+  loaded: boolean;
+  /** replace everything (from the profile; null = back to the starting dashboard) */
+  replaceStored: (s: Stored | null) => void;
 }
 
 const Ctx = createContext<DashboardsContextValue | null>(null);
 
 export function DashboardsProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<Stored>(initial);
+  const [loaded, setLoaded] = useState(false);
   const { settings } = useSettings();
   const gridCols = settings.columns;
   const colsFor = useCallback((bp: Breakpoint) => (bp === 'phone' ? PHONE_COLUMNS : gridCols), [gridCols]);
 
   useEffect(() => {
-    loadJSON(KEY, initial).then((s) => setState(s.dashboards?.length ? s : initial));
+    loadJSON(KEY, initial).then((s) => {
+      setState(s.dashboards?.length ? s : initial);
+      setLoaded(true);
+    });
   }, []);
 
   const mutate = useCallback((fn: (s: Stored) => Stored) => {
@@ -308,6 +318,9 @@ export function DashboardsProvider({ children }: { children: ReactNode }) {
       },
       renameDashboard: (id, name) =>
         mutate((s) => ({ ...s, dashboards: s.dashboards.map((d) => (d.id === id ? { ...d, name } : d)) })),
+      stored: state,
+      loaded,
+      replaceStored: (next) => mutate(() => (next?.dashboards?.length ? next : initial)),
       removeDashboard: (id) =>
         mutate((s) => {
           if (s.dashboards.length <= 1) return s;
@@ -315,7 +328,7 @@ export function DashboardsProvider({ children }: { children: ReactNode }) {
           return { dashboards, activeId: s.activeId === id ? dashboards[0].id : s.activeId };
         }),
     }),
-    [state, active, colsFor, mutate, mutateActive],
+    [state, loaded, active, colsFor, mutate, mutateActive],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

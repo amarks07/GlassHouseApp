@@ -43,7 +43,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # test build: includes the demo house the e2e suite drives (not in real builds)
       - run: npm run build:web
+        env:
+          EXPO_PUBLIC_DEMO_HOUSE: '1'
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
       - uses: actions/upload-artifact@v4

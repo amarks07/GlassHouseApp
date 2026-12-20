@@ -6,7 +6,12 @@ import { Animated, Linking, Platform, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { AccountProvider } from '@/account/AccountProvider';
+import { gate } from '@/account/logic';
+import { completeWebSignIn } from '@/ha/auth';
+import { ProfileSync } from '@/account/ProfileSync';
 import { Background } from '@/components/Background';
+import { Spinner } from '@/components/controls';
 import { playEntry } from '@/components/Enter';
 import { SharedSchedulesProvider } from '@/automation/SharedSchedules';
 import { ConfirmProvider } from '@/components/Confirm';
@@ -28,10 +33,14 @@ import { SettingsProvider, useSettings } from '@/state/settings';
 import { usePalette } from '@/state/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+// web: the Home Assistant sign-in popup lands here and hands its result back
+completeWebSignIn();
 
 function Root() {
   const target = useRef(null) as unknown as BlurTargetRef;
   const { loaded, settings } = useSettings();
+  const screen = gate({ settingsLoaded: loaded, onboarded: settings.onboarded });
+
   const p = usePalette();
   const { asleep, poke, wake } = useIdleScreensaver();
   const appActive = useAppActive();
@@ -75,7 +84,13 @@ function Root() {
         <Background />
       </BlurTargetView>
       <BlurTargetContext.Provider value={target}>
-        {!loaded ? null : settings.onboarded ? (
+        {screen === 'loading' ? (
+          loaded ? (
+            <View style={styles.center} accessibilityLabel="Loading">
+              <Spinner size="large" />
+            </View>
+          ) : null
+        ) : screen === 'app' ? (
           <>
             <Animated.View style={{ flex: 1, opacity: ui }} pointerEvents={asleep ? 'none' : 'auto'} importantForAccessibility={asleep ? 'no-hide-descendants' : 'auto'}>
               <FeedVisible visible={!asleep && appActive}>
@@ -98,6 +113,7 @@ function Root() {
         )}
       </BlurTargetContext.Provider>
       <SystemEffects />
+      <ProfileSync />
       <NotificationLinks />
     </View>
   );
@@ -109,11 +125,13 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <SettingsProvider>
           <HomeAssistantProvider>
-            <SharedSchedulesProvider>
-              <DashboardsProvider>
-                <Root />
-              </DashboardsProvider>
-            </SharedSchedulesProvider>
+            <AccountProvider>
+              <SharedSchedulesProvider>
+                <DashboardsProvider>
+                  <Root />
+                </DashboardsProvider>
+              </SharedSchedulesProvider>
+            </AccountProvider>
           </HomeAssistantProvider>
         </SettingsProvider>
       </SafeAreaProvider>
@@ -123,4 +141,5 @@ export default function RootLayout() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 });

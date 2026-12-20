@@ -1,4 +1,5 @@
 import {
+  Auth,
   createConnection,
   createLongLivedTokenAuth,
   ERR_CANNOT_CONNECT,
@@ -20,6 +21,7 @@ import {
 } from 'react';
 
 import { useSettings } from '@/state/settings';
+import type { HaOAuth } from './auth';
 import { addressCandidates, explainProbe, probeHa } from './diagnose';
 import { applyDemoService, createDemoEntities, demoAreas, demoEntityAreas } from './demo';
 import { EntityStore, type Area } from './store';
@@ -31,6 +33,28 @@ import { EntityStore, type Area } from './store';
  * connected    – live
  * error        – couldn't connect; retries automatically
  */
+/** The Home Assistant user an access token belongs to (websocket `auth/current_user`). */
+export interface HaUser {
+  id: string;
+  name: string;
+  isOwner: boolean;
+  isAdmin: boolean;
+}
+
+/** "Owner", "Administrator" or "User", for showing next to the name. */
+export function haUserRole(u: Pick<HaUser, 'isOwner' | 'isAdmin'>): string {
+  return u.isOwner ? 'Owner' : u.isAdmin ? 'Administrator' : 'User';
+}
+
+async function fetchHaUser(c: Connection): Promise<HaUser | null> {
+  try {
+    const u = await c.sendMessagePromise<{ id: string; name: string; is_owner: boolean; is_admin: boolean }>({ type: 'auth/current_user' });
+    return { id: u.id, name: u.name, isOwner: !!u.is_owner, isAdmin: !!u.is_admin };
+  } catch {
+    return null;
+  }
+}
+
 export type HaStatus = 'demo' | 'unconfigured' | 'connecting' | 'connected' | 'error';
 
 interface HaContextValue {
@@ -39,6 +63,10 @@ interface HaContextValue {
   error: string | null;
   haUrl: string;
   token: string;
+  /** Home Assistant refused the access token (expired, deleted or wrong): ask for a new one */
+  tokenRejected: boolean;
+  /** who the access token belongs to (null until connected, or if Home Assistant won't say) */
+  haUser: HaUser | null;
   /** retry the connection now */
   reconnect: () => void;
   callService: (domain: string, service: string, data?: Record<string, unknown>) => Promise<void>;
@@ -100,12 +128,25 @@ export async function diagnoseError(err: unknown, url: string): Promise<string> 
  * Find Home Assistant for what someone typed: a bare host tries port 8123, then port 80.
  * Returns the address that worked (to save), or the most useful error.
  */
-export async function findConnection(input: string, token: string): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
+/** Who signs in: a long-lived token, or a Home Assistant sign-in (refreshes itself). */
+export type HaCredential = string | HaOAuth;
+
+function makeAuth(url: string, cred: HaCredential, save?: (a: HaOAuth) => void): Auth {
+  if (typeof cred === 'string') return createLongLivedTokenAuth(url, cred);
+  return new Auth(
+    { hassUrl: url, clientId: cred.clientId, access_token: cred.accessToken, refresh_token: cred.refreshToken, expires: cred.expires, expires_in: 1800 },
+    (d) => {
+      if (d && save) save({ ...cred, accessToken: d.access_token, expires: d.expires });
+    },
+  );
+}
+
+export async function findConnection(input: string, token: HaCredential): Promise<{ ok: true; url: string; user: HaUser | null } | { ok: false; error: string }> {
   const urls = addressCandidates(input);
   let first: { ok: false; error: string } | null = null;
   for (const url of urls) {
     const res = await testConnection(url, token);
-    if (res.ok) return { ok: true, url };
+    if (res.ok) return { ok: true, url, user: res.user };
     // Home Assistant answered here but refused the token: that's the error that matters
     if (res.authFailed) return { ok: false, error: res.error };
     first ??= { ok: false, error: res.error };
@@ -113,36 +154,65 @@ export async function findConnection(input: string, token: string): Promise<{ ok
   return first ?? { ok: false, error: 'Enter the address of your Home Assistant.' };
 }
 
+/**
+ * Find Home Assistant at what someone typed, before signing in (no token yet): the first
+ * candidate address whose /api/ answers like Home Assistant does (401 without a token).
+ */
+export async function findServer(input: string): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
+  const urls = addressCandidates(input);
+  let first: string | null = null;
+  for (const url of urls) {
+    const probe = await probeHa(url);
+    if (probe.kind === 'status' && (probe.status === 401 || probe.status === 200)) return { ok: true, url };
+    first ??= explainProbe(url, probe);
+  }
+  return { ok: false, error: first ?? 'Enter the address of your Home Assistant.' };
+}
+
 /** Try a connection without saving anything. Used by first-run setup. */
-export async function testConnection(url: string, token: string): Promise<{ ok: true } | { ok: false; error: string; authFailed: boolean }> {
+export async function testConnection(url: string, token: HaCredential): Promise<{ ok: true; user: HaUser | null } | { ok: false; error: string; authFailed: boolean }> {
   try {
-    const conn = await createConnection({ auth: createLongLivedTokenAuth(url, token) });
+    const conn = await createConnection({ auth: makeAuth(url, token) });
+    const user = await fetchHaUser(conn);
     conn.close();
-    return { ok: true };
+    return { ok: true, user };
   } catch (err) {
     return { ok: false, error: await diagnoseError(err, url), authFailed: err === ERR_INVALID_AUTH };
   }
 }
 
 export function HomeAssistantProvider({ children }: { children: ReactNode }) {
-  const { settings, loaded } = useSettings();
+  const { settings, loaded, update } = useSettings();
   const [store] = useState(() => new EntityStore());
+  const authRef = useRef<Auth | null>(null);
+  // the latest sign-in, read when connecting (its access token changes every 30 minutes)
+  const oauthRef = useRef(settings.haAuth);
+  useEffect(() => {
+    oauthRef.current = settings.haAuth;
+  }, [settings.haAuth]);
   const connRef = useRef<Connection | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   const haUrl = normalizeHaAddress(settings.haUrl);
-  const token = settings.haToken.trim();
-  const configured = !!haUrl && !!token;
+  const oauth = settings.haAuth;
+  // the current access token: the long-lived one, or the sign-in's (kept fresh by Auth)
+  const token = oauth ? oauth.accessToken : settings.haToken.trim();
+  // what identifies the sign-in (not the access token, which refreshes)
+  const credKey = oauth ? `oauth:${oauth.refreshToken}` : settings.haToken.trim();
+  const configured = !!haUrl && !!credKey;
   const useDemo = settings.demoMode;
-  const connKey = `${haUrl}|${token}|${attempt}`;
+  const connKey = `${haUrl}|${credKey}|${attempt}`;
   // connection state is only written from async callbacks, tagged with the attempt it belongs to
-  const [conn, setConn] = useState<{ key: string; status: HaStatus; error: string | null }>({
+  const [haUserState, setHaUser] = useState<{ key: string; user: HaUser | null }>({ key: '', user: null });
+  const haUser = !useDemo && haUserState.key === `${haUrl}|${credKey}` ? haUserState.user : null;
+  const [conn, setConn] = useState<{ key: string; status: HaStatus; error: string | null; authFailed?: boolean }>({
     key: '',
     status: 'connecting',
     error: null,
   });
   const status: HaStatus = useDemo ? 'demo' : !configured ? 'unconfigured' : conn.key === connKey ? conn.status : 'connecting';
   const error = !useDemo && conn.key === connKey ? conn.error : null;
+  const tokenRejected = status === 'error' && conn.key === connKey && !!conn.authFailed;
 
   useEffect(() => {
     if (!loaded) return;
@@ -162,12 +232,14 @@ export function HomeAssistantProvider({ children }: { children: ReactNode }) {
     }
 
     const key = connKey;
-    const set = (s: HaStatus, e: string | null = null) => {
-      if (!cancelled) setConn({ key, status: s, error: e });
+    const set = (s: HaStatus, e: string | null = null, authFailed = false) => {
+      if (!cancelled) setConn({ key, status: s, error: e, authFailed });
     };
     (async () => {
       try {
-        const c = await createConnection({ auth: createLongLivedTokenAuth(haUrl, token) });
+        const auth = makeAuth(haUrl, oauthRef.current ?? credKey, (a) => update({ haAuth: a }));
+        authRef.current = auth;
+        const c = await createConnection({ auth });
         if (cancelled) {
           c.close();
           return;
@@ -176,7 +248,12 @@ export function HomeAssistantProvider({ children }: { children: ReactNode }) {
         unsubEntities = subscribeEntities(c, (ents) => store.setAll(ents));
         c.addEventListener('ready', () => set('connected'));
         c.addEventListener('disconnected', () => set('connecting'));
+        // the token stopped working while connected (it expired, or was deleted in Home Assistant)
+        c.addEventListener('reconnect-error', (_c, e) => {
+          if (e === ERR_INVALID_AUTH) set('error', describeError(e, haUrl), true);
+        });
         set('connected');
+        fetchHaUser(c).then((u) => !cancelled && setHaUser({ key: `${haUrl}|${credKey}`, user: u }));
         loadAreas((m) => c.sendMessagePromise(m as never), store).catch(() => {});
         // A connection that dies quietly (Wi-Fi drops, the device sleeps) never reports closing:
         // ping every 30 s and, if Home Assistant doesn't answer within 10 s, reconnect.
@@ -191,8 +268,9 @@ export function HomeAssistantProvider({ children }: { children: ReactNode }) {
           }, HEARTBEAT_TIMEOUT_MS);
         }, HEARTBEAT_MS);
       } catch (err) {
-        set('error', describeError(err, haUrl));
-        diagnoseError(err, haUrl).then((msg) => set('error', msg)).catch(() => {});
+        const authFailed = err === ERR_INVALID_AUTH;
+        set('error', describeError(err, haUrl), authFailed);
+        diagnoseError(err, haUrl).then((msg) => set('error', msg, authFailed)).catch(() => {});
         // keep trying in the background (a rejected token won't fix itself, so don't hammer it)
         if (err !== ERR_INVALID_AUTH) retry = setTimeout(() => !cancelled && setAttempt((n) => n + 1), RETRY_MS);
       }
@@ -206,10 +284,10 @@ export function HomeAssistantProvider({ children }: { children: ReactNode }) {
       connRef.current?.close();
       connRef.current = null;
     };
-  }, [loaded, useDemo, configured, haUrl, token, connKey, store]);
+  }, [loaded, useDemo, configured, haUrl, credKey, connKey, store, update]);
 
   // a different server (not just a retry) starts from an empty, "loading" store
-  const serverKey = `${useDemo}|${haUrl}|${token}`;
+  const serverKey = `${useDemo}|${haUrl}|${credKey}`;
   const lastServer = useRef(serverKey);
   useEffect(() => {
     if (lastServer.current !== serverKey && !useDemo) store.reset();
@@ -261,14 +339,21 @@ export function HomeAssistantProvider({ children }: { children: ReactNode }) {
     [useDemo, conn.key, conn.status],
   );
 
+  // a usable access token for REST calls (a signed-in device refreshes it when due)
+  const bearer = useCallback(async () => {
+    const a = authRef.current;
+    if (oauthRef.current && a?.expired) await a.refreshAccessToken();
+    return oauthRef.current && a ? a.accessToken : token;
+  }, [token]);
+
   const apiGet = useCallback(
     async <T,>(path: string): Promise<T> => {
       if (useDemo || !haUrl) throw new Error('Not connected to Home Assistant');
-      const res = await fetch(`${haUrl}${path}`, { headers: { Authorization: `Bearer ${token}` } });
+      const res = await fetch(`${haUrl}${path}`, { headers: { Authorization: `Bearer ${await bearer()}` } });
       if (!res.ok) throw new Error(`Home Assistant answered ${res.status}`);
       return (await res.json()) as T;
     },
-    [useDemo, haUrl, token],
+    [useDemo, haUrl, bearer],
   );
 
   const apiSend = useCallback(
@@ -276,15 +361,15 @@ export function HomeAssistantProvider({ children }: { children: ReactNode }) {
       if (useDemo || !haUrl) throw new Error('Not connected to Home Assistant');
       const res = await fetch(`${haUrl}${path}`, {
         method,
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        headers: { Authorization: `Bearer ${await bearer()}`, 'Content-Type': 'application/json' },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
-      if (res.status === 401 || res.status === 403) throw new Error('Home Assistant needs an administrator token for this.');
+      if (res.status === 401 || res.status === 403) throw new Error('Home Assistant needs an administrator for this.');
       if (!res.ok) throw new Error(`Home Assistant answered ${res.status}`);
       const text = await res.text();
       return (text ? JSON.parse(text) : {}) as T;
     },
-    [useDemo, haUrl, token],
+    [useDemo, haUrl, bearer],
   );
 
   const getCameraStream = useCallback(
@@ -314,8 +399,8 @@ export function HomeAssistantProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ store, status, error, haUrl, token, reconnect, callService, sendMessage, subscribeMessage, apiGet, apiSend, getCameraStream, cameraSnapshotUrl }),
-    [store, status, error, haUrl, token, reconnect, callService, sendMessage, subscribeMessage, apiGet, apiSend, getCameraStream, cameraSnapshotUrl],
+    () => ({ store, status, error, tokenRejected, haUrl, token, haUser, reconnect, callService, sendMessage, subscribeMessage, apiGet, apiSend, getCameraStream, cameraSnapshotUrl }),
+    [store, status, error, tokenRejected, haUrl, token, haUser, reconnect, callService, sendMessage, subscribeMessage, apiGet, apiSend, getCameraStream, cameraSnapshotUrl],
   );
   return <HaContext.Provider value={value}>{children}</HaContext.Provider>;
 }

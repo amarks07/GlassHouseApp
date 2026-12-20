@@ -1,0 +1,6 @@
+/**
+ * The demo house (src/ha/demo.ts) is a test fixture, not part of the app: people sign in and
+ * link their own Home Assistant, or nothing. It's only offered in test builds
+ * (EXPO_PUBLIC_DEMO_HOUSE=1, used by the e2e suite) and under Jest.
+ */
+export const demoHouseAvailable = process.env.EXPO_PUBLIC_DEMO_HOUSE === '1' || process.env.NODE_ENV === 'test';

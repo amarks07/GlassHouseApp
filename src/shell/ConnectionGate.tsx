@@ -7,8 +7,8 @@ import { Glass } from '@/components/Glass';
 import { Icon, type IconName } from '@/components/Icon';
 import { useHaReady, useHass } from '@/ha/HomeAssistantProvider';
 import { useLayoutMetrics } from '@/layout/useLayoutMetrics';
-import { useSettings } from '@/state/settings';
 import { colors } from '@/theme';
+import { TokenRenewal } from './TokenRenewal';
 
 function hostOf(url: string) {
   return url.replace(/^https?:\/\//, '').replace(/\/.*$/, '') || 'Home Assistant';
@@ -39,7 +39,6 @@ function StateCard({ icon, iconColor, title, body, children }: { icon?: IconName
  */
 export function ConnectionGate({ children }: { children: ReactNode }) {
   const { status } = useHass();
-  const { update } = useSettings();
   const ready = useHaReady();
   const router = useRouter();
   const openSettings = () => router.navigate('/settings' as never);
@@ -48,7 +47,6 @@ export function ConnectionGate({ children }: { children: ReactNode }) {
     return (
       <StateCard icon="server" title="Home Assistant isn't set up" body="Add your server's IP address and an access token to see your home here.">
         <Button label="Set up connection" kind="primary" icon="settings" onPress={openSettings} />
-        <Button label="Use demo house" icon="sparkles" onPress={() => update({ demoMode: true })} />
       </StateCard>
     );
   }
@@ -57,12 +55,12 @@ export function ConnectionGate({ children }: { children: ReactNode }) {
   return <View style={{ flex: 1 }}>{children}</View>;
 }
 
-export type ConnectionPhase = 'launching' | 'reconnecting' | 'disconnected' | null;
+export type ConnectionPhase = 'launching' | 'reconnecting' | 'disconnected' | 'tokenExpired' | null;
 
 /** Which full-screen connection state to show (null: none). Pure. */
-export function connectionPhase(status: string, ready: boolean): ConnectionPhase {
+export function connectionPhase(status: string, ready: boolean, tokenRejected = false): ConnectionPhase {
   if (status === 'unconfigured') return null;
-  if (status === 'error') return 'disconnected';
+  if (status === 'error') return tokenRejected ? 'tokenExpired' : 'disconnected';
   if (!ready) return 'launching';
   if (status === 'connecting') return 'reconnecting';
   return null;
@@ -77,12 +75,11 @@ const RECONNECT_GRACE_MS = 1500;
  * be fixed. Fades in and out.
  */
 export function ConnectionScreen({ hidden }: { hidden: boolean }) {
-  const { status, error, haUrl, reconnect } = useHass();
-  const { update } = useSettings();
+  const { status, error, haUrl, reconnect, tokenRejected } = useHass();
   const ready = useHaReady();
   const router = useRouter();
   const { insets } = useLayoutMetrics();
-  const raw = hidden ? null : connectionPhase(status, ready);
+  const raw = hidden ? null : connectionPhase(status, ready, tokenRejected);
 
   // reconnecting waits out the grace period before it shows
   const [graceOver, setGraceOver] = useState<boolean>(false);
@@ -127,6 +124,9 @@ export function ConnectionScreen({ hidden }: { hidden: boolean }) {
       accessibilityViewIsModal
       accessibilityLiveRegion="polite">
       <Glass radius={0} elevated style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', padding: 28, paddingTop: insets.top + 28, paddingBottom: insets.bottom + 28 }]}>
+        {shown === 'tokenExpired' ? (
+          <TokenRenewal />
+        ) : (
         <View style={{ width: '100%', maxWidth: 480, alignItems: 'center' }}>
           <View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: view.color, alignItems: 'center', justifyContent: 'center', marginBottom: 22 }}>
             <Icon name={view.icon} size={44} color="#fff" />
@@ -138,10 +138,10 @@ export function ConnectionScreen({ hidden }: { hidden: boolean }) {
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 26 }}>
               <Button label="Try again" kind="primary" icon="refresh" onPress={reconnect} />
               <Button label="Connection settings" icon="settings" onPress={() => router.navigate('/settings?section=ha' as never)} />
-              <Button label="Use demo house" icon="sparkles" onPress={() => update({ demoMode: true })} />
             </View>
           )}
         </View>
+        )}
       </Glass>
     </Animated.View>
   );
