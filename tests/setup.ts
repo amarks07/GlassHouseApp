@@ -1,3 +1,4 @@
+/// <reference types="jest" />
 // Shared Jest setup for unit and component tests.
 import 'react-native-gesture-handler/jestSetup';
 
