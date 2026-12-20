@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 
+import { AutomationsButton, DeviceAutomations } from '@/automation/DeviceAutomations';
+import { groupKey } from '@/automation/schedules';
 import { ColorWheel } from '@/components/ColorWheel';
 import { LightFaders } from '@/components/LightFaders';
 import { Bubble, Chip, IconButton, Segmented, Slider, T, Toggle } from '@/components/controls';
@@ -50,6 +52,7 @@ export function LightSheet({
   const { callService } = useHass();
   const p = usePalette();
   const pendingAny = useIsPending(target0(entityIds, groupId));
+  const [showAutomations, setShowAutomations] = useState(false);
 
   const scoped = scope === 'all' ? undefined : lights[entityIds.indexOf(scope)];
   const reference = scoped ?? group ?? lights.find(isOn) ?? lights[0];
@@ -91,6 +94,21 @@ export function LightSheet({
     ? `${title ? `${title} · ` : ''}${lightSummary(scoped)}`
     : `${lights.filter(isOn).length} of ${lights.length} on · ${avgPct}%`;
   const accent = anyOn ? lightColor(reference) : undefined;
+  // schedules follow the scope: one light, the room's HA group, or every light in the room
+  const roomWide = scope === 'all' && !groupId && entityIds.length > 1;
+  const scheduleKey = scope === 'all' ? (groupId ?? (roomWide ? groupKey(entityIds) : entityIds[0])) : scope;
+
+  if (showAutomations) {
+    return (
+      <DeviceAutomations
+        scheduleKey={scheduleKey}
+        targets={roomWide ? entityIds : undefined}
+        device={headerName}
+        dimmable={canDim}
+        onBack={() => setShowAutomations(false)}
+      />
+    );
+  }
 
   const wheelSize = isPhone ? Math.min(width - 32 - 120 - 16, 220) : 250;
   const brightnessH = isPhone ? 300 : 440;
@@ -102,6 +120,7 @@ export function LightSheet({
         <T v="title" numberOfLines={1}>{headerName}</T>
         <T v="caption" numberOfLines={1}>{headerSub}</T>
       </View>
+      <AutomationsButton scheduleKey={scheduleKey} device={headerName} size={38} onPress={() => setShowAutomations(true)} />
       <Toggle label={headerName} value={anyOn} onChange={(v) => callService('light', v ? 'turn_on' : 'turn_off', { entity_id: target })} />
       <IconButton icon="x" size={38} onPress={onClose} accessibilityLabel="Close" />
     </View>

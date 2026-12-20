@@ -13,6 +13,7 @@ import { ProfileSync } from '@/account/ProfileSync';
 import { Background } from '@/components/Background';
 import { Spinner } from '@/components/controls';
 import { playEntry } from '@/components/Enter';
+import { SharedSchedulesProvider } from '@/automation/SharedSchedules';
 import { ConfirmProvider } from '@/components/Confirm';
 import { BlurTargetContext, type BlurTargetRef } from '@/components/Glass';
 import { HomeAssistantProvider } from '@/ha/HomeAssistantProvider';
@@ -125,9 +126,11 @@ export default function RootLayout() {
         <SettingsProvider>
           <HomeAssistantProvider>
             <AccountProvider>
-              <DashboardsProvider>
-                <Root />
-              </DashboardsProvider>
+              <SharedSchedulesProvider>
+                <DashboardsProvider>
+                  <Root />
+                </DashboardsProvider>
+              </SharedSchedulesProvider>
             </AccountProvider>
           </HomeAssistantProvider>
         </SettingsProvider>

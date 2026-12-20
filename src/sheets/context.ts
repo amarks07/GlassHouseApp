@@ -14,6 +14,7 @@ export type SheetSpec =
   | { kind: 'notifications' }
   | { kind: 'externalApp'; appId: string }
   | { kind: 'thermostat'; entityId: string; widgetId?: string }
+  | { kind: 'device'; entityId: string; title?: string }
   | { kind: 'rooms' };
 
 export interface SheetsApi {
@@ -42,3 +43,9 @@ export const cameraOpenStore = {
   },
   get: () => cameraOpen,
 };
+
+/** The menu for a light, switch, plug or fan (lights get the full light controls). */
+export function openDeviceMenu(api: SheetsApi, entityId: string, title?: string) {
+  if (entityId.startsWith('light.')) api.open({ kind: 'light', entityIds: [entityId], title });
+  else api.open({ kind: 'device', entityId, title });
+}

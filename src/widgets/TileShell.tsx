@@ -35,6 +35,7 @@ export function TileShell({
   accessibilityHint,
   delayLongPress = 450,
   asButton,
+  longPressLabel,
 }: {
   children: ReactNode;
   active?: boolean;
@@ -48,6 +49,8 @@ export function TileShell({
   delayLongPress?: number;
   /** the whole tile is one control (e.g. a lock): announce it as a button */
   asButton?: boolean;
+  /** what press-and-hold does, offered to screen readers as an action */
+  longPressLabel?: string;
 }) {
   const haptic = useHaptic();
   return (
@@ -58,6 +61,8 @@ export function TileShell({
         accessibilityRole={asButton ? 'button' : undefined}
         disabled={editing}
         delayLongPress={delayLongPress}
+        accessibilityActions={onLongPress && longPressLabel ? [{ name: 'longpress', label: longPressLabel }] : undefined}
+        onAccessibilityAction={(ev) => ev.nativeEvent.actionName === 'longpress' && onLongPress?.()}
         onPress={onPress}
         onLongPress={
           onLongPress

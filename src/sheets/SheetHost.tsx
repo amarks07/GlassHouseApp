@@ -9,6 +9,7 @@ import { usePalette } from '@/state/theme';
 import { setCameraOpen, SheetsContext, type SheetSpec } from './context';
 import { RoomsEditorSheet } from './RoomsEditorSheet';
 import { ThermostatSheet } from './ThermostatSheet';
+import { DeviceSheet } from './DeviceSheet';
 import { LightSheet } from './LightSheet';
 import { PanelSheet } from './PanelSheet';
 import { AlertSheet, NotificationsSheet } from '@/alerts/AlertSheets';
@@ -144,6 +145,9 @@ export function SheetHost({ children }: { children: ReactNode }) {
         break;
       case 'rooms':
         content = <RoomsEditorSheet onClose={close} />;
+        break;
+      case 'device':
+        content = <DeviceSheet entityId={spec.entityId} title={spec.title} onClose={close} />;
         break;
       case 'thermostat':
         content = <ThermostatSheet entityId={spec.entityId} widgetId={spec.widgetId} onClose={close} />;

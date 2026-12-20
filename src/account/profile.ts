@@ -30,6 +30,8 @@ export const LOCAL_KEYS = [
   'defaultsVersion',
   'customBackgrounds',
   'customBackgroundUri',
+  // whether this device's old schedules were copied up to Home Assistant
+  'schedulesShared',
 ] as const satisfies readonly (keyof Settings)[];
 
 /** One value for phones, one for wall hubs and tablets. */
