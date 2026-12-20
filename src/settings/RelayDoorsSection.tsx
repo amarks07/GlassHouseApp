@@ -1,6 +1,7 @@
 import type { HassEntity } from 'home-assistant-js-websocket';
 import { useState } from 'react';
-import { TextInput, View } from 'react-native';
+import { View } from 'react-native';
+import { TextInput } from '@/components/TextInput';
 
 import { useConfirm } from '@/components/Confirm';
 import { Bubble, Button, Chip, LoadingBlock, Segmented, T } from '@/components/controls';

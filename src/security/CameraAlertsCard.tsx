@@ -1,4 +1,5 @@
-import { TextInput, View } from 'react-native';
+import { View } from 'react-native';
+import { TextInput } from '@/components/TextInput';
 
 import { Bubble, Chip, Segmented, T, Toggle } from '@/components/controls';
 import { Glass } from '@/components/Glass';

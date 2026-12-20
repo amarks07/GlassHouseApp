@@ -1,8 +1,9 @@
 import { useRouter } from 'expo-router';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
 import { Animated, Platform, StyleSheet, View } from 'react-native';
 
 import { Button, Spinner, T } from '@/components/controls';
+import { holdEntry, releaseEntry } from '@/components/Enter';
 import { Glass } from '@/components/Glass';
 import { Icon, type IconName } from '@/components/Icon';
 import { useHaReady, useHass } from '@/ha/HomeAssistantProvider';
@@ -66,8 +67,23 @@ export function connectionPhase(status: string, ready: boolean, tokenRejected = 
   return null;
 }
 
+/**
+ * Keeps the launch screen up until its minimum time has passed, even if Home Assistant was
+ * ready sooner (not while hidden on Settings). Pure.
+ */
+export function launchPhase(
+  phase: ConnectionPhase,
+  { launched, launchMinDone, hidden }: { launched: boolean; launchMinDone: boolean; hidden: boolean },
+): ConnectionPhase {
+  if (phase === null && launched && !launchMinDone && !hidden) return 'launching';
+  return phase;
+}
+
 /** Brief blips (a phone waking, Wi-Fi roaming) don't flash the reconnecting screen. */
 const RECONNECT_GRACE_MS = 1500;
+
+/** The launch screen stays up at least this long, so a fast connection doesn't just flash it. */
+export const MIN_LAUNCH_MS = 1400;
 
 /**
  * Full-screen page over the whole app while it launches, reconnects or can't reach Home
@@ -91,7 +107,15 @@ export function ConnectionScreen({ hidden }: { hidden: boolean }) {
       setGraceOver(false);
     };
   }, [raw]);
-  const phase = raw === 'reconnecting' && !graceOver ? null : raw;
+  // the launch screen keeps its minimum time on screen (counted from app start), then fades out
+  const [launchMinDone, setLaunchMinDone] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setLaunchMinDone(true), MIN_LAUNCH_MS);
+    return () => clearTimeout(t);
+  }, []);
+  const [launched, setLaunched] = useState(raw === 'launching');
+  if (raw === 'launching' && !launched) setLaunched(true);
+  const phase = launchPhase(raw === 'reconnecting' && !graceOver ? null : raw, { launched, launchMinDone, hidden });
 
   // keep the last phase on screen while fading out
   const [shown, setShown] = useState<ConnectionPhase>(phase);
@@ -101,9 +125,19 @@ export function ConnectionScreen({ hidden }: { hidden: boolean }) {
     setPrevPhase(phase);
     if (phase) setShown(phase);
   }
+  // Tiles wait (hidden) while this screen covers them. Layout effect: it runs before the
+  // dashboard's own entry effects in the same commit, so they never start underneath.
+  useLayoutEffect(() => {
+    if (shown) holdEntry();
+  }, [shown]);
+  useEffect(() => () => releaseEntry(), []);
   useEffect(() => {
     Animated.timing(opacity, { toValue: phase ? 1 : 0, duration: phase ? 220 : 380, useNativeDriver: Platform.OS !== 'web' }).start(({ finished }) => {
-      if (finished && !phase) setShown(null);
+      if (finished && !phase) {
+        setShown(null);
+        // only now, with this screen gone, does the dashboard animate in
+        releaseEntry();
+      }
     });
   }, [phase, opacity]);
 

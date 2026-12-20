@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { TextInput } from '@/components/TextInput';
 
 import { describeAction, describeDays, formatTime, nextRun, parseTime, type Schedule, type ScheduleKind } from '@/automation/schedules';
 import { newScheduleId, useSchedules } from '@/automation/useSchedules';

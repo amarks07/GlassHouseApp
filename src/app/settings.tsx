@@ -4,7 +4,8 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { BackHandler, Linking, Platform, Pressable, TextInput, View } from 'react-native';
+import { BackHandler, Linking, Platform, Pressable, View } from 'react-native';
+import { TextInput } from '@/components/TextInput';
 import { ScrollView } from 'react-native-gesture-handler';
 
 import { PresetGradient } from '@/components/Background';

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { TextInput } from '@/components/TextInput';
 
 import { Button, IconButton, Segmented, T } from '@/components/controls';
 import { Icon, type IconName } from '@/components/Icon';

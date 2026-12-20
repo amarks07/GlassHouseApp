@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { accessTokenFor } from '@/ha/auth';
-import { TextInput, View } from 'react-native';
+import { View } from 'react-native';
+import { TextInput } from '@/components/TextInput';
 
 import { Button, T, Toggle } from '@/components/controls';
 import { Icon } from '@/components/Icon';

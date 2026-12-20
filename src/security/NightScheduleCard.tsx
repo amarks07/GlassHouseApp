@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { TextInput, View } from 'react-native';
+import { View } from 'react-native';
+import { TextInput } from '@/components/TextInput';
 
 import { DEFAULT_NIGHT, formatTime, describeDays, nightPlanFrom, nightSchedules, type NightPlan } from '@/automation/schedules';
 import { useSchedules } from '@/automation/useSchedules';

@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useMemo } from 'react';
-import { TextInput, View } from 'react-native';
+import { View } from 'react-native';
+import { TextInput } from '@/components/TextInput';
 
 import { ALARM_SERVICE, describeAction, type AlarmAction } from '@/automation/schedules';
 import { Bubble, Button, T } from '@/components/controls';

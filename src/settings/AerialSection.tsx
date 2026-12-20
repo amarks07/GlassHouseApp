@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { TextInput, View } from 'react-native';
+import { View } from 'react-native';
+import { TextInput } from '@/components/TextInput';
 
 import { useAerials } from '@/aerial/useAerials';
 import { Button, Segmented, T, Toggle } from '@/components/controls';
