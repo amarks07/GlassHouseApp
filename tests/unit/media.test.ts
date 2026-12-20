@@ -89,7 +89,7 @@ describe('calendar', () => {
     demoCreate({ calendarId: 'calendar.family', summary: 'Added', start: new Date(start.getTime() + 3600e3), end: new Date(start.getTime() + 7200e3), allDay: false } as never);
     const added = demoEvents(start, end).find((e) => e.summary === 'Added')!;
     expect(added).toBeTruthy();
-    demoDelete(added.uid);
+    demoDelete(added.uid!);
     expect(demoEvents(start, end).some((e) => e.summary === 'Added')).toBe(false);
   });
 

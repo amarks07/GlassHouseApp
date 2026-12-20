@@ -313,7 +313,7 @@ describe('aerial feed', () => {
 
 describe('spotlights', () => {
   test('finds the light that belongs to a camera', () => {
-    const e = (id: string, name = '') => ({ entity_id: id, attributes: { friendly_name: name } });
+    const e = (id: string, name = '') => ({ entity_id: id, state: 'on', attributes: { friendly_name: name } });
     const ents = {
       'light.front_door_floodlight': e('light.front_door_floodlight'),
       'switch.front_door_siren': e('switch.front_door_siren'),
