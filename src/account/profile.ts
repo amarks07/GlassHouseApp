@@ -1,0 +1,130 @@
+/**
+ * Settings that follow the signed-in user (Supabase table `profiles`). Pure, covered by
+ * tests/account.test.js.
+ *
+ * Every setting belongs to the user, kept in one of three places:
+ * - shared: the same on every device (theme, background, schedules, alerts, apps…)
+ * - per kind of device: phones and wall hubs keep their own (screensaver, fullscreen, columns,
+ *   walk-up chimes, garage geofence…), so a hub stays a hub and a phone stays a phone
+ * - this device only: the connection itself and things tied to this device (its push token, its
+ *   location helper, photos and pictures stored on it)
+ */
+import type { Settings } from '@/state/settings';
+
+export type DeviceKind = 'phone' | 'hub';
+
+export function deviceKind(shortestSide: number): DeviceKind {
+  return shortestSide < 600 ? 'phone' : 'hub';
+}
+
+/** Never leaves this device. (The Home Assistant link syncs separately, through ha_homes.) */
+export const LOCAL_KEYS = [
+  'onboarded',
+  'accountUserId',
+  'accountKeepToken',
+  'haUrl',
+  'haToken',
+  'haRemoteUrl',
+  'push',
+  'phonePresence',
+  'demoMode',
+  'defaultsVersion',
+  'customBackgrounds',
+  'customBackgroundUri',
+] as const satisfies readonly (keyof Settings)[];
+
+/** One value for phones, one for wall hubs and tablets. */
+export const PER_KIND_KEYS = [
+  'fullscreen',
+  'keepAwake',
+  'screensaverMinutes',
+  'screensaverStyle',
+  'aerial',
+  'weatherFx',
+  'slideshow',
+  'orientation',
+  'columns',
+  'largeTouchTargets',
+  'tabOrder',
+  'hiddenTabs',
+  'wakeScreen',
+  'wakeOnApproach',
+  'personThemesEnabled',
+  'faceEntity',
+  'presenceChime',
+  'presenceSource',
+  'presenceSensor',
+  'presenceSensitivity',
+  'chimeForNotifications',
+  'chimeForEvents',
+  'chimeOnWalkBy',
+  'chimeCooldownMin',
+  'chimeVolume',
+  'quietHours',
+  'quietStart',
+  'quietEnd',
+  'garageAutoEnabled',
+  'garageAutoEntities',
+  'garageAutoHome',
+  'garageAutoRadius',
+  'garageAutoOpen',
+  'garageAutoClose',
+  'garageAutoMinAway',
+] as const satisfies readonly (keyof Settings)[];
+
+type Bag = Record<string, unknown>;
+
+export interface ProfileSettings {
+  shared: Bag;
+  phone: Bag;
+  hub: Bag;
+}
+
+const local = new Set<string>(LOCAL_KEYS);
+const perKind = new Set<string>(PER_KIND_KEYS);
+
+/** Photos added on a device are files on that device: they stay out of the profile. */
+function withoutDevicePhotos(v: unknown): unknown {
+  if (!v || typeof v !== 'object') return v;
+  const { photos: _photos, ...rest } = v as Bag;
+  return rest;
+}
+
+/** This device's settings folded into the user's profile (other kinds are kept as they were). */
+export function toProfile(s: Settings, kind: DeviceKind, prev: ProfileSettings | null): ProfileSettings {
+  const shared: Bag = {};
+  const mine: Bag = {};
+  for (const [k, v] of Object.entries(s)) {
+    if (local.has(k) || v === undefined) continue;
+    if (perKind.has(k)) mine[k] = k === 'slideshow' ? withoutDevicePhotos(v) : v;
+    else shared[k] = v;
+  }
+  return {
+    shared,
+    phone: kind === 'phone' ? mine : (prev?.phone ?? {}),
+    hub: kind === 'hub' ? mine : (prev?.hub ?? {}),
+  };
+}
+
+/**
+ * The settings a device takes from the profile. Keys the profile doesn't have keep their
+ * current value; this device's own (LOCAL_KEYS) are never touched.
+ */
+export function fromProfile(p: ProfileSettings, kind: DeviceKind, current: Settings): Partial<Settings> {
+  const patch: Bag = {};
+  const take = (bag: Bag | undefined, allowed: (k: string) => boolean) => {
+    for (const [k, v] of Object.entries(bag ?? {})) if (allowed(k) && !local.has(k)) patch[k] = v;
+  };
+  take(p.shared, (k) => !perKind.has(k));
+  take(p[kind], (k) => perKind.has(k));
+  if (patch.slideshow && typeof patch.slideshow === 'object') {
+    patch.slideshow = { ...current.slideshow, ...(patch.slideshow as Bag), photos: current.slideshow.photos };
+  }
+  if (patch.aerial && typeof patch.aerial === 'object') patch.aerial = { ...current.aerial, ...(patch.aerial as Bag) };
+  return patch as Partial<Settings>;
+}
+
+/** Stable text for "did anything change since the last upload?". */
+export function profileKey(settings: ProfileSettings, dashboards: unknown): string {
+  return JSON.stringify([settings, dashboards]);
+}

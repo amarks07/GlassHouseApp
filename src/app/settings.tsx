@@ -27,6 +27,8 @@ import { SlideshowSection } from '@/settings/SlideshowSection';
 import { AerialSection } from '@/settings/AerialSection';
 import { AppsSection } from '@/settings/AppsSection';
 import { AccountSection } from '@/settings/AccountSection';
+import { useAccount } from '@/account/AccountProvider';
+import { HaUserCard } from '@/shell/HaUserCard';
 import { accountsEnabled } from '@/account/supabase';
 import {
   geofenceSupported,
@@ -78,7 +80,20 @@ const SECTIONS: { id: SectionId; label: string; icon: IconName; hint: string }[]
 
 function HomeAssistantSection() {
   const { settings, update } = useSettings();
-  const { status, error, reconnect } = useHass();
+  const { status, error, reconnect, haUser } = useHass();
+  const account = useAccount();
+  const confirm = useConfirm();
+  const logOut = async () => {
+    const ok = await confirm({
+      title: 'Log out of Home Assistant?',
+      message: account.email
+        ? 'This device disconnects and your account forgets this server. You go back to setup to enter an address and access token.'
+        : 'This device disconnects and goes back to setup to enter an address and access token.',
+      confirmLabel: 'Log out',
+      icon: 'logOut',
+    });
+    if (ok) await account.disconnectHome();
+  };
   const p = usePalette();
   const inputStyle = useInputStyle();
   const [url, setUrl] = useState(settings.haUrl);
@@ -115,8 +130,19 @@ function HomeAssistantSection() {
           <T v="body" style={{ flex: 1 }}>{statusText}</T>
           {status === 'error' && <Button label="Retry" icon="refresh" onPress={reconnect} />}
         </View>
-        {status !== 'demo' && settings.haUrl ? <T v="caption" style={{ marginTop: 6 }}>{settings.haUrl}</T> : null}
+        {status !== 'demo' && settings.haUrl && !haUser ? <T v="caption" style={{ marginTop: 6 }}>{settings.haUrl}</T> : null}
         {error && status === 'error' && <T v="caption" style={{ marginTop: 8, color: colors.red }}>{error}</T>}
+        {haUser ? (
+          <View style={{ marginTop: 14 }}>
+            <T v="section" style={{ marginBottom: 8 }}>Signed in to Home Assistant as</T>
+            <HaUserCard user={haUser} server={settings.haUrl} />
+          </View>
+        ) : null}
+        {status !== 'demo' && settings.haUrl ? (
+          <View style={{ flexDirection: 'row', marginTop: 14 }}>
+            <Button label="Log out of Home Assistant" icon="logOut" kind="danger" onPress={logOut} />
+          </View>
+        ) : null}
       </Card>
       <Card title="Server">
         <T v="section" style={{ marginBottom: 6 }}>IP address or hostname</T>
@@ -155,7 +181,6 @@ function HomeAssistantSection() {
             disabled={testing || !url.trim() || !token.trim()}
             onPress={connect}
           />
-          {status !== 'demo' && <Button label="Use demo house" onPress={() => update({ demoMode: true, onboarded: true })} />}
         </View>
       </Card>
       {/* only needed when the server address above works on the home network only */}

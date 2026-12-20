@@ -1,8 +1,10 @@
 # Accounts (Supabase)
 
-Haus Marks can ask people to sign in before they link their Home Assistant. The account keeps
-the Home Assistant connection (server address, away-from-home address and, if the owner allows
-it, the access token), so a new phone or wall tablet connects as soon as its owner signs in.
+Haus Marks asks people to sign in before they link their Home Assistant: it's sign in, or
+nothing (there's no demo house outside test builds). The account keeps the Home Assistant
+connection (server address, away-from-home address and, if the owner allows it, the access
+token) and the user's settings and dashboards, so a new phone or wall tablet connects and looks
+the same as soon as its owner signs in.
 
 Accounts are **off until the build has Supabase keys**. Without them the app works exactly as
 before (first-run setup asks for the server and token, no sign-in).
@@ -16,7 +18,20 @@ before (first-run setup asks for the server and token, no sign-in).
   after sign-in it applies the account's home to the device; when the device connects to Home
   Assistant (first-run setup or Settings → Home Assistant) it saves the connection to the account.
 - First screens (`gate()` in `src/account/logic.ts`): **Sign in** → **Link your Home Assistant** →
-  the app. The demo house never needs an account.
+  the app. After **Connect**, the screen shows which Home Assistant user the token belongs to
+  (websocket `auth/current_user`: name, and Owner / Administrator / User) before it's saved, and
+  warns when that user isn't an administrator (saving schedules and automations needs one).
+  Settings → Home Assistant shows the same, with **Log out of Home Assistant**: the device
+  disconnects, the account forgets the server, and the app goes back to setup.
+- `src/account/ProfileSync.tsx` + `profile.ts`: settings and dashboards live in the `profiles`
+  table. Shared settings (theme, background, schedules, alerts, apps…) are the same everywhere;
+  device-type settings (screensaver, fullscreen, columns, walk-up chimes, garage geofence…) are
+  kept once for phones and once for wall hubs/tablets, so each keeps its own defaults; the
+  connection, push and location helpers, and photos stored on the device never leave it. Saved
+  1.5 s after a change, read at sign-in and whenever the app comes back to the front. Signing out
+  saves once more, then resets the device to its defaults for the next person.
+- The demo house (`src/ha/demo.ts`) is a test fixture now: only in builds with
+  `EXPO_PUBLIC_DEMO_HOUSE=1` (CI's e2e build) and under Jest.
 - Settings → **Account**: who's signed in, sync status, *Keep the access token in my account*,
   change password, sign out (asks first; the device disconnects, the address stays filled in).
 - Forgot password: **Email me a code** signs in with a one-time code, then set a new password in
@@ -25,8 +40,9 @@ before (first-run setup asks for the server and token, no sign-in).
 ## Setting up the Supabase project
 
 1. Create a project at supabase.com.
-2. **SQL Editor** → run `supabase/migrations/20261220000000_ha_homes.sql` (or `supabase db push`).
-   It creates `ha_homes` with row-level security so each user can only read and write their own row.
+2. **SQL Editor** → run the files in `supabase/migrations/` in order (or `supabase db push`):
+   `ha_homes` (the Home Assistant link) and `profiles` (settings and dashboards), both with
+   row-level security so each user can only read and write their own row.
 3. **Authentication → Sign In / Providers → Email**: keep Email on. *Confirm email* can stay on;
    the app tells new users to open the link and then sign in.
 4. **Authentication → Emails → Magic Link** template: add `{{ .Token }}` so the

@@ -93,6 +93,7 @@ export const ha = {
 
 function defaultHandlers(): Record<string, Handler> {
   return {
+    'auth/current_user': () => ({ id: 'ha_user_1', name: 'Pat Owner', is_owner: true, is_admin: true }),
     'config/area_registry/list': () => demoAreas,
     'config/device_registry/list': () => [{ id: 'dev_garage', area_id: 'garage' }],
     'config/entity_registry/list': () => [

@@ -8,7 +8,6 @@ import { Glass } from '@/components/Glass';
 import { Icon, type IconName } from '@/components/Icon';
 import { useLayoutMetrics } from '@/layout/useLayoutMetrics';
 import { useInputStyle } from '@/sheets/EntityPicker';
-import { useSettings } from '@/state/settings';
 import { usePalette } from '@/state/theme';
 import { colors } from '@/theme';
 
@@ -16,11 +15,10 @@ type Mode = 'signIn' | 'create' | 'code';
 
 /**
  * Sign in to a Haus Marks account (Supabase) before linking Home Assistant. Shown first on
- * builds with accounts turned on. The demo house never needs an account.
+ * builds with accounts turned on: it's sign in, or nothing.
  */
 export function SignIn() {
   const account = useAccount();
-  const { update } = useSettings();
   const { insets, isPhone } = useLayoutMetrics();
   const p = usePalette();
   const inputStyle = useInputStyle();
@@ -202,12 +200,6 @@ export function SignIn() {
           {mode === 'code' && (
             <Button label="Back to sign in" icon="chevronLeft" onPress={() => switchMode('signIn')} style={{ marginTop: 10, alignSelf: 'stretch', justifyContent: 'center' }} />
           )}
-          <Button
-            label="Explore the demo house instead"
-            icon="sparkles"
-            onPress={() => update({ demoMode: true, onboarded: true })}
-            style={{ marginTop: 10, alignSelf: 'stretch', justifyContent: 'center' }}
-          />
         </Glass>
       </ScrollView>
     </KeyboardAvoidingView>

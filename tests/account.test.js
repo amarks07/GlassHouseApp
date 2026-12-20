@@ -1,5 +1,6 @@
-import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { deviceKind, fromProfile, toProfile } from '../src/account/profile.ts';
+import { defaultSettings } from '../src/state/settings.tsx';
 import { credentialsProblem, friendlyAuthError, gate, isEmail, linkFromRow, linkKey, rowFromLink, settingsFromLink } from '../src/account/logic.ts';
 
 const base = { accountsOn: true, authLoading: false, signedIn: false, settingsLoaded: true, onboarded: false, demoMode: false };
@@ -59,4 +60,56 @@ test('token changes only count when the account keeps it', () => {
   const a = { haUrl: 'u', haRemoteUrl: '', haToken: 't1', keepToken: false };
   assert.equal(linkKey(a), linkKey({ ...a, haToken: 't2' }));
   assert.notEqual(linkKey({ ...a, keepToken: true }), linkKey({ ...a, keepToken: true, haToken: 't2' }));
+});
+
+describe('profile', () => {
+  const phone = { ...defaultSettings, theme: 'dark', fullscreen: false, columns: 4, haToken: 'secret', haUrl: 'http://ha:8123', slideshow: { ...defaultSettings.slideshow, photos: ['file:///p.jpg'], intervalSec: 10 } };
+
+  test('phones are under 600dp on the short side', () => {
+    assert.equal(deviceKind(412), 'phone');
+    assert.equal(deviceKind(800), 'hub');
+  });
+
+  test('the connection and device files never go into the profile', () => {
+    const p = toProfile(phone, 'phone', null);
+    const all = JSON.stringify(p);
+    assert.ok(!all.includes('secret'));
+    assert.ok(!all.includes('http://ha:8123'));
+    assert.ok(!all.includes('file:///p.jpg'));
+    assert.equal(p.shared.theme, 'dark');
+    assert.equal(p.phone.fullscreen, false);
+    assert.equal(p.shared.fullscreen, undefined);
+    assert.equal(p.phone.slideshow.intervalSec, 10);
+  });
+
+  test('a phone keeps the hub settings it found and only replaces its own kind', () => {
+    const prev = { shared: {}, phone: {}, hub: { fullscreen: true, screensaverMinutes: 5 } };
+    const p = toProfile(phone, 'phone', prev);
+    assert.deepEqual(p.hub, prev.hub);
+  });
+
+  test('a hub takes shared settings and its own kind, not the phone ones', () => {
+    const p = toProfile(phone, 'phone', { shared: {}, phone: {}, hub: { fullscreen: true, columns: 8 } });
+    const hub = { ...defaultSettings, haToken: 'hub-token', slideshow: { ...defaultSettings.slideshow, photos: ['file:///hub.jpg'] } };
+    const patch = fromProfile(p, 'hub', hub);
+    assert.equal(patch.theme, 'dark');
+    assert.equal(patch.fullscreen, true);
+    assert.equal(patch.columns, 8);
+    assert.equal(patch.haToken, undefined);
+    // a hub without saved hub settings keeps its own device defaults for them
+    assert.equal(fromProfile({ ...p, hub: {} }, 'hub', hub).fullscreen, undefined);
+  });
+
+  test('photos on this device survive applying the profile', () => {
+    const p = toProfile(phone, 'phone', null);
+    const other = { ...defaultSettings, slideshow: { ...defaultSettings.slideshow, photos: ['file:///mine.jpg'] } };
+    const patch = fromProfile(p, 'phone', other);
+    assert.deepEqual(patch.slideshow.photos, ['file:///mine.jpg']);
+    assert.equal(patch.slideshow.intervalSec, 10);
+  });
+
+  test('a tampered profile cannot set this device\'s connection', () => {
+    const patch = fromProfile({ shared: { haUrl: 'http://evil', haToken: 'x', onboarded: true }, phone: {}, hub: {} }, 'phone', defaultSettings);
+    assert.deepEqual(patch, {});
+  });
 });

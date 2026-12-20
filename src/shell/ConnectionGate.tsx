@@ -7,7 +7,6 @@ import { Glass } from '@/components/Glass';
 import { Icon, type IconName } from '@/components/Icon';
 import { useHaReady, useHass } from '@/ha/HomeAssistantProvider';
 import { useLayoutMetrics } from '@/layout/useLayoutMetrics';
-import { useSettings } from '@/state/settings';
 import { colors } from '@/theme';
 
 function hostOf(url: string) {
@@ -39,7 +38,6 @@ function StateCard({ icon, iconColor, title, body, children }: { icon?: IconName
  */
 export function ConnectionGate({ children }: { children: ReactNode }) {
   const { status } = useHass();
-  const { update } = useSettings();
   const ready = useHaReady();
   const router = useRouter();
   const openSettings = () => router.navigate('/settings' as never);
@@ -48,7 +46,6 @@ export function ConnectionGate({ children }: { children: ReactNode }) {
     return (
       <StateCard icon="server" title="Home Assistant isn't set up" body="Add your server's IP address and an access token to see your home here.">
         <Button label="Set up connection" kind="primary" icon="settings" onPress={openSettings} />
-        <Button label="Use demo house" icon="sparkles" onPress={() => update({ demoMode: true })} />
       </StateCard>
     );
   }
@@ -78,7 +75,6 @@ const RECONNECT_GRACE_MS = 1500;
  */
 export function ConnectionScreen({ hidden }: { hidden: boolean }) {
   const { status, error, haUrl, reconnect } = useHass();
-  const { update } = useSettings();
   const ready = useHaReady();
   const router = useRouter();
   const { insets } = useLayoutMetrics();
@@ -138,7 +134,6 @@ export function ConnectionScreen({ hidden }: { hidden: boolean }) {
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 26 }}>
               <Button label="Try again" kind="primary" icon="refresh" onPress={reconnect} />
               <Button label="Connection settings" icon="settings" onPress={() => router.navigate('/settings?section=ha' as never)} />
-              <Button label="Use demo house" icon="sparkles" onPress={() => update({ demoMode: true })} />
             </View>
           )}
         </View>

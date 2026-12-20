@@ -26,7 +26,11 @@ interface AccountApi {
   verifyCode: (email: string, code: string) => Promise<Result>;
   setPassword: (password: string) => Promise<Result>;
   signOut: () => Promise<void>;
+  /** log this device out of Home Assistant and forget the server in the account; back to setup */
+  disconnectHome: () => Promise<void>;
   setKeepToken: (keep: boolean) => void;
+  /** run before signing out (e.g. save the profile one last time); returns an unregister */
+  onBeforeSignOut: (fn: () => Promise<void>) => () => void;
 }
 
 const AccountContext = createContext<AccountApi | null>(null);
@@ -205,8 +209,18 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const beforeSignOut = useRef(new Set<() => Promise<void>>());
+  const onBeforeSignOut = useCallback((fn: () => Promise<void>) => {
+    beforeSignOut.current.add(fn);
+    return () => {
+      beforeSignOut.current.delete(fn);
+    };
+  }, []);
+
   const signOut = useCallback(async () => {
     if (!supabase) return;
+    // last chance to save anything not uploaded yet (gives up after a few seconds offline)
+    await Promise.all([...beforeSignOut.current].map((fn) => withTimeout(fn(), 5000).catch(() => {})));
     // this device stops reaching the home; the address stays filled in for next time
     lastSynced.current = null;
     setPulledFor(null);
@@ -217,6 +231,18 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       // offline: the local session is cleared anyway
     }
   }, [update]);
+
+  const disconnectHome = useCallback(async () => {
+    lastSynced.current = null;
+    update({ haUrl: '', haToken: '', haRemoteUrl: '', onboarded: false, demoMode: false });
+    if (!supabase || !userId) return;
+    try {
+      const { error } = await withTimeout(supabase.from('ha_homes').delete().eq('user_id', userId));
+      setSyncError(error ? friendlyAuthError(error.message) : null);
+    } catch (e) {
+      setSyncError(friendlyAuthError((e as Error).message));
+    }
+  }, [update, userId]);
 
   const setKeepToken = useCallback((keep: boolean) => update({ accountKeepToken: keep }), [update]);
 
@@ -234,9 +260,11 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       verifyCode,
       setPassword,
       signOut,
+      disconnectHome,
       setKeepToken,
+      onBeforeSignOut,
     }),
-    [loading, session, userId, syncing, syncError, signIn, signUp, sendCode, verifyCode, setPassword, signOut, setKeepToken],
+    [loading, session, userId, syncing, syncError, signIn, signUp, sendCode, verifyCode, setPassword, signOut, disconnectHome, setKeepToken, onBeforeSignOut],
   );
 
   return <AccountContext.Provider value={api}>{children}</AccountContext.Provider>;

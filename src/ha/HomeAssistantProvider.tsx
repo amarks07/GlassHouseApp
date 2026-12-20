@@ -31,6 +31,28 @@ import { EntityStore, type Area } from './store';
  * connected    – live
  * error        – couldn't connect; retries automatically
  */
+/** The Home Assistant user an access token belongs to (websocket `auth/current_user`). */
+export interface HaUser {
+  id: string;
+  name: string;
+  isOwner: boolean;
+  isAdmin: boolean;
+}
+
+/** "Owner", "Administrator" or "User", for showing next to the name. */
+export function haUserRole(u: Pick<HaUser, 'isOwner' | 'isAdmin'>): string {
+  return u.isOwner ? 'Owner' : u.isAdmin ? 'Administrator' : 'User';
+}
+
+async function fetchHaUser(c: Connection): Promise<HaUser | null> {
+  try {
+    const u = await c.sendMessagePromise<{ id: string; name: string; is_owner: boolean; is_admin: boolean }>({ type: 'auth/current_user' });
+    return { id: u.id, name: u.name, isOwner: !!u.is_owner, isAdmin: !!u.is_admin };
+  } catch {
+    return null;
+  }
+}
+
 export type HaStatus = 'demo' | 'unconfigured' | 'connecting' | 'connected' | 'error';
 
 interface HaContextValue {
@@ -39,6 +61,8 @@ interface HaContextValue {
   error: string | null;
   haUrl: string;
   token: string;
+  /** who the access token belongs to (null until connected, or if Home Assistant won't say) */
+  haUser: HaUser | null;
   /** retry the connection now */
   reconnect: () => void;
   callService: (domain: string, service: string, data?: Record<string, unknown>) => Promise<void>;
@@ -100,12 +124,12 @@ export async function diagnoseError(err: unknown, url: string): Promise<string> 
  * Find Home Assistant for what someone typed: a bare host tries port 8123, then port 80.
  * Returns the address that worked (to save), or the most useful error.
  */
-export async function findConnection(input: string, token: string): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
+export async function findConnection(input: string, token: string): Promise<{ ok: true; url: string; user: HaUser | null } | { ok: false; error: string }> {
   const urls = addressCandidates(input);
   let first: { ok: false; error: string } | null = null;
   for (const url of urls) {
     const res = await testConnection(url, token);
-    if (res.ok) return { ok: true, url };
+    if (res.ok) return { ok: true, url, user: res.user };
     // Home Assistant answered here but refused the token: that's the error that matters
     if (res.authFailed) return { ok: false, error: res.error };
     first ??= { ok: false, error: res.error };
@@ -114,11 +138,12 @@ export async function findConnection(input: string, token: string): Promise<{ ok
 }
 
 /** Try a connection without saving anything. Used by first-run setup. */
-export async function testConnection(url: string, token: string): Promise<{ ok: true } | { ok: false; error: string; authFailed: boolean }> {
+export async function testConnection(url: string, token: string): Promise<{ ok: true; user: HaUser | null } | { ok: false; error: string; authFailed: boolean }> {
   try {
     const conn = await createConnection({ auth: createLongLivedTokenAuth(url, token) });
+    const user = await fetchHaUser(conn);
     conn.close();
-    return { ok: true };
+    return { ok: true, user };
   } catch (err) {
     return { ok: false, error: await diagnoseError(err, url), authFailed: err === ERR_INVALID_AUTH };
   }
@@ -136,6 +161,8 @@ export function HomeAssistantProvider({ children }: { children: ReactNode }) {
   const useDemo = settings.demoMode;
   const connKey = `${haUrl}|${token}|${attempt}`;
   // connection state is only written from async callbacks, tagged with the attempt it belongs to
+  const [haUserState, setHaUser] = useState<{ key: string; user: HaUser | null }>({ key: '', user: null });
+  const haUser = !useDemo && haUserState.key === `${haUrl}|${token}` ? haUserState.user : null;
   const [conn, setConn] = useState<{ key: string; status: HaStatus; error: string | null }>({
     key: '',
     status: 'connecting',
@@ -177,6 +204,7 @@ export function HomeAssistantProvider({ children }: { children: ReactNode }) {
         c.addEventListener('ready', () => set('connected'));
         c.addEventListener('disconnected', () => set('connecting'));
         set('connected');
+        fetchHaUser(c).then((u) => !cancelled && setHaUser({ key: `${haUrl}|${token}`, user: u }));
         loadAreas((m) => c.sendMessagePromise(m as never), store).catch(() => {});
         // A connection that dies quietly (Wi-Fi drops, the device sleeps) never reports closing:
         // ping every 30 s and, if Home Assistant doesn't answer within 10 s, reconnect.
@@ -314,8 +342,8 @@ export function HomeAssistantProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ store, status, error, haUrl, token, reconnect, callService, sendMessage, subscribeMessage, apiGet, apiSend, getCameraStream, cameraSnapshotUrl }),
-    [store, status, error, haUrl, token, reconnect, callService, sendMessage, subscribeMessage, apiGet, apiSend, getCameraStream, cameraSnapshotUrl],
+    () => ({ store, status, error, haUrl, token, haUser, reconnect, callService, sendMessage, subscribeMessage, apiGet, apiSend, getCameraStream, cameraSnapshotUrl }),
+    [store, status, error, haUrl, token, haUser, reconnect, callService, sendMessage, subscribeMessage, apiGet, apiSend, getCameraStream, cameraSnapshotUrl],
   );
   return <HaContext.Provider value={value}>{children}</HaContext.Provider>;
 }

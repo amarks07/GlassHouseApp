@@ -15,7 +15,7 @@ import { colors } from '@/theme';
 /** Settings → Account: who's signed in, what the account keeps, password, sign out. */
 export function AccountSection() {
   const account = useAccount();
-  const { settings, update } = useSettings();
+  const { settings } = useSettings();
   const confirm = useConfirm();
   const p = usePalette();
   const inputStyle = useInputStyle();
@@ -23,16 +23,8 @@ export function AccountSection() {
   const [saving, setSaving] = useState(false);
   const [pwNotice, setPwNotice] = useState<{ ok: boolean; text: string } | null>(null);
 
-  if (!account.email) {
-    return (
-      <Card title="Not signed in">
-        <T v="caption" style={{ marginBottom: 14 }}>
-          You are exploring the demo house. Sign in to link your own Home Assistant; your account keeps the connection for your other devices.
-        </T>
-        <Button label="Sign in or create an account" kind="primary" icon="account" onPress={() => update({ demoMode: false, onboarded: false })} />
-      </Card>
-    );
-  }
+  // the section is only listed on builds with accounts, where the app needs a sign-in first
+  if (!account.email) return null;
 
   const changePassword = async () => {
     if (password.length < MIN_PASSWORD) {
@@ -72,11 +64,9 @@ export function AccountSection() {
                   ? 'Syncing with your account…'
                   : account.syncError
                     ? `Couldn't sync: ${account.syncError}`
-                    : settings.demoMode
-                      ? 'Demo house: your own home stays saved in your account'
-                      : settings.haUrl
-                        ? `Home Assistant saved: ${settings.haUrl}`
-                        : 'No Home Assistant linked yet'}
+                    : settings.haUrl
+                      ? `Home Assistant saved: ${settings.haUrl}`
+                      : 'No Home Assistant linked yet'}
               </T>
             </View>
           </View>

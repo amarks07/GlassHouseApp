@@ -8,6 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AccountProvider, useAccount } from '@/account/AccountProvider';
 import { gate } from '@/account/logic';
+import { ProfileSync } from '@/account/ProfileSync';
 import { Background } from '@/components/Background';
 import { Spinner } from '@/components/controls';
 import { playEntry } from '@/components/Enter';
@@ -118,6 +119,7 @@ function Root() {
         )}
       </BlurTargetContext.Provider>
       <SystemEffects />
+      <ProfileSync />
       <NotificationLinks />
     </View>
   );

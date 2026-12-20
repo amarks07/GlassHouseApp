@@ -11,6 +11,7 @@ import type { ClimatePrefs } from '@/widgets/climate';
 import type { InstalledApp } from '@/apps/manifest';
 import type { GlassStyle, ThemeMode } from '@/theme';
 import { DEFAULT_COLUMNS, MAX_COLUMNS, MIN_COLUMNS } from '@/layout/engine';
+import { demoHouseAvailable } from './flags';
 import { loadJSON, saveJSON } from './storage';
 
 export interface AerialSettings {
@@ -275,7 +276,7 @@ export function defaultsForDevice(shortestSide: number): Settings {
     : { ...defaultSettings, fullscreen: true, keepAwake: true, screensaverMinutes: 5, defaultsVersion: DEFAULTS_VERSION };
 }
 
-function deviceDefaults(): Settings {
+export function deviceDefaults(): Settings {
   const { width, height } = Dimensions.get('screen');
   return defaultsForDevice(Math.min(width, height));
 }
@@ -301,6 +302,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     // anything you've saved wins; anything you haven't comes from the device-appropriate defaults
     loadJSON(KEY, deviceDefaults()).then((loadedSettings) => {
       let s = loadedSettings;
+      // The demo house is gone from the app (test builds only): a device left in it starts setup.
+      if (s.demoMode && !demoHouseAvailable) s = { ...s, demoMode: false, onboarded: !!(s.haUrl && s.haToken) && s.onboarded };
       // Installs from before phones had their own defaults saved fullscreen + keep awake on.
       // Turn those off once on phones; anything you change afterwards is kept.
       if ((s.defaultsVersion ?? 0) < DEFAULTS_VERSION) {
