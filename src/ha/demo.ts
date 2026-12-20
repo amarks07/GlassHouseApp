@@ -52,6 +52,7 @@ export const demoEntityAreas: Record<string, string> = {
   'cover.garage_door': 'garage',
   'cover.garage_door_2': 'garage',
   'switch.coffee_maker_plug': 'kitchen',
+  'switch.garage_freezer_plug': 'garage',
   'switch.shop_door_relay': 'garage',
   'binary_sensor.shop_door_contact': 'garage',
   'switch.side_gate_open': 'outside',
@@ -102,6 +103,7 @@ export function createDemoEntities(): HassEntities {
     entity('event.front_doorbell', new Date(Date.now() - 5 * 3600e3).toISOString(), { friendly_name: 'Front Doorbell', device_class: 'doorbell', event_type: 'ring', event_types: ['ring'] }),
     // a smart plug, for on / off schedules from its menu
     entity('switch.coffee_maker_plug', 'off', { friendly_name: 'Coffee Maker Plug', device_class: 'outlet' }),
+    entity('switch.garage_freezer_plug', 'on', { friendly_name: 'Freezer Plug', device_class: 'outlet' }),
     // a garage door and a gate wired to Z-Wave relays, with contact sensors (Settings → Doors & gates)
     entity('switch.shop_door_relay', 'off', { friendly_name: 'Shop Door Relay', icon: 'mdi:electric-switch' }),
     entity('binary_sensor.shop_door_contact', 'off', { friendly_name: 'Shop Door Contact', device_class: 'garage_door' }),
