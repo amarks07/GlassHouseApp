@@ -6,7 +6,10 @@ import { Animated, Linking, Platform, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { AccountProvider, useAccount } from '@/account/AccountProvider';
+import { gate } from '@/account/logic';
 import { Background } from '@/components/Background';
+import { Spinner } from '@/components/controls';
 import { playEntry } from '@/components/Enter';
 import { ConfirmProvider } from '@/components/Confirm';
 import { BlurTargetContext, type BlurTargetRef } from '@/components/Glass';
@@ -20,6 +23,7 @@ import { AlertsEngine, PresenceEngine } from '@/alerts/engines';
 import { NotificationsFeed } from '@/alerts/seen';
 import { PersonThemeEngine } from '@/people/PersonThemeEngine';
 import { Onboarding } from '@/shell/Onboarding';
+import { SignIn } from '@/shell/SignIn';
 import { SheetHost } from '@/sheets/SheetHost';
 import { DashboardsProvider } from '@/state/dashboards';
 import { SettingsProvider, useSettings } from '@/state/settings';
@@ -30,6 +34,15 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 function Root() {
   const target = useRef(null) as unknown as BlurTargetRef;
   const { loaded, settings } = useSettings();
+  const account = useAccount();
+  const screen = gate({
+    accountsOn: account.enabled,
+    authLoading: account.loading,
+    signedIn: account.userId !== null,
+    settingsLoaded: loaded,
+    onboarded: settings.onboarded,
+    demoMode: settings.demoMode,
+  });
   const p = usePalette();
   const { asleep, poke, wake } = useIdleScreensaver();
   const appActive = useAppActive();
@@ -73,7 +86,15 @@ function Root() {
         <Background />
       </BlurTargetView>
       <BlurTargetContext.Provider value={target}>
-        {!loaded ? null : settings.onboarded ? (
+        {screen === 'loading' ? (
+          loaded ? (
+            <View style={styles.center} accessibilityLabel="Loading">
+              <Spinner size="large" />
+            </View>
+          ) : null
+        ) : screen === 'signIn' ? (
+          <SignIn />
+        ) : screen === 'app' ? (
           <>
             <Animated.View style={{ flex: 1, opacity: ui }} pointerEvents={asleep ? 'none' : 'auto'} importantForAccessibility={asleep ? 'no-hide-descendants' : 'auto'}>
               <FeedVisible visible={!asleep && appActive}>
@@ -105,11 +126,13 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <SettingsProvider>
-          <HomeAssistantProvider>
-            <DashboardsProvider>
-              <Root />
-            </DashboardsProvider>
-          </HomeAssistantProvider>
+          <AccountProvider>
+            <HomeAssistantProvider>
+              <DashboardsProvider>
+                <Root />
+              </DashboardsProvider>
+            </HomeAssistantProvider>
+          </AccountProvider>
         </SettingsProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
@@ -118,4 +141,5 @@ export default function RootLayout() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 });

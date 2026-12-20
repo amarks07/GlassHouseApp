@@ -26,6 +26,8 @@ import { RecordingsSection } from '@/settings/RecordingsSection';
 import { SlideshowSection } from '@/settings/SlideshowSection';
 import { AerialSection } from '@/settings/AerialSection';
 import { AppsSection } from '@/settings/AppsSection';
+import { AccountSection } from '@/settings/AccountSection';
+import { accountsEnabled } from '@/account/supabase';
 import {
   geofenceSupported,
   hasGeofencePermission,
@@ -47,12 +49,13 @@ import { useSettings, type Orientation } from '@/state/settings';
 import { usePalette } from '@/state/theme';
 import { backgroundPresets, colors, type GlassStyle, type ThemeMode } from '@/theme';
 
-type SectionId = 'recordings' | 'ha' | 'apps' | 'alerts' | 'people' | 'climate' | 'garage' | 'calendar' | 'display' | 'touch' | 'dashboards' | 'about';
+type SectionId = 'account' | 'recordings' | 'ha' | 'apps' | 'alerts' | 'people' | 'climate' | 'garage' | 'calendar' | 'display' | 'touch' | 'dashboards' | 'about';
 
 /** old section links (before Tabs joined Apps and Appearance joined Display) */
 const SECTION_ALIASES: Record<string, SectionId> = { tabs: 'apps', appearance: 'display' };
 
 const SECTIONS: { id: SectionId; label: string; icon: IconName; hint: string }[] = [
+  { id: 'account', label: 'Account', icon: 'account', hint: 'Sign-in, password and your saved Home Assistant' },
   { id: 'ha', label: 'Home Assistant', icon: 'home', hint: 'Server and access token' },
   { id: 'apps', label: 'Apps & tabs', icon: 'puzzle', hint: 'Tabs, Home Assistant panels and apps, and their order' },
   { id: 'alerts', label: 'Pop-ups & chimes', icon: 'bell', hint: 'Doorbell camera, appliance alerts, welcome chime' },
@@ -819,6 +822,7 @@ function CalendarSection() {
 
 
 const CONTENT: Record<SectionId, () => ReactNode> = {
+  account: AccountSection,
   ha: HomeAssistantSection,
   apps: AppsSection,
   alerts: AlertsSection,
@@ -861,7 +865,7 @@ export default function SettingsScreen() {
 
   const nav = (
     <View style={{ gap: 8 }}>
-      {SECTIONS.map((s, i) => {
+      {SECTIONS.filter((s) => s.id !== 'account' || accountsEnabled).map((s, i) => {
         const on = s.id === section;
         return (
           <Enter key={s.id} index={i + 1}>

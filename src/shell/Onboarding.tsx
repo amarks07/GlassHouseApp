@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, TextInput, View } from 'react-native';
 
+import { useAccount } from '@/account/AccountProvider';
 import { Button, Segmented, T } from '@/components/controls';
 import { Glass } from '@/components/Glass';
 import { Icon } from '@/components/Icon';
@@ -18,6 +19,7 @@ import { colors, type ThemeMode } from '@/theme';
  */
 export function Onboarding() {
   const { settings, update } = useSettings();
+  const account = useAccount();
   const { insets, isPhone } = useLayoutMetrics();
   const p = usePalette();
   const inputStyle = useInputStyle();
@@ -57,10 +59,17 @@ export function Onboarding() {
           <View style={{ width: 60, height: 60, borderRadius: 20, backgroundColor: colors.blue, alignItems: 'center', justifyContent: 'center', marginBottom: 18 }}>
             <Icon name="home" size={30} color="#fff" />
           </View>
-          <T v="hero">Welcome to Haus Marks</T>
+          <T v="hero">{account.email ? 'Link your Home Assistant' : 'Welcome to Haus Marks'}</T>
           <T v="caption" style={{ fontSize: 14, marginTop: 6, marginBottom: 22 }}>
-            Connect to your Home Assistant server to get started. You can change this any time in Settings.
+            {account.email
+              ? 'Connect your Home Assistant server once and it is saved to your account, so your other devices connect when you sign in. You can change it any time in Settings.'
+              : 'Connect to your Home Assistant server to get started. You can change this any time in Settings.'}
           </T>
+          {account.email && settings.haUrl && !settings.haToken ? (
+            <T v="caption" style={{ marginTop: -12, marginBottom: 18 }}>
+              Your account has this server but not its access token. Paste a token to connect this device.
+            </T>
+          ) : null}
 
           <T v="section" style={{ marginBottom: 6 }}>Home Assistant IP address or hostname</T>
           <TextInput
@@ -136,6 +145,13 @@ export function Onboarding() {
               { value: 'dark', label: 'Dark' },
             ]}
           />
+          {account.email && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 24 }}>
+              <Icon name="account" size={20} color={p.icon} />
+              <T v="caption" style={{ flex: 1 }} numberOfLines={1}>Signed in as {account.email}</T>
+              <Button label="Sign out" icon="logOut" onPress={() => account.signOut()} />
+            </View>
+          )}
         </Glass>
       </ScrollView>
     </KeyboardAvoidingView>

@@ -1,6 +1,10 @@
 import { LightSlidersIcon, WidgetGroupIcon, WidgetListIcon } from './customIcons';
 import {
   Bell,
+  CircleUser,
+  KeyRound,
+  LogOut,
+  Mail,
   Camera,
   Cctv,
   Check,
@@ -150,6 +154,10 @@ const icons = {
   box: Package,
   motion: Activity,
   phone: Smartphone,
+  account: CircleUser,
+  key: KeyRound,
+  logOut: LogOut,
+  mail: Mail,
 } as const;
 
 export type IconName = keyof typeof icons;

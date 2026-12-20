@@ -67,6 +67,10 @@ export type Orientation = 'auto' | 'landscape' | 'portrait';
 export interface Settings {
   /** first-run setup finished (address entered or demo chosen) */
   onboarded: boolean;
+  /** the signed-in account this device's Home Assistant link belongs to (src/account) */
+  accountUserId: string | null;
+  /** the account keeps the access token, so the owner's other devices connect without it */
+  accountKeepToken: boolean;
   // Home Assistant
   haUrl: string;
   haToken: string;
@@ -188,6 +192,8 @@ export interface Settings {
 
 export const defaultSettings: Settings = {
   onboarded: false,
+  accountUserId: null,
+  accountKeepToken: true,
   haUrl: '',
   haToken: '',
   haRemoteUrl: '',
