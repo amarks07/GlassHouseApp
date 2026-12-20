@@ -12,15 +12,19 @@ BG = '''<defs>
 <rect width="1024" height="1024" fill="url(#bg)"/><rect width="1024" height="1024" fill="url(#g1)"/><rect width="1024" height="1024" fill="url(#g2)"/>'''
 
 def mark(scale=1.0, mono=False):
-    # a house outline with one warm light inside: the home, switched on
-    house = 'M 512 250 L 750 452 L 750 760 L 274 760 L 274 452 Z'
+    # "HM roof": a roof over an M (Haus Marks), with one warm light under the peak.
+    # The same shapes are the in-app loader (src/components/HausLoader.tsx): the M draws itself in.
+    roof = 'M 164 430 L 512 143 L 860 430'
+    m = 'M 246 860 V 532 L 512 737 L 778 532 V 860'
     light = '#ffffff' if mono else '#ffd37a'
-    glow = '' if mono else f'''<radialGradient id="glow"><stop offset="0" stop-color="#ffd37a" stop-opacity="0.75"/><stop offset="0.45" stop-color="#ffb347" stop-opacity="0.22"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></radialGradient>
-      <circle cx="512" cy="586" r="170" fill="url(#glow)"/>'''
+    glow = '' if mono else f'''<radialGradient id="glow"><stop offset="0" stop-color="#ffd37a" stop-opacity="0.7"/><stop offset="0.45" stop-color="#ffb347" stop-opacity="0.2"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></radialGradient>
+      <circle cx="512" cy="358" r="150" fill="url(#glow)"/>'''
+    stroke = 'fill="none" stroke="#ffffff" stroke-width="72" stroke-linejoin="round" stroke-linecap="round"'
     return f'''<g transform="translate(512 512) scale({scale}) translate(-512 -512)">
       {glow}
-      <path d="{house}" fill="none" stroke="#ffffff" stroke-width="58" stroke-linejoin="round" stroke-linecap="round"/>
-      <circle cx="512" cy="586" r="52" fill="{light}"/>
+      <path d="{roof}" {stroke}/>
+      <path d="{m}" {stroke}/>
+      <circle cx="512" cy="358" r="56" fill="{light}"/>
     </g>'''
 
 def svg(body): return f'<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">{body}</svg>'
@@ -28,8 +32,8 @@ def svg(body): return f'<svg xmlns="http://www.w3.org/2000/svg" width="1024" hei
 files = {
     'icon.svg': svg(BG + mark(0.92)),
     'background.svg': svg(BG),
-    'foreground.svg': svg(mark(0.8)),
-    'monochrome.svg': svg(mark(0.8, mono=True)),
+    'foreground.svg': svg(mark(0.68)),
+    'monochrome.svg': svg(mark(0.68, mono=True)),
     'mark.svg': svg(mark(1.0)),
 }
 for name, s in files.items():
@@ -46,6 +50,9 @@ png('icon.svg', 'favicon.png', 48)
 png('mark.svg', 'splash-icon.png', 512)
 
 # Android status-bar notification icon: white mark on transparent, filling most of the square
-files['notification.svg'] = svg(mark(1.55, mono=True))
+files['notification.svg'] = svg(mark(1.3, mono=True))
 open(os.path.join(HERE, 'notification.svg'), 'w').write(files['notification.svg'])
 png('notification.svg', 'notification-icon.png', 96)
+
+# iOS / Expo icon composer layer uses the same mark
+open(os.path.join(HERE, '..', 'expo.icon', 'Assets', 'haus-marks.svg'), 'w').write(files['mark.svg'])

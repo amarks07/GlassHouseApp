@@ -5,6 +5,7 @@ import { Animated, Platform, StyleSheet, View } from 'react-native';
 import { Button, Spinner, T } from '@/components/controls';
 import { holdEntry, releaseEntry } from '@/components/Enter';
 import { Glass } from '@/components/Glass';
+import { HausLoader } from '@/components/HausLoader';
 import { Icon, type IconName } from '@/components/Icon';
 import { useHaReady, useHass } from '@/ha/HomeAssistantProvider';
 import { useLayoutMetrics } from '@/layout/useLayoutMetrics';
@@ -162,12 +163,19 @@ export function ConnectionScreen({ hidden }: { hidden: boolean }) {
           <TokenRenewal />
         ) : (
         <View style={{ width: '100%', maxWidth: 480, alignItems: 'center' }}>
-          <View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: view.color, alignItems: 'center', justifyContent: 'center', marginBottom: 22 }}>
-            <Icon name={view.icon} size={44} color="#fff" />
-          </View>
+          {shown === 'launching' ? (
+            // the app icon, coming to life: the same HM roof mark the launcher and splash show
+            <View style={{ width: 112, height: 112, borderRadius: 28, backgroundColor: '#1c1a52', alignItems: 'center', justifyContent: 'center', marginBottom: 22 }}>
+              <HausLoader size={84} label={null} />
+            </View>
+          ) : (
+            <View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: view.color, alignItems: 'center', justifyContent: 'center', marginBottom: 22 }}>
+              <Icon name={view.icon} size={44} color="#fff" />
+            </View>
+          )}
           <T v="hero" style={{ textAlign: 'center', fontSize: 30 }}>{view.title}</T>
           <T v="caption" style={{ textAlign: 'center', marginTop: 10, fontSize: 15, lineHeight: 21 }}>{view.body}</T>
-          {view.busy ? <Spinner size="large" style={{ marginTop: 26 }} /> : null}
+          {view.busy && shown !== 'launching' ? <Spinner size="large" style={{ marginTop: 26 }} /> : null}
           {shown === 'disconnected' && (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 26 }}>
               <Button label="Try again" kind="primary" icon="refresh" onPress={reconnect} />

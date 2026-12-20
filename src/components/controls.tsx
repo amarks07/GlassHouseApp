@@ -2,7 +2,6 @@ import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  ActivityIndicator,
   Animated,
   Easing,
   Platform,
@@ -23,6 +22,7 @@ import { useSettings } from '@/state/settings';
 import { usePalette } from '@/state/theme';
 import { colors } from '@/theme';
 import { Enter } from './Enter';
+import { HausLoader } from './HausLoader';
 import { Icon, type IconName } from './Icon';
 
 /* ---------- haptics ---------- */
@@ -114,16 +114,28 @@ function scaled(flat: TextStyle, k: number): TextStyle {
 
 /* ---------- spinners ---------- */
 
-export function Spinner({ size = 'small', color, style }: { size?: 'small' | 'large'; color?: string; style?: StyleProp<ViewStyle> }) {
+/** The app's loading indicator: the animated Haus Marks mark (see HausLoader). */
+export function Spinner({
+  size = 'small',
+  color,
+  style,
+  label,
+}: {
+  size?: 'small' | 'large';
+  color?: string;
+  style?: StyleProp<ViewStyle>;
+  /** Screen reader label; null when the surrounding control already says it's busy. */
+  label?: string | null;
+}) {
   const p = usePalette();
-  return <ActivityIndicator size={size} color={color ?? p.icon} style={style} />;
+  return <HausLoader size={size === 'large' ? 40 : 20} color={color ?? p.icon} style={style} label={label} />;
 }
 
 /** Centered spinner with an optional message — for screens, panels and tiles that are loading. */
 export function LoadingBlock({ label, style, media }: { label?: string; style?: StyleProp<ViewStyle>; media?: boolean }) {
   return (
     <View style={[{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, padding: 12 }, style]} accessibilityLabel={label ?? 'Loading'}>
-      <Spinner size="large" color={media ? '#fff' : undefined} />
+      <Spinner size="large" color={media ? '#fff' : undefined} label={null} />
       {label ? (
         <T v="caption" media={media} style={{ textAlign: 'center' }}>
           {label}
@@ -189,7 +201,7 @@ export function Toggle({
           shadowOffset: { width: 0, height: 2 },
           elevation: 2,
         }}>
-        {loading && <ActivityIndicator size="small" color="#8e8e93" style={{ transform: [{ scale: 0.7 * scale }] }} />}
+        {loading && <Spinner color="#8e8e93" label={null} style={{ transform: [{ scale: 0.7 * scale }] }} />}
       </View>
     </Pressable>
   );
@@ -631,7 +643,7 @@ export function Button({
         },
         style,
       ]}>
-      {loading ? <ActivityIndicator size="small" color={fg} /> : icon ? <Icon name={icon} size={16 * scale} color={fg} /> : null}
+      {loading ? <Spinner color={fg} label={null} /> : icon ? <Icon name={icon} size={16 * scale} color={fg} /> : null}
       <Text style={[variants.label, { color: fg, fontSize: 13 * scale }]}>{label}</Text>
     </Pressable>
   );
@@ -677,7 +689,7 @@ export function Bubble({
         alignItems: 'center',
         justifyContent: 'center',
       }}>
-      {loading ? <ActivityIndicator size="small" color={fg} /> : <Icon name={icon} size={baseSize * 0.55} color={fg} />}
+      {loading ? <Spinner color={fg} label={null} /> : <Icon name={icon} size={baseSize * 0.55} color={fg} />}
     </Animated.View>
   );
 }
