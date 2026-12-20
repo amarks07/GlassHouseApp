@@ -59,7 +59,7 @@ const SECTIONS: { id: SectionId; label: string; icon: IconName; hint: string }[]
   { id: 'ha', label: 'Home Assistant', icon: 'home', hint: 'Who is signed in, sign out' },
   { id: 'apps', label: 'Apps & tabs', icon: 'puzzle', hint: 'Tabs, Home Assistant panels and apps, and their order' },
   { id: 'alerts', label: 'Pop-ups & chimes', icon: 'bell', hint: 'Doorbell camera, appliance alerts, welcome chime' },
-  { id: 'people', label: 'People & themes', icon: 'users', hint: 'A different look for whoever walks up' },
+  { id: 'people', label: 'People & home hub', icon: 'users', hint: "Each person's look and Home dashboard, the home hub, faces" },
   { id: 'climate', label: 'Thermostats', icon: 'thermo', hint: 'Schedules and which options each thermostat offers' },
   { id: 'doors', label: 'Doors & gates', icon: 'garage', hint: 'Garage doors and gates run by relays and sensors' },
   { id: 'garage', label: 'Garage automation', icon: 'pin', hint: 'Open and close by location' },
@@ -152,12 +152,12 @@ function HomeAssistantSection() {
             {account.syncing ? <Spinner size="small" /> : null}
             <T v="caption" style={account.syncError ? { color: colors.red, flex: 1 } : { flex: 1 }}>
               {account.syncing
-                ? 'Opening your saved settings…'
+                ? "Opening your home's saved settings…"
                 : account.syncError
                   ? account.syncError
                   : account.userId
-                    ? 'Your settings and dashboards are saved for your other devices.'
-                    : 'Your settings are saved once you are connected.'}
+                    ? 'Settings and dashboards are shared with everyone in your home. Your own look and Home dashboard stay yours (People & home hub).'
+                    : 'Settings are shared with your home once you are connected.'}
             </T>
           </View>
         ) : null}
@@ -219,7 +219,8 @@ function HomeAssistantSection() {
 }
 
 function AppearanceSection() {
-  const { settings, update } = useSettings();
+  const { settings, update, raw, activePersonId } = useSettings();
+  const whose = activePersonId ? raw.people[activePersonId]?.name : undefined;
   const p = usePalette();
   const pick = async () => {
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.9 });
@@ -240,6 +241,11 @@ function AppearanceSection() {
 
   return (
     <>
+      {whose ? (
+        <T v="caption" style={{ marginBottom: 12, fontSize: 13.5 }}>
+          {activePersonId === raw.accountPersonId ? 'Your' : `${whose}'s`} theme, background and glass. Everyone in the home keeps their own; the rest of the settings are shared.
+        </T>
+      ) : null}
       <Card title="Theme">
         <Segmented<ThemeMode>
           value={settings.theme}

@@ -1,4 +1,4 @@
-# Signing in and profiles
+# Signing in and the shared home
 
 **One sign-in:** the Home Assistant account is the Haus Marks account. There is no separate
 email or password, and no demo house outside test builds.
@@ -37,33 +37,55 @@ Home Assistant only sends the user back to an address that the app's `client_id`
   Home Assistant to allow the web app's origin (`http: cors_allowed_origins`) for the token
   request.
 
-## Profiles (Supabase, optional)
+## The home's saved settings (Supabase, optional)
 
-Without Supabase keys, everything works and settings stay on each device. With keys, each Home
-Assistant user's settings and dashboards follow them to every device:
+Without Supabase keys, everything works and settings stay on each device. With keys, **the whole
+app is shared by everyone in the home**: everyone signs in with their own Home Assistant account,
+sees the same dashboards, schedules and settings, and keeps only their own look and Home
+dashboard.
 
-- On first sign-in, the app makes a random profile **id + key** and stores it in that user's
-  Home Assistant user data (`frontend/set_user_data`, key `haus_marks_profile`). Only that Home
-  Assistant user can read it.
+- **One saved home per Home Assistant.** The first administrator to sign in makes a random
+  **id + key** and stores it in a Home Assistant text helper, *Haus Marks home*
+  (`input_text.haus_marks_home`, shown as a password). Every Home Assistant user can read it, so
+  every device in the home opens the same saved home. Until an administrator has signed in once,
+  other users see "An administrator … needs to sign in to Haus Marks once" and their settings stay
+  on their device. Anyone with a Home Assistant account in the home can open (and change) the
+  saved home; that's the point. Deleting the helper and signing in again starts a new one.
 - The `ha-profile` Edge Function (`supabase/functions/ha-profile`) makes sure a Supabase user
   `<id>@ha-users.invalid` exists with that key as its password. The app then signs in with it.
   Nobody types anything, and no email is ever sent.
-- `src/account/ProfileSync.tsx` + `profile.ts` keep the `profiles` row up to date:
-  - **Shared** settings (theme, background, schedules, alerts, apps…) are the same on every device.
-  - **Per device kind** settings (screensaver, fullscreen, columns, chimes, garage geofence…) are
-    kept once for phones and once for wall hubs.
-  - **This device only**: the Home Assistant sign-in itself, the push and location helpers, and
-    photos stored on the device.
-- Saved 1.5 s after a change. Read at sign-in and whenever the app comes back to the front.
-  Signing out saves once more, then resets the device.
+- `src/account/ProfileSync.tsx` + `profile.ts` keep the `profiles` row (one per home) up to date:
+  - **Shared** settings (schedules, alerts, apps, calendars, thermostats…) are the same on every
+    device.
+  - **Each person's own** (`settings.people`, by Home Assistant user id, `src/people/household.ts`):
+    theme, background, blur, dim, glass, reduce transparency, haptics, press-and-hold and swipe
+    settings, and their Home dashboard. Changing these in Settings changes them for the person
+    using the device; everyone else keeps theirs.
+  - **Per device kind** settings (screensaver, fullscreen, columns, chimes…) are kept once for
+    phones and once for wall hubs.
+  - **This device only**: the Home Assistant sign-in itself, whether it's the home hub, the push
+    and location helpers, the garage geofence, and photos stored on the device. Which dashboard
+    is open is per device too.
+- Saved 1.5 s after a change, merged with whatever another device saved meanwhile (setting by
+  setting, person by person, dashboard by dashboard), so two people changing their own look never
+  undo each other. Read at sign-in and whenever the app comes back to the front. Signing out saves
+  once more, then resets the device.
 
-One person on two different Home Assistant homes has two profiles, one per Home Assistant user.
+### The home hub
+
+Settings → People & home hub → **This device is the home hub** (on by default on tablets, off on
+phones). The hub shows a person switcher at the top right of Home (picture or initials, name,
+and a menu of everyone in the home: Home Assistant people with a user, and anyone who has signed
+in). Picking someone, or face recognition seeing them walk up, shows their look and Home
+dashboard until the screen sleeps; then the hub goes back to the person signed in on it. Looks
+made before accounts ("Themes by person") move to the account with the same name, and any left
+over can be linked by hand.
 
 ### Setting up the Supabase project
 
 1. Create a project at supabase.com.
 2. **SQL Editor:** run `supabase/migrations/20261220000000_profiles.sql` (or `supabase db push`).
-   It creates `profiles` with row-level security, so each user can only read and write their own row.
+   It creates `profiles` with row-level security, so each home can only read and write its own row.
 3. Deploy the function: `supabase functions deploy ha-profile`. It uses the `SUPABASE_URL` and
    `SUPABASE_SERVICE_ROLE_KEY` that Supabase gives every function.
 4. **Authentication → Sign In / Providers:** you can turn off *Allow new users to sign up*. The

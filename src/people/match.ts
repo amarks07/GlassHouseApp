@@ -2,9 +2,10 @@
  * Who is standing at the hub? Face recognition runs in Home Assistant (Frigate face
  * recognition, Double Take, CompreFace, an image_processing entity…). Those report the
  * recognized person as a sensor state or in attributes; this pulls the names out and
- * picks the matching theme profile. Pure — tested in tests/people.test.mjs.
+ * picks the matching person. Pure — tested in tests/people.test.mjs.
  */
 
+/** A look saved before accounts ("Themes by person"); see linkLegacyPeople in household.ts. */
 export interface PersonProfile {
   id: string;
   name: string;
@@ -38,7 +39,7 @@ export function recognizedNames(state: string | undefined, attributes: Record<st
   return [...new Set(out)];
 }
 
-export function matchProfile(profiles: PersonProfile[], names: string[]): PersonProfile | null {
+export function matchProfile<P extends { name: string; aliases: string[] }>(profiles: P[], names: string[]): P | null {
   const wanted = new Set(names.map(norm));
   return profiles.find((p) => [p.name, ...p.aliases].some((a) => a.trim() && wanted.has(norm(a)))) ?? null;
 }
