@@ -161,6 +161,8 @@ export interface Settings {
   securitySynced?: string;
   /** where camera recordings come from (Settings → Display & app → Recordings) */
   recordings: RecordingsPrefs;
+  /** "save recordings to the folder" automations last saved to Home Assistant (src/recordings/toFolder.ts) */
+  recordToFolderSynced?: { ids: string[]; sig: string; error?: string };
   /** camera detection push notifications (Security tab) */
   detections: DetectionPrefs;
   /** detection automation ids last saved to Home Assistant (to remove ones no longer wanted) */

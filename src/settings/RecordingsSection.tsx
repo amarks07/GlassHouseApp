@@ -3,7 +3,7 @@ import { Pressable, View } from 'react-native';
 import { TextInput } from '@/components/TextInput';
 
 import { CodeBlock } from '@/components/CodeBlock';
-import { Button, LoadingBlock, Segmented, T } from '@/components/controls';
+import { Button, Chip, LoadingBlock, Segmented, T, Toggle } from '@/components/controls';
 import { Icon } from '@/components/Icon';
 import { Card, Row } from '@/components/SettingsKit';
 import { useHass } from '@/ha/HomeAssistantProvider';
@@ -11,6 +11,9 @@ import { KEEP_FOLDER, splitMediaId } from '@/recordings/folder';
 import { DEFAULT_RECORDINGS, RECORDINGS_COMMAND, type RecordingsPrefs } from '@/recordings/prefs';
 import type { BrowseNode } from '@/recordings/reolink';
 import { useSettings } from '@/state/settings';
+import { DETECTION_KINDS, DETECTION_LABEL, type DetectionKind } from '@/security/detections';
+import { CLIP_LENGTHS, type SaveToFolderPrefs } from '@/recordings/toFolder';
+import { useRecordToFolder } from '@/recordings/useRecordToFolder';
 import { useInputStyle } from '@/sheets/EntityPicker';
 import { usePalette } from '@/state/theme';
 import { colors } from '@/theme';
@@ -95,6 +98,8 @@ export function RecordingsSection() {
           }
         />
       </Card>
+
+      {cfg.folder && <SaveNewRecordings cfg={cfg} set={set} />}
 
       {cfg.folder && (
         <Card title="Save and delete recordings">
@@ -211,5 +216,81 @@ function FolderPicker({ value, title, onChoose, onClear }: { value: string | nul
         </>
       )}
     </View>
+  );
+}
+
+/** Settings → Recordings: record new clips into the folder through Home Assistant. */
+function SaveNewRecordings({ cfg, set }: { cfg: RecordingsPrefs; set: (patch: Partial<RecordingsPrefs>) => void }) {
+  const { update } = useSettings();
+  const { live, ready, save, base, cams, automations, sig, synced } = useRecordToFolder();
+  const change = (patch: Partial<SaveToFolderPrefs>) => set({ save: { ...cfg.save, ...patch } });
+  const available = DETECTION_KINDS.filter((k) => cams.some((c) => c.sensors[k]));
+  const toggleKind = (k: DetectionKind) => change({ kinds: save.kinds.includes(k) ? save.kinds.filter((x) => x !== k) : [...save.kinds, k] });
+  const saving = !!synced && synced.sig !== sig && !synced.error;
+  const recording = automations.length;
+
+  let tone: 'good' | 'bad' | 'info' = 'info';
+  let text: string;
+  if (!save.enabled) text = 'Off: new recordings stay on the cameras only.';
+  else if (!live) text = 'Connect to Home Assistant to save recordings here.';
+  else if (!ready) text = 'Checking your cameras…';
+  else if (!base) {
+    tone = 'bad';
+    text = 'Home Assistant can only save into its own media folder. Choose a folder under “My media” (network storage added as Media is there).';
+  } else if (!cams.length) {
+    tone = 'bad';
+    text = 'No cameras with motion or person detection found. Saving needs the Reolink integration’s detection sensors.';
+  } else if (synced?.error) {
+    tone = 'bad';
+    text = `Couldn’t save this to Home Assistant: ${synced.error}. Saving automations needs an admin account.`;
+  } else if (saving || !synced) text = 'Saving to Home Assistant…';
+  else {
+    tone = 'good';
+    text = `${recording} of ${cams.length} camera${cams.length === 1 ? '' : 's'} save new recordings to ${base}. Clips appear here a minute or so after they start.`;
+  }
+
+  return (
+    <Card title="Save new recordings">
+      <Row
+        first
+        title="Save new recordings to this folder"
+        hint="When a camera spots something, Home Assistant records it into the folder, one sub-folder per camera and day. It runs in Home Assistant, so it works with Haus Marks closed."
+        right={<Toggle value={save.enabled} onChange={(v) => change({ enabled: v })} loading={save.enabled && saving} />}
+      />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: 8 }} accessibilityLiveRegion="polite">
+        <Icon name={tone === 'good' ? 'check' : tone === 'bad' ? 'x' : 'film'} size={18} color={tone === 'good' ? colors.green : tone === 'bad' ? colors.red : undefined} />
+        <T v="body" style={{ flex: 1 }}>{text}</T>
+        {tone === 'bad' && synced?.error && <Button label="Try again" icon="refresh" onPress={() => update({ recordToFolderSynced: { ...synced, sig: 'retry' } })} />}
+      </View>
+      {save.enabled && (
+        <>
+          {available.length > 0 && (
+            <Row
+              stack
+              title="Start recording on"
+              hint="Cameras without any of these use motion."
+              right={
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                  {available.map((k, i) => (
+                    <Chip key={k} index={i} label={DETECTION_LABEL[k]} active={save.kinds.includes(k)} onPress={() => toggleKind(k)} />
+                  ))}
+                </View>
+              }
+            />
+          )}
+          <Row
+            stack
+            title="Clip length"
+            hint="Recording carries on in more clips while the camera still sees something."
+            right={<Segmented value={String(save.length)} options={CLIP_LENGTHS.map((n) => ({ value: String(n), label: n < 60 ? `${n} s` : `${n / 60} min` }))} onChange={(v) => change({ length: Number(v) })} />}
+          />
+          <Row
+            title="Only while recording is on"
+            hint="Follows each camera’s Record switch, which the Security tab turns on and off with the security mode. Off saves every detection."
+            right={<Toggle value={save.followRecordSwitch} onChange={(v) => change({ followRecordSwitch: v })} />}
+          />
+        </>
+      )}
+    </Card>
   );
 }

@@ -1,4 +1,5 @@
 import type { Quality } from './reolink';
+import type { SaveToFolderPrefs } from './toFolder';
 
 /** Settings → Display & app → Recordings */
 export interface RecordingsPrefs {
@@ -9,6 +10,8 @@ export interface RecordingsPrefs {
   mediaRoot: string;
   /** camera storage: low resolution plays sooner, high has more detail */
   quality: Quality;
+  /** save new clips into the folder through Home Assistant (default: on once a folder is chosen) */
+  save?: Partial<SaveToFolderPrefs>;
 }
 export const DEFAULT_RECORDINGS: RecordingsPrefs = { folder: null, mediaRoot: '/media', quality: 'sub' };
 
