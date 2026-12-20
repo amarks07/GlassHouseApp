@@ -6,8 +6,9 @@
   <radialGradient id="g2" cx="0.92" cy="0.95" r="0.65"><stop offset="0" stop-color="#e05bd0" stop-opacity="0.5"/><stop offset="1" stop-color="#e05bd0" stop-opacity="0"/></radialGradient>
 </defs>
 <rect width="1024" height="1024" fill="url(#bg)"/><rect width="1024" height="1024" fill="url(#g1)"/><rect width="1024" height="1024" fill="url(#g2)"/><g transform="translate(512 512) scale(0.92) translate(-512 -512)">
-      <radialGradient id="glow"><stop offset="0" stop-color="#ffd37a" stop-opacity="0.75"/><stop offset="0.45" stop-color="#ffb347" stop-opacity="0.22"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></radialGradient>
-      <circle cx="512" cy="586" r="170" fill="url(#glow)"/>
-      <path d="M 512 250 L 750 452 L 750 760 L 274 760 L 274 452 Z" fill="none" stroke="#ffffff" stroke-width="58" stroke-linejoin="round" stroke-linecap="round"/>
-      <circle cx="512" cy="586" r="52" fill="#ffd37a"/>
+      <radialGradient id="glow"><stop offset="0" stop-color="#ffd37a" stop-opacity="0.7"/><stop offset="0.45" stop-color="#ffb347" stop-opacity="0.2"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></radialGradient>
+      <circle cx="512" cy="358" r="150" fill="url(#glow)"/>
+      <path d="M 164 430 L 512 143 L 860 430" fill="none" stroke="#ffffff" stroke-width="72" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 246 860 V 532 L 512 737 L 778 532 V 860" fill="none" stroke="#ffffff" stroke-width="72" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="512" cy="358" r="56" fill="#ffd37a"/>
     </g></svg>
