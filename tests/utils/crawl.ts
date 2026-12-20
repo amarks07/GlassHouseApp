@@ -12,7 +12,7 @@ const SKIP = /^(Close|Swipe down to close)$/;
 type Target = ReturnType<typeof controls>[number];
 const key = (t: Target) => `${t.role}|${t.name}|${t.index}`;
 
-export async function crawl(size: Size, tab: string, opts: { only?: RegExp; settings?: Parameters<typeof renderApp>[0]['settings'] } = {}) {
+export async function crawl(size: Size, tab: string, opts: { only?: RegExp; settings?: NonNullable<Parameters<typeof renderApp>[0]>['settings'] } = {}) {
   await renderApp({ size, settings: opts.settings });
   await go(HREF[tab]);
   const top = controls().filter((t) => !SKIP.test(t.name));

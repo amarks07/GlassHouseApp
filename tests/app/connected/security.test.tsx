@@ -1,9 +1,9 @@
 /// <reference types="jest" />
-import { connectedSettings, useFakeHa } from '../../utils/connected';
+import { connectedSettings, withFakeHa } from '../../utils/connected';
 import { crawl } from '../../utils/crawl';
 
 jest.mock('home-assistant-js-websocket', () => require('../../utils/fakeHa').wsModule);
-useFakeHa();
+withFakeHa();
 jest.setTimeout(600000);
 
 test('phone: connected, two levels deep on Security', () => crawl('phone', 'Security', { settings: connectedSettings }));
