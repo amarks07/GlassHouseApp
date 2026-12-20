@@ -1,7 +1,9 @@
 /// <reference types="jest" />
 /// <reference types="node" />
-import { fireEvent, screen } from '@testing-library/react-native';
+import { screen } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
+
+import { tap } from '../utils/app';
 import path from 'node:path';
 
 jest.setTimeout(60000);
@@ -15,9 +17,9 @@ test('onboarding offers connect and the demo house', async () => {
 
 test('demo house opens the dashboard', async () => {
   await renderRouter(APP);
-  fireEvent.press(await screen.findByText('Explore the demo house instead'));
+  await tap(await screen.findByText('Explore the demo house instead'));
   expect(await screen.findByRole('tab', { name: 'Home' })).toBeTruthy();
   for (const tab of ['Rooms', 'Cameras', 'Calendar', 'Security', 'Apps', 'Settings']) {
-    fireEvent.press(screen.getByRole('tab', { name: tab }));
+    await tap(screen.getByRole('tab', { name: tab }));
   }
 });

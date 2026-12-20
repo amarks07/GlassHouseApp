@@ -35,11 +35,25 @@ export async function renderApp(opts: { settings?: Partial<Settings>; size?: Siz
   return result;
 }
 
+/**
+ * Fire an event and keep fake time moving until it's handled. Handlers that wait on a timer
+ * (the demo house's pretend round-trip, animations) would otherwise never finish.
+ */
+export async function tap(el: Parameters<typeof fireEvent.press>[0], event: string = 'press', ...args: unknown[]) {
+  let done = false;
+  const p = (event === 'press' ? fireEvent.press(el) : fireEvent(el, event, ...args)).finally(() => {
+    done = true;
+  });
+  for (let i = 0; i < 200 && !done; i++) {
+    jest.advanceTimersByTime(25);
+    for (let k = 0; k < 5; k++) await Promise.resolve();
+  }
+  await p;
+}
+
 /** Press a tab and wait for its page (tab changes play a short exit animation first). */
 export async function goTab(name: string) {
-  await act(async () => {
-    fireEvent.press(screen.getByRole('tab', { name }));
-  });
+  await tap(screen.getByRole('tab', { name }));
   await waitFor(() => expect(screen.getByRole('tab', { name, selected: true })).toBeTruthy(), { timeout: 3000 });
 }
 
@@ -102,9 +116,7 @@ export async function pressTarget(t: Target) {
   const matches = screen.queryAllByRole(t.role).filter((el) => nameOf(el as unknown as El) === t.name);
   const el = matches[t.index];
   if (!el) return false;
-  await act(async () => {
-    fireEvent.press(el);
-  });
+  await tap(el);
   await settle(450);
   return true;
 }
@@ -121,9 +133,33 @@ export async function go(href: string) {
 export async function wakeUp() {
   const wake = screen.queryAllByRole('button').find((el) => /^Wake/.test(nameOf(el as unknown as El)));
   if (!wake) return false;
-  await act(async () => {
-    fireEvent.press(wake);
-  });
+  await tap(wake);
   await settle(600);
   return true;
+}
+
+/** A plausible value for a text box, from its label / placeholder. */
+export function sampleText(hint: string): string {
+  const h = hint.toLowerCase();
+  if (/json|manifest|data/.test(h)) return '{"brightness_pct": 50}';
+  if (/token|password|code|pin/.test(h)) return '1234';
+  if (/url|address|http|link|server|nas|feed|webdav/.test(h)) return 'http://nas.local/photos/';
+  if (/minute|second|delay|radius|number|temp|°|degrees|interval|volume|%/.test(h)) return '5';
+  if (/service/.test(h)) return 'light.turn_on';
+  if (/entity/.test(h)) return 'light.kitchen';
+  if (/time|start|end/.test(h)) return '07:30';
+  return 'Test';
+}
+
+/** Type into every text box on screen (then submit and leave it). */
+export async function fillInputs() {
+  const inputs = screen.container.queryAll((n) => n.type === 'TextInput');
+  for (const el of inputs) {
+    if (!el.props.onChangeText && !el.props.onSubmitEditing) continue;
+    if (el.props.editable === false) continue;
+    const hint = `${el.props.accessibilityLabel ?? ''} ${el.props.placeholder ?? ''}`;
+    await tap(el as never, 'changeText', sampleText(hint));
+    if (el.props.onSubmitEditing) await tap(el as never, 'submitEditing', { nativeEvent: { text: sampleText(hint) } });
+    if (el.props.onBlur) await tap(el as never, 'blur');
+  }
 }

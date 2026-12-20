@@ -23,6 +23,9 @@ jobs:
       - run: npm run lint
       # Fails if coverage drops below the thresholds in jest.config.js.
       - run: npm run test:coverage
+        env:
+          # the screen crawls are heavy; two workers at 6 GB fit the 16 GB runner
+          NODE_OPTIONS: --max-old-space-size=6144
       - uses: actions/upload-artifact@v4
         if: always()
         with:

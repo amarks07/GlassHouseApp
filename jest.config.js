@@ -19,6 +19,6 @@ module.exports = {
   ],
   collectCoverageFrom: ['src/**/*.{ts,tsx}', '!src/**/*.d.ts'],
   // Ratchet: raise these as coverage grows (target 100). CI fails if coverage drops below them.
-  coverageThreshold: { global: { statements: 68, branches: 55, functions: 62, lines: 70 } },
+  coverageThreshold: { global: { statements: 74, branches: 65, functions: 67, lines: 76 } },
   coverageReporters: ['text-summary', 'json-summary', 'lcov'],
 };
