@@ -21,6 +21,7 @@ import { AppShell } from '@/shell/AppShell';
 import { Screensaver, useIdleScreensaver } from '@/shell/Screensaver';
 import { FeedVisible, useAppActive } from '@/widgets/feedVisibility';
 import { SystemEffects } from '@/shell/SystemEffects';
+import { GarageAutomationSync } from '@/automation/useGarageAutomation';
 import { UpdateBanner } from '@/update/UpdateBanner';
 import { NotificationLinks } from '@/push/NotificationLinks';
 import { AlertsEngine, PresenceEngine } from '@/alerts/engines';
@@ -113,6 +114,7 @@ function Root() {
         )}
       </BlurTargetContext.Provider>
       <SystemEffects />
+      <GarageAutomationSync />
       <ProfileSync />
       <NotificationLinks />
     </View>

@@ -35,11 +35,11 @@ export const LOCAL_KEYS = [
   // whether this device is the home hub, and who is signed in on it
   'homeHub',
   'accountPersonId',
-  // the garage geofence runs on one phone, for whoever carries it
+  // garage by location is set up from one phone, for whoever carries it
   'garageAutoEnabled',
   'garageAutoEntities',
-  'garageAutoHome',
-  'garageAutoRadius',
+  'garageAutoPerson',
+  'garageAutoSynced',
   'garageAutoOpen',
   'garageAutoClose',
   'garageAutoMinAway',
