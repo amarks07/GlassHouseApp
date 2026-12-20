@@ -5,22 +5,26 @@ import { Bubble, IconButton, T } from '@/components/controls';
 import { Enter } from '@/components/Enter';
 import { Glass } from '@/components/Glass';
 import { LightFaders } from '@/components/LightFaders';
-import { CoverRow, LockRow } from '@/components/rows';
+import { CoverRow, LockRow, OutletRow } from '@/components/rows';
 import { ClimateControls } from '@/climate/ClimateControls';
 import { useOpenClimateSettings } from '@/sheets/ThermostatSheet';
 import { climateStatus, hvacColor } from '@/widgets/climate';
 import { PageTitle, Screen, SectionTitle } from '@/components/Screen';
 import { isAccessoryEntity } from '@/ha/accessory';
+import { isGarageDoor, isOpenCover, isOutlet, roomSummary } from '@/ha/roomDevices';
 import { domainOf, isOn, nameOf } from '@/ha/format';
 import { cameraInfos } from '@/ha/cameras';
 import { useAllEntities, useAreas, useHass } from '@/ha/HomeAssistantProvider';
 import { useLayoutMetrics } from '@/layout/useLayoutMetrics';
-import { useSheets } from '@/sheets/context';
+import { openDeviceMenu, useSheets } from '@/sheets/context';
 import { colors } from '@/theme';
 import { CameraFeed, FeedShade } from '@/widgets/CameraFeed';
 import { oneTilePerCamera } from '@/widgets/cameraStreams';
 
 const SHOWN = ['light', 'climate', 'lock', 'cover', 'camera'];
+
+/** what a room lists: its own devices plus outlets (switches that aren't plugs stay off, e.g. a door's relay) */
+const shown = (id: string, attrs: Parameters<typeof isOutlet>[1]) => SHOWN.includes(domainOf(id)) || isOutlet(id, attrs);
 
 function useRooms() {
   const entities = useAllEntities();
@@ -31,18 +35,27 @@ function useRooms() {
         const ents = Object.values(entities).filter(
           (e) =>
             entityAreas[e.entity_id] === a.area_id &&
-            SHOWN.includes(domainOf(e.entity_id)) &&
+            shown(e.entity_id, e.attributes) &&
             // a camera's status LED and other device settings aren't room devices
             !isAccessoryEntity(e.entity_id, entityCategory[e.entity_id], e.attributes.friendly_name as string | undefined),
         );
-        const lights = ents.filter((e) => domainOf(e.entity_id) === 'light' && !Array.isArray(e.attributes.entity_id));
-        return {
-          ...a,
-          entities: ents,
-          lights,
-          lightsOn: lights.filter(isOn).length,
-          climate: ents.find((e) => domainOf(e.entity_id) === 'climate'),
-        };
+        const single = ents.filter((e) => !Array.isArray(e.attributes.entity_id));
+        const lights = single.filter((e) => domainOf(e.entity_id) === 'light');
+        const garageDoors = single.filter((e) => isGarageDoor(e.entity_id, e.attributes));
+        const outlets = single.filter((e) => isOutlet(e.entity_id, e.attributes));
+        const lightsOn = lights.filter(isOn).length;
+        const climate = ents.find((e) => domainOf(e.entity_id) === 'climate');
+        const garageOpen = garageDoors.filter((e) => isOpenCover(e.state)).length;
+        const summary = roomSummary({
+          lights: lights.length,
+          lightsOn,
+          garageDoors: garageDoors.length,
+          garageOpen,
+          outlets: outlets.length,
+          outletsOn: outlets.filter(isOn).length,
+          devices: ents.length,
+        });
+        return { ...a, entities: ents, lights, lightsOn, garageDoors, garageOpen, outlets, climate, summary };
       })
       .filter((r) => r.entities.length > 0);
   }, [areas, entityAreas, entityCategory, entities]);
@@ -61,12 +74,21 @@ function RoomDetail({ room, onBack }: { room: Room; onBack?: () => void }) {
   const allCams = by('camera');
   const keep = oneTilePerCamera(allCams.map((c) => c.entity_id), cameraInfos(store.getAll(), store.entityDevice));
   const cameras = keep.map((id) => store.get(id)).filter((e): e is NonNullable<typeof e> => !!e);
+  const otherCovers = by('cover').filter((e) => !isGarageDoor(e.entity_id, e.attributes));
+  // a smart plug's own power sensor (same device), to show what it's drawing
+  const powerSensorOf = (id: string) => {
+    const device = store.entityDevice[id];
+    if (!device) return undefined;
+    return Object.keys(store.entityDevice).find(
+      (s) => s.startsWith('sensor.') && store.entityDevice[s] === device && store.get(s)?.attributes.device_class === 'power',
+    );
+  };
 
   return (
     <View>
       <PageTitle
         title={room.name}
-        subtitle={`${room.lightsOn} of ${room.lights.length} lights on${room.climate?.attributes.current_temperature !== undefined ? ` · ${room.climate.attributes.current_temperature}°` : ''}`}
+        subtitle={`${room.summary}${room.climate?.attributes.current_temperature !== undefined ? ` · ${room.climate.attributes.current_temperature}°` : ''}`}
         right={onBack ? <IconButton icon="chevronLeft" onPress={onBack} accessibilityLabel="Back to rooms" /> : undefined}
       />
       {room.lights.length > 0 && (
@@ -118,13 +140,35 @@ function RoomDetail({ room, onBack }: { room: Room; onBack?: () => void }) {
           </Enter>
         </>
       )}
-      {(by('lock').length > 0 || by('cover').length > 0) && (
+      {room.garageDoors.length > 0 && (
         <>
-          <SectionTitle>Doors</SectionTitle>
+          <SectionTitle>{room.garageDoors.length === 1 ? 'Garage door' : 'Garage doors'}</SectionTitle>
+          <Enter index={4}>
+          <Glass style={{ paddingHorizontal: 16 }}>
+            {room.garageDoors.map((e) => <CoverRow key={e.entity_id} entity={e} />)}
+          </Glass>
+          </Enter>
+        </>
+      )}
+      {(by('lock').length > 0 || otherCovers.length > 0) && (
+        <>
+          <SectionTitle>{otherCovers.length && !by('lock').length ? 'Blinds' : 'Doors'}</SectionTitle>
           <Enter index={4}>
           <Glass style={{ paddingHorizontal: 16 }}>
             {by('lock').map((e) => <LockRow key={e.entity_id} entity={e} />)}
-            {by('cover').map((e) => <CoverRow key={e.entity_id} entity={e} />)}
+            {otherCovers.map((e) => <CoverRow key={e.entity_id} entity={e} />)}
+          </Glass>
+          </Enter>
+        </>
+      )}
+      {room.outlets.length > 0 && (
+        <>
+          <SectionTitle>{room.outlets.length === 1 ? 'Outlet' : 'Outlets'}</SectionTitle>
+          <Enter index={5}>
+          <Glass style={{ paddingHorizontal: 16 }}>
+            {room.outlets.map((e) => (
+              <OutletRow key={e.entity_id} entity={e} powerId={powerSensorOf(e.entity_id)} onOpen={() => openDeviceMenu(sheets, e.entity_id, nameOf(e))} />
+            ))}
           </Glass>
           </Enter>
         </>
@@ -134,7 +178,7 @@ function RoomDetail({ room, onBack }: { room: Room; onBack?: () => void }) {
           <SectionTitle>Cameras</SectionTitle>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
             {cameras.map((c, i) => (
-              <Enter key={c.entity_id} index={5 + i} style={{ flexBasis: '47%', flexGrow: 1 }}>
+              <Enter key={c.entity_id} index={6 + i} style={{ flexBasis: '47%', flexGrow: 1 }}>
               <Pressable
                 onPress={() => sheets.open({ kind: 'camera', entityId: c.entity_id })}
                 accessibilityRole="button"
@@ -160,10 +204,13 @@ function RoomCard({ room, active, onPress, grid, index = 0 }: { room: Room; acti
       <Glass active={active} radius={22} style={{ padding: 16, minHeight: 96, gap: 6 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <T v="heading" dark={active} numberOfLines={1}>{room.name}</T>
-          {room.lightsOn > 0 && <Bubble size={28} icon="bulb" color={colors.warm} iconColor={colors.warmIcon} />}
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            {room.garageOpen > 0 && <Bubble size={28} icon="garage" color={colors.orange} iconColor={colors.dark} />}
+            {room.lightsOn > 0 && <Bubble size={28} icon="bulb" color={colors.warm} iconColor={colors.warmIcon} />}
+          </View>
         </View>
         <T v="caption" dark={active}>
-          {room.lights.length ? `${room.lightsOn} of ${room.lights.length} lights on` : `${room.entities.length} devices`}
+          {room.summary}
           {room.climate?.attributes.current_temperature !== undefined ? ` · ${room.climate.attributes.current_temperature}°` : ''}
         </T>
       </Glass>
