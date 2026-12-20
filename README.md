@@ -111,7 +111,17 @@ npx eas-cli@latest login
 npm run build:apk     # EAS "preview" profile → a standalone APK
 ```
 
-Open the link EAS prints on each device and install the APK (allow "install unknown apps" for your browser). The same APK works on both. Pushing a tag like `v0.1.0` also triggers this build from GitHub Actions once you add an `EXPO_TOKEN` secret.
+Open the link EAS prints on each device and install the APK (allow "install unknown apps" for your browser). The same APK works on both.
+
+### Shipping an update
+
+On GitHub: **Actions → Release Android app → Run workflow**, pick **patch**, **minor** or **major** (or type an exact version), and run it. It needs an `EXPO_TOKEN` repository secret (make one at https://expo.dev/settings/access-tokens).
+
+The workflow runs typecheck, lint and tests, raises the version in `app.json` and `package.json`, commits it to `main` with a `vX.Y.Z` tag, builds the APK on EAS, waits for it and publishes it as a GitHub release with notes from the merged PRs. EAS raises the Android version code on every build, so the new APK installs over the old one and settings stay. Locally, `node scripts/bump-version.mjs patch` does just the version bump.
+
+Installed apps check the latest release on launch, every 6 hours and when they come back to the front. When there is a newer version, a glass banner offers **Update** (downloads the APK in the browser, then Android installs it) or **Later** (hidden until the next version). **Settings → About → Updates** always shows the status, the release notes and a **Check for updates** button. Apps installed before this feature need one manual install of the new APK.
+
+The web build (`npm run build:web`) writes `dist/version.json` with a build id. A running web app polls it and offers **Reload** when a new build is deployed.
 
 ### Connect Home Assistant
 

@@ -1,4 +1,3 @@
-import Constants from 'expo-constants';
 import { useLocalSearchParams } from 'expo-router';
 import { File, Paths } from 'expo-file-system';
 import { Image } from 'expo-image';
@@ -47,6 +46,7 @@ import { useDashboards } from '@/state/dashboards';
 import { useSettings, type Orientation } from '@/state/settings';
 import { usePalette } from '@/state/theme';
 import { backgroundPresets, colors, type GlassStyle, type ThemeMode } from '@/theme';
+import { checkForUpdate, currentVersion, installUpdate, openReleaseNotes, updatesSupported, useUpdateState } from '@/update/useUpdateCheck';
 
 type SectionId = 'recordings' | 'ha' | 'apps' | 'alerts' | 'people' | 'climate' | 'doors' | 'garage' | 'calendar' | 'display' | 'touch' | 'dashboards' | 'about';
 
@@ -66,7 +66,7 @@ const SECTIONS: { id: SectionId; label: string; icon: IconName; hint: string }[]
   { id: 'display', label: 'Display & app', icon: 'image', hint: 'Background, glass, fullscreen, screensaver' },
   { id: 'touch', label: 'Touch & gestures', icon: 'zap', hint: 'Editing, haptics, swipes' },
   { id: 'dashboards', label: 'Dashboards & layout', icon: 'grid', hint: 'Pages and saved layouts' },
-  { id: 'about', label: 'About', icon: 'sparkles', hint: 'Version and source' },
+  { id: 'about', label: 'About', icon: 'sparkles', hint: 'Version, updates and source' },
 ];
 
 /* ---------- building blocks ---------- */
@@ -528,16 +528,67 @@ function DashboardsSection() {
 
 function AboutSection() {
   return (
-    <Card title="Haus Marks">
-      <T v="caption">Version {Constants.expoConfig?.version ?? 'dev'}</T>
-      <T v="caption" style={{ marginTop: 6 }}>
-        A touch-first Home Assistant dashboard for Android phones, tablets and wall displays.
-      </T>
-      <T v="caption" style={{ marginTop: 6 }}>github.com/amarks07/HomeAssistantApp</T>
-    </Card>
+    <>
+      <Card title="Haus Marks">
+        <T v="caption">Version {currentVersion}</T>
+        <T v="caption" style={{ marginTop: 6 }}>
+          A touch-first Home Assistant dashboard for Android phones, tablets and wall displays.
+        </T>
+        <T v="caption" style={{ marginTop: 6 }}>github.com/amarks07/GlassHouseApp</T>
+      </Card>
+      <UpdatesCard />
+    </>
   );
 }
 
+function UpdatesCard() {
+  const { status, latest, checkedAt } = useUpdateState();
+  if (!updatesSupported) {
+    return (
+      <Card title="Updates" index={2}>
+        <T v="caption">This is a development build, so it doesn&apos;t check for updates.</T>
+      </Card>
+    );
+  }
+  const web = Platform.OS === 'web';
+  const line = {
+    idle: 'Not checked yet',
+    checking: 'Checking…',
+    current: 'You have the latest version',
+    available: web ? 'A new version is ready' : `Version ${latest?.version ?? ''} is available`,
+    offline: "Couldn't check: no internet connection",
+    error: "Couldn't check right now. Try again later.",
+  }[status];
+  return (
+    <Card title="Updates" index={2}>
+      <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 }}>
+        {status === 'checking' ? <Spinner /> : <Icon name={status === 'available' ? 'sparkles' : status === 'offline' ? 'wifiOff' : 'check'} size={20} />}
+        <View style={{ flex: 1 }}>
+          <T v="body">{line}</T>
+          {checkedAt !== null && status !== 'checking' && <T v="caption">Checked {relativeTime(new Date(checkedAt).toISOString())}</T>}
+        </View>
+      </View>
+      {status === 'available' && latest?.notes ? (
+        <T v="caption" style={{ marginTop: 8 }}>{latest.notes}</T>
+      ) : null}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 14 }}>
+        {status === 'available' ? (
+          <>
+            <Button kind="primary" icon={web ? 'refresh' : 'download'} label={web ? 'Reload' : 'Download and install'} onPress={installUpdate} />
+            {!web && <Button icon="external" label="What's new" onPress={openReleaseNotes} />}
+          </>
+        ) : (
+          <Button icon="refresh" label="Check for updates" loading={status === 'checking'} onPress={() => void checkForUpdate()} />
+        )}
+      </View>
+      <T v="caption" style={{ marginTop: 12 }}>
+        {web
+          ? 'Haus Marks checks every few hours and offers a reload when a new version is published.'
+          : 'Haus Marks checks every few hours. Updates download in your browser and install over this version, so your settings stay. Android may ask you to allow installs from your browser once.'}
+      </T>
+    </Card>
+  );
+}
 
 function GarageSection() {
   const { settings, update } = useSettings();
