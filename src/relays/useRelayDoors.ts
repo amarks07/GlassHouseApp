@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { useHass } from '@/ha/HomeAssistantProvider';
 import type { EntityStore } from '@/ha/store';
-import { useSettings } from '@/state/settings';
+import { useGarageAutomation } from '@/automation/useGarageAutomation';
 import { doorState, parseOptions, templateOptions, type RelayDoorConfig } from './relayDoor';
 
 /** A door saved in Home Assistant as a template cover. */
@@ -63,7 +63,7 @@ function flowError(r: FlowResult): string {
  */
 export function useRelayDoors() {
   const { status, store, apiGet, apiSend, sendMessage } = useHass();
-  const { settings, update } = useSettings();
+  const garage = useGarageAutomation();
   const demo = status === 'demo';
   const [doors, setDoors] = useState<RelayDoor[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -190,12 +190,10 @@ export function useRelayDoors() {
         await apiSend('DELETE', `/api/config/config_entries/entry/${door.entryId}`);
       }
       // a deleted door can't be opened by location any more
-      if (door.entityId && settings.garageAutoEntities.includes(door.entityId)) {
-        update({ garageAutoEntities: settings.garageAutoEntities.filter((d) => d !== door.entityId) });
-      }
+      if (door.entityId && garage.prefs.doors.includes(door.entityId)) garage.save({ doors: garage.prefs.doors.filter((d) => d !== door.entityId) });
       refresh();
     },
-    [demo, store, apiSend, settings.garageAutoEntities, update, refresh],
+    [demo, store, apiSend, garage, refresh],
   );
 
   return { doors, error, loading: doors === null && (demo || status === 'connected'), refresh, save, remove, available: demo || status === 'connected' };

@@ -12,6 +12,7 @@ import { View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { GarageAutomationProvider } from '@/automation/useGarageAutomation';
 import { ConfirmProvider } from '@/components/Confirm';
 import { HomeAssistantProvider } from '@/ha/HomeAssistantProvider';
 import { SheetHost } from '@/sheets/SheetHost';
@@ -26,15 +27,17 @@ function Providers() {
       <SafeAreaProvider>
         <SettingsProvider>
           <HomeAssistantProvider>
-            <DashboardsProvider>
-              <ConfirmProvider>
-                <SheetHost>
-                  <View style={{ flex: 1 }}>
-                    <Slot />
-                  </View>
-                </SheetHost>
-              </ConfirmProvider>
-            </DashboardsProvider>
+            <GarageAutomationProvider>
+              <DashboardsProvider>
+                <ConfirmProvider>
+                  <SheetHost>
+                    <View style={{ flex: 1 }}>
+                      <Slot />
+                    </View>
+                  </SheetHost>
+                </ConfirmProvider>
+              </DashboardsProvider>
+            </GarageAutomationProvider>
           </HomeAssistantProvider>
         </SettingsProvider>
       </SafeAreaProvider>

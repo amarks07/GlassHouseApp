@@ -125,17 +125,6 @@ export interface Settings {
   haptics: boolean;
   swipeDashboards: boolean;
   largeTouchTargets: boolean;
-  // Garage by location: saved to Home Assistant as an automation (src/automation/garageAuto.ts)
-  garageAutoEnabled: boolean;
-  /** the garage doors it controls — chosen by the user, never assumed */
-  garageAutoEntities: string[];
-  /** whose comings and goings (person / tracker / Haus Marks phone); null = this phone's own entity */
-  garageAutoPerson: string | null;
-  /** what was last saved to Home Assistant from this device */
-  garageAutoSynced?: { id: string | null; sig: string; error?: string };
-  garageAutoOpen: boolean;
-  garageAutoClose: boolean;
-  garageAutoMinAway: number; // minutes away before arriving opens the door
   // Calendar
   /** per calendar entity: display name (e.g. a person's name), color, and whether it's shown */
   calendarPrefs: Record<string, { label?: string; color?: string; hidden?: boolean }>;
@@ -237,12 +226,6 @@ export const defaultSettings: Settings = {
   haptics: true,
   swipeDashboards: true,
   largeTouchTargets: false,
-  garageAutoEnabled: false,
-  garageAutoEntities: [],
-  garageAutoPerson: null,
-  garageAutoOpen: true,
-  garageAutoClose: true,
-  garageAutoMinAway: 5,
   calendarPrefs: {},
   calendarWeekStart: 0,
   tabOrder: [],
@@ -318,6 +301,9 @@ interface SettingsContextValue {
 
 const SettingsContext = createContext<SettingsContextValue | null>(null);
 
+/** Settings older versions kept that now live elsewhere. */
+const LEGACY_KEYS = ['garageAutoEnabled', 'garageAutoEntities', 'garageAutoPerson', 'garageAutoSynced', 'garageAutoOpen', 'garageAutoClose', 'garageAutoMinAway'];
+
 export function SettingsProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<Settings>(deviceDefaults);
   const [loaded, setLoaded] = useState(false);
@@ -347,6 +333,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         s = { ...s, defaultsVersion: DEFAULTS_VERSION };
         saveJSON(KEY, s);
       }
+      // garage by location moved into Home Assistant, shared by the whole home
+      for (const k of LEGACY_KEYS) delete (s as unknown as Record<string, unknown>)[k];
       const columns = Number.isFinite(s.columns) ? Math.round(s.columns) : DEFAULT_COLUMNS;
       setSettings({
         ...s,
