@@ -151,11 +151,17 @@ test('reads, adds, edits and deletes doors saved in Home Assistant', async () =>
 
   // edit and rename
   const door = live.r.doors![0];
-  expect((await run(() => live.r.save({ ...shop, name: 'Renamed' }, door))).value).toBe('cover.shop_door');
+  const optionSaves = () => calls.filter((c) => c.method === 'POST' && c.path.startsWith('/api/config/config_entries/options/flow/')).length;
+  const before = optionSaves();
+  expect((await run(() => live.r.save({ ...shop, name: ' Renamed ' }, door))).value).toBe('cover.shop_door');
   expect(ha.conn!.sent.some((m) => m.type === 'config/entity_registry/update' && m.name === 'Renamed')).toBe(true);
-  // same name: no rename
+  expect(ha.conn!.sent.some((m) => m.type === 'config_entries/update' && m.title === 'Renamed')).toBe(true);
+  // a new name alone doesn't save the door's setup again
+  expect(optionSaves()).toBe(before);
+  // same name, new setup: saved, no rename
   ha.conn!.sent.length = 0;
-  await run(() => live.r.save(shop, door));
+  await run(() => live.r.save({ ...shop, pulseMs: 800 }, door));
+  expect(optionSaves()).toBe(before + 1);
   expect(ha.conn!.sent.some((m) => m.type === 'config_entries/update')).toBe(false);
 
   await run(() => live.r.remove(door));
@@ -163,11 +169,27 @@ test('reads, adds, edits and deletes doors saved in Home Assistant', async () =>
   expect(live.auto).toEqual(['cover.other']);
 });
 
+test('a rename shows from the registry right away, and a refused rename says so', async () => {
+  fakeTemplates();
+  // Home Assistant already has the new name; the live state hasn't caught up yet
+  const list = ha.handlers['config/entity_registry/list']!;
+  ha.handlers['config/entity_registry/list'] = (msg) => (list(msg) as { entity_id: string }[]).map((r) => (r.entity_id === 'cover.shop_door' ? { ...r, name: 'Big garage' } : r));
+  await mount({ connected: true });
+  expect(live.r.doors![0].config.name).toBe('Big garage');
+
+  ha.handlers['config/entity_registry/update'] = () => {
+    throw { code: 'unauthorized', message: 'Unauthorized' };
+  };
+  expect((await run(() => live.r.save({ ...shop, name: 'Garage' }, live.r.doors![0]))).error!.message).toBe("Home Assistant didn't rename it: Unauthorized");
+  // a door Home Assistant hasn't registered yet
+  expect((await run(() => live.r.save({ ...shop, name: 'Garage' }, { entryId: 'e1', entityId: null, config: shop }))).error!.message).toMatch(/still setting this door up/);
+});
+
 test('explains when Home Assistant refuses a door', async () => {
   fakeTemplates({ optionsResult: 'error', createResult: { type: 'abort', reason: 'already_configured' } });
   await mount({ connected: true });
   const door = live.r.doors![0];
-  expect((await run(() => live.r.save(shop, door))).error!.message).toBe("Home Assistant didn't accept it: bad template.");
+  expect((await run(() => live.r.save({ ...shop, pulseMs: 800 }, door))).error!.message).toBe("Home Assistant didn't accept it: bad template.");
   expect((await run(() => live.r.save(shop))).error!.message).toBe('Home Assistant stopped: already_configured.');
 });
 
