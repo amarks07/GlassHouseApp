@@ -2,7 +2,10 @@ import { BUTTON_LIST_DOMAINS, ButtonListTile } from './ButtonListTile';
 import { LightFadersTile } from './LightFadersTile';
 import type { ComponentType } from 'react';
 
+import type { HassEntity } from 'home-assistant-js-websocket';
+
 import type { IconName } from '@/components/Icon';
+import { isOutlet } from '@/ha/roomDevices';
 import type { WidgetType } from '@/state/dashboards';
 import { CameraTile } from './CameraTile';
 import { AppTile, ClimateTile, EntityTile, ScenesTile, WeatherTile } from './InfoTiles';
@@ -10,6 +13,7 @@ import { ExternalAppTile } from './ExternalAppTile';
 import { GroupTile } from './GroupTile';
 import { LightGroupTile } from './LightGroupTile';
 import { LightTile } from './LightTile';
+import { OutletTile } from './OutletTile';
 import { CoverTile, LockTile } from './SecurityTiles';
 import type { WidgetProps } from './TileShell';
 
@@ -26,6 +30,8 @@ export interface WidgetMeta {
   defaultSize: { w: number; h: number };
   /** entity domains offered in the picker; empty = no entity (app tile) */
   domains: string[];
+  /** narrows the picker within `domains` (e.g. only the switches that are outlets) */
+  match?: (e: HassEntity) => boolean;
   /** pick several entities instead of one */
   multi?: boolean;
   /** configured with its own editor (widget groups) instead of an entity picker */
@@ -41,7 +47,8 @@ export const WIDGETS: Record<WidgetType, WidgetMeta> = {
   light: { type: 'light', label: 'Light', description: 'On/off, brightness, color', details: 'One light with on/off and brightness. Tap for color and color temperature.', icon: 'bulb', component: LightTile, defaultSize: { w: 2, h: 2 }, domains: ['light'], sizes: common },
   lightGroup: { type: 'lightGroup', hidden: true, label: 'Light list', description: 'Several lights, each controllable', details: 'A compact list of several lights, each with its own switch. Tap the tile to control them together.', icon: 'lamp', component: LightGroupTile, defaultSize: { w: 2, h: 2 }, domains: ['light'], multi: true, sizes: [[1, 1], [2, 2], [2, 3], [2, 4], [3, 3], [4, 2]] },
   lightFaders: { type: 'lightFaders', label: 'Light sliders', description: 'A group of lights with vertical sliders', details: "Several lights side by side, each with a tall brightness slider and its own switch — like the Rooms tab. Tap a light's name for color.", icon: 'lightSliders', component: LightFadersTile, defaultSize: { w: 4, h: 3 }, domains: ['light'], multi: true, sizes: [[2, 2], [3, 2], [4, 2], [2, 3], [3, 3], [4, 3], [6, 3]] },
-  buttonList: { type: 'buttonList', label: 'Widget list', description: 'Locks, doors, lights, switches and scenes in a list', details: 'A vertical list, like the locks on the Security tab: each row shows a device’s name and state with its button on the right. Locks lock with a tap and unlock with a press and hold, garage doors open and close, lights and switches toggle, and scenes and scripts run. Anything that needs a look (unlocked, open) is highlighted.', icon: 'widgetList', component: ButtonListTile, defaultSize: { w: 2, h: 3 }, domains: BUTTON_LIST_DOMAINS, multi: true, sizes: [[2, 2], [2, 3], [2, 4], [3, 3], [4, 2], [4, 3]] },
+  buttonList: { type: 'buttonList', label: 'Widget list', description: 'Locks, doors, lights, switches and scenes in a list', details: 'A vertical list, like the locks on the Security tab: each row shows a device’s name and state with its button on the right. Locks lock with a tap and unlock with a press and hold, garage doors open and close, lights, switches and outlets toggle (outlets show their power use), and scenes and scripts run. Anything that needs a look (unlocked, open) is highlighted.', icon: 'widgetList', component: ButtonListTile, defaultSize: { w: 2, h: 3 }, domains: BUTTON_LIST_DOMAINS, multi: true, sizes: [[2, 2], [2, 3], [2, 4], [3, 3], [4, 2], [4, 3]] },
+  outlet: { type: 'outlet', label: 'Outlet', description: 'Smart plug on/off and power use', details: 'One smart plug or outlet. Tap to switch it on or off, press and hold for its schedules. Shows how much power it’s using when the plug reports it.', icon: 'plug', component: OutletTile, defaultSize: { w: 2, h: 1 }, domains: ['switch'], match: (e) => isOutlet(e.entity_id, e.attributes), sizes: [[1, 1], [2, 1], [2, 2]] },
   lock: { type: 'lock', label: 'Lock', description: 'Lock / unlock', details: 'One lock. Tap anywhere on the tile to lock; press and hold to unlock.', icon: 'lock', component: LockTile, defaultSize: { w: 2, h: 1 }, domains: ['lock'], sizes: [[1, 1], [2, 1], [2, 2]] },
   cover: { type: 'cover', label: 'Garage / cover', description: 'Open / close', details: 'A garage door, gate or blind with open and close.', icon: 'garage', component: CoverTile, defaultSize: { w: 2, h: 1 }, domains: ['cover'], sizes: [[1, 1], [2, 1], [2, 2]] },
   climate: { type: 'climate', label: 'Climate', description: 'Setpoint and mode', details: 'A thermostat: temperature, heating and cooling mode and fan. Tap for the full controls and schedule.', icon: 'thermo', component: ClimateTile, defaultSize: { w: 2, h: 2 }, domains: ['climate'], sizes: [[1, 1], [2, 1], [2, 2], [2, 3], [4, 2], [4, 3]] },

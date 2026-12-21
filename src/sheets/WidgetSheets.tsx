@@ -165,7 +165,7 @@ export function AddWidgetSheet({ onClose, at }: { onClose: () => void; at?: { bp
       ) : (
         <>
           <T v="section">{meta.multi ? 'Choose entities' : 'Choose an entity'}</T>
-          <EntityPicker domains={meta.domains} value={ids} onChange={setIds} multi={meta.multi} />
+          <EntityPicker domains={meta.domains} match={meta.match} value={ids} onChange={setIds} multi={meta.multi} />
         </>
       )}
       <Button label="Add to dashboard" kind="primary" icon="plus" onPress={ready ? add : undefined} style={{ opacity: ready ? 1 : 0.5 }} />
@@ -275,6 +275,7 @@ export function TileSettingsSheet({ widgetId, onClose }: { widgetId: string; onC
           <T v="section">{meta.multi ? 'Entities' : 'Entity'}</T>
           <EntityPicker
             domains={meta.domains}
+            match={meta.match}
             multi={meta.multi}
             value={ids}
             maxHeight={240}
