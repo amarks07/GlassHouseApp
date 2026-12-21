@@ -4,7 +4,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 
 import { defaultSettings, SETTINGS_KEY } from '@/state/settings';
-import { APP_DIR, go, setScreen, settle } from '../utils/app';
+import { APP_DIR, go, setScreen, settle, WARM_APP_TIMEOUT, warmApp } from '../utils/app';
 import { withFakeHa } from '../utils/connected';
 import { ERR_INVALID_AUTH, ha } from '../utils/fakeHa';
 import { sb } from '../utils/fakeSupabase';
@@ -31,6 +31,8 @@ jest.mock('expo-web-browser', () => ({
 }));
 withFakeHa();
 jest.setTimeout(60000);
+// compile the app before the first test, so its timeout only covers the test itself
+beforeAll(warmApp, WARM_APP_TIMEOUT);
 
 beforeEach(() => {
   sb.reset();

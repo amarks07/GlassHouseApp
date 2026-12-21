@@ -4,12 +4,27 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
+import fs from 'node:fs';
 import path from 'node:path';
 import { DeviceEventEmitter, Dimensions } from 'react-native';
 
 import { defaultSettings, SETTINGS_KEY, type Settings } from '@/state/settings';
 
 export const APP_DIR = path.join(__dirname, '../../src/app');
+
+/**
+ * Loads every screen of the app ahead of the first test. The first time a test file renders the
+ * app, Jest compiles (and in CI, instruments for coverage) the whole app, which on a busy CI
+ * runner can take most of a minute. Doing that in `beforeAll` keeps it out of the first test's
+ * timeout: `beforeAll(warmApp, WARM_APP_TIMEOUT)`.
+ */
+export function warmApp() {
+  const walk = (dir: string): string[] =>
+    fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : /\.tsx?$/.test(e.name) ? [path.join(dir, e.name)] : []));
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- loading by path is the point
+  for (const file of walk(APP_DIR)) require(file);
+}
+export const WARM_APP_TIMEOUT = 300000;
 
 export const SIZES = {
   phone: { width: 412, height: 915 },
