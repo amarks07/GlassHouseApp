@@ -56,7 +56,8 @@ test('camera automation follows the mode', () => {
 test('camera automation goes quiet while anyone is home', () => {
   const a = cameraAutomation(prefs({ presence: true }), 'input_select.glass_house_security', ['switch.a_record'], ['person.a', 'person.b']);
   assert.deepEqual(a.triggers[1], { trigger: 'state', entity_id: ['person.a', 'person.b'], to: null });
-  assert.match(a.actions[0].choose[0].conditions[0].value_template, /and not \(\["person.a","person.b"\] \| select\('is_state', 'home'\)/);
+  const tpl = a.actions[0].choose[0].conditions[0].value_template;
+  assert.match(tpl, /and not \(states\("input_select.glass_house_security"\) not in \["armed_home","armed_night","triggered"\] and \["person.a","person.b"\] \| select\('is_state', 'home'\)/);
 });
 
 test('nothing to save when off or nothing to control', () => {
@@ -102,6 +103,15 @@ test('status on the Security tab', () => {
   assert.deepEqual(cameraStatus(prefs(), 'armed_away', people), { on: true, reason: 'Alarm is Away' });
   assert.deepEqual(cameraStatus(prefs(), 'disarmed', people), { on: false, reason: 'Alarm is Off' });
   assert.deepEqual(cameraStatus(prefs({ presence: true }), 'armed_away', [{ id: 'person.s', name: 'Sam', state: 'not_home' }]), { on: true, reason: 'Everyone is away · Alarm is Away' });
+});
+
+test('Night and Home record even with people home (Night is when everyone is home asleep)', () => {
+  const people = [{ id: 'person.a', name: 'Alex', state: 'home' }, { id: 'person.s', name: 'Sam', state: 'not_home' }];
+  assert.deepEqual(cameraStatus(prefs({ presence: true }), 'armed_night', people), { on: true, reason: 'Alarm is Night' });
+  assert.deepEqual(cameraStatus(prefs({ presence: true, alertModes: ['armed_home', 'armed_away'] }), 'armed_home', people), { on: true, reason: 'Alarm is Home' });
+  assert.deepEqual(cameraStatus(prefs({ presence: true }), 'triggered', people), { on: true, reason: 'Alarm is triggered' });
+  // modes that aren't chosen stay off
+  assert.deepEqual(cameraStatus(prefs({ presence: true }), 'armed_home', people), { on: false, reason: 'Alarm is Home' });
 });
 
 test('locks: off by default, locks chosen doors when armed into an "on" mode', () => {

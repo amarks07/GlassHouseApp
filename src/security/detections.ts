@@ -6,7 +6,7 @@
  * that have it (notify.mobile_app_*, with a snapshot). Tapping one opens that camera's live
  * view in Haus Marks. Pure; tested in tests/detections.test.mjs.
  */
-import { alertStates, someoneHomeTemplate, type SecurityPrefs } from './automation.ts';
+import { alertStates, quietWhileHomeTemplate, type SecurityPrefs } from './automation.ts';
 import { HAUS_MARKS_TARGET, jinjaString, pushAction } from '../push/push.ts';
 
 export type DetectionKind = 'person' | 'vehicle' | 'animal' | 'visitor' | 'package' | 'motion';
@@ -145,7 +145,7 @@ export function detectionAutomation(
 
   const tests: string[] = [];
   if (d.onlyWhenArmed && armed.modeEntity) tests.push(`states(${JSON.stringify(armed.modeEntity)}) in ${JSON.stringify(alertStates(armed.security.alertModes))}`);
-  if (d.onlyWhenArmed && armed.security.presence && armed.people.length) tests.push(`not (${someoneHomeTemplate(armed.people)})`);
+  if (d.onlyWhenArmed && armed.modeEntity && armed.security.presence && armed.people.length) tests.push(`not ${quietWhileHomeTemplate(armed.modeEntity, armed.people)}`);
 
   const link = cameraDeepLink(cam.camera);
   const heads = JSON.stringify(Object.fromEntries(kinds.map((k) => [k, HEADLINE[k]])));

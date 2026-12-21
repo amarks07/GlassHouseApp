@@ -49,7 +49,7 @@ test('alert: chosen kinds only, snapshot, deep link, cool-down, armed + nobody h
   assert.deepEqual(a.actions[2], { delay: { seconds: 60 } });
   const cond = a.conditions[0].value_template;
   assert.match(cond, /input_select\.glass_house_security/);
-  assert.match(cond, /not \(\["person\.alex"\]/);
+  assert.match(cond, /not \(states\("input_select\.glass_house_security"\) not in \["armed_home","armed_night","triggered"\] and \["person\.alex"\]/);
 });
 
 test('always (not only when armed) has no conditions', () => {
