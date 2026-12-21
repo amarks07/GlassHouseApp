@@ -22,6 +22,7 @@ import { Screensaver, useIdleScreensaver } from '@/shell/Screensaver';
 import { FeedVisible, useAppActive } from '@/widgets/feedVisibility';
 import { SystemEffects } from '@/shell/SystemEffects';
 import { GarageAutomationSync } from '@/automation/useGarageAutomation';
+import { RecordToFolderSync } from '@/recordings/useRecordToFolder';
 import { UpdateBanner } from '@/update/UpdateBanner';
 import { NotificationLinks } from '@/push/NotificationLinks';
 import { AlertsEngine, PresenceEngine } from '@/alerts/engines';
@@ -115,6 +116,7 @@ function Root() {
       </BlurTargetContext.Provider>
       <SystemEffects />
       <GarageAutomationSync />
+      <RecordToFolderSync />
       <ProfileSync />
       <NotificationLinks />
     </View>
