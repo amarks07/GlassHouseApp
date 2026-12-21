@@ -55,7 +55,7 @@ export default function SecurityScreen() {
   const open = covers.filter((c) => c.state !== 'closed');
   const secure = unlocked.length === 0 && open.length === 0;
   // cameras: whether they're recording and alerting right now (when they follow the mode)
-  const camerasLine = sec.prefs.camerasFollow && sec.found.length ? (sec.now.on ? 'Cameras recording' : 'Cameras not recording') : null;
+  const camerasLine = sec.prefs.camerasFollow && sec.found.length ? (sec.now.on ? 'Cameras recording' : `Cameras not recording (${sec.now.reason})`) : null;
   const status = [
     secure
       ? `${locks.length ? 'All doors locked' : 'No locks'}${covers.length ? ' · Garage closed' : ''}`

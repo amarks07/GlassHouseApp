@@ -5,7 +5,8 @@
  *
  * The model, in one line:
  *   camera alerts on  =  the security mode is one of the "alerts on" modes
- *                        AND (phone locations are off OR nobody is home)
+ *                        AND (phone locations are off OR nobody is home
+ *                             OR the mode is Home / Night, which are meant for people at home)
  *
  * "Camera alerts" are Reolink's per-camera Record and Push notifications switches (and the
  * NVR's, if there is one). The cameras themselves keep streaming, so live view still works.
@@ -131,6 +132,18 @@ export function trackedPeople(prefs: SecurityPrefs, entityIds: string[]): string
 
 const isHome = (state: string | undefined) => state === 'home';
 
+/**
+ * Modes that mean people are at home on purpose (and an alarm going off). With phone locations
+ * on, "someone is home" doesn't silence the cameras in these: Night is for when everyone is
+ * home asleep, and nobody arms Home to have the cameras switched off.
+ */
+export const HOME_MODES = ['armed_home', 'armed_night', 'triggered'];
+
+/** Jinja: true when someone being home should keep the cameras quiet right now. */
+export function quietWhileHomeTemplate(modeEntity: string, people: string[]): string {
+  return `(states(${JSON.stringify(modeEntity)}) not in ${JSON.stringify(HOME_MODES)} and ${someoneHomeTemplate(people)})`;
+}
+
 /** Jinja: true while anyone in the list is home. */
 export function someoneHomeTemplate(people: string[]): string {
   return `${JSON.stringify(people)} | select('is_state', 'home') | list | count > 0`;
@@ -154,13 +167,13 @@ export function modeAction(modeEntity: string, mode: SecurityMode, code?: string
 export function cameraAutomation(prefs: SecurityPrefs, modeEntity: string, switches: string[], people: string[]): Record<string, unknown> | null {
   if (!prefs.camerasFollow || !switches.length || !modeEntity) return null;
   const presence = prefs.presence && people.length > 0;
-  const on = `states(${JSON.stringify(modeEntity)}) in ${JSON.stringify(alertStates(prefs.alertModes))}` + (presence ? ` and not (${someoneHomeTemplate(people)})` : '');
+  const on = `states(${JSON.stringify(modeEntity)}) in ${JSON.stringify(alertStates(prefs.alertModes))}` + (presence ? ` and not ${quietWhileHomeTemplate(modeEntity, people)}` : '');
   return {
     id: CAMERA_AUTOMATION_ID,
     alias: 'Haus Marks: camera recording & alerts',
     description:
       'Made in Haus Marks. Turns Reolink recording and push notifications on or off with the security mode' +
-      (presence ? ', and off while anyone is home' : '') +
+      (presence ? ', and off while anyone is home (except in Home and Night)' : '') +
       '. Cameras keep streaming. Edit it from the app so the two stay in sync.',
     mode: 'restart',
     // `to: null` = real state changes only, not every GPS / attribute update
@@ -280,13 +293,13 @@ export function cameraStatus(
   people: { id: string; name: string; state: string | undefined }[],
   modeNoun = 'Alarm',
 ): CameraStatus {
-  const home = prefs.presence ? people.filter((p) => isHome(p.state)) : [];
+  const home = prefs.presence && !HOME_MODES.includes(modeState ?? '') ? people.filter((p) => isHome(p.state)) : [];
   if (home.length) {
     const who = home.length === 1 ? `${home[0].name} is home` : home.length === 2 ? `${home[0].name} and ${home[1].name} are home` : `${home.length} people are home`;
     return { on: false, reason: who };
   }
   const label = MODE_LABEL[modeState ?? ''] ?? modeState ?? 'unknown';
   const on = !!modeState && alertStates(prefs.alertModes).includes(modeState);
-  const away = prefs.presence && people.length ? 'Everyone is away · ' : '';
+  const away = prefs.presence && people.length && !people.some((p) => isHome(p.state)) ? 'Everyone is away · ' : '';
   return { on, reason: `${away}${modeNoun} is ${label}` };
 }

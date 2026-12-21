@@ -217,7 +217,7 @@ export function CameraAlertsCard({ sec }: { sec: ReturnType<typeof useSecurity> 
         title="Use phone locations"
         hint={
           candidates.length
-            ? 'From Haus Marks on your phones (or the Home Assistant app). While anyone is home, recording and push alerts stay off.'
+            ? 'From Haus Marks on your phones (or the Home Assistant app). While anyone is home, recording and push alerts stay off, except in Home and Night.'
             : "Turn on “Report this phone's location” below on each phone first."
         }
         right={<Toggle value={prefs.presence} onChange={(v) => apply({ presence: v })} loading={busy} />}
