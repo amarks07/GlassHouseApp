@@ -2,6 +2,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
+import fs from 'node:fs';
+import path from 'node:path';
 
 import { defaultSettings, SETTINGS_KEY } from '@/state/settings';
 import { APP_DIR, go, setScreen, settle } from '../utils/app';
@@ -31,6 +33,12 @@ jest.mock('expo-web-browser', () => ({
 }));
 withFakeHa();
 jest.setTimeout(60000);
+
+// The first render loads every screen, which with a cold cache (CI, with coverage) means
+// compiling the whole app: do that here, outside the first test's time limit.
+beforeAll(() => {
+  for (const f of fs.readdirSync(APP_DIR)) if (f.endsWith('.tsx')) require(path.join(APP_DIR, f));
+}, 300000);
 
 beforeEach(() => {
   sb.reset();

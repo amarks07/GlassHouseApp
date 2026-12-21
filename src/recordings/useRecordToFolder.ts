@@ -25,9 +25,11 @@ export function useRecordToFolder() {
   const save: SaveToFolderPrefs = useMemo(() => ({ ...DEFAULT_SAVE_TO_FOLDER, ...rec.save }), [saveSig]);
   const base = folderOnDisk(rec.folder, rec.mediaRoot);
   const [registry, setRegistry] = useState<RegistryEntry[] | undefined>(undefined);
+  // (nothing to watch until saving is on, a folder is chosen and Home Assistant is connected)
+  const active = live && save.enabled && !!base;
 
   useEffect(() => {
-    if (!live) return;
+    if (!active) return;
     let cancelled = false;
     sendMessage<RegistryEntry[]>({ type: 'config/entity_registry/list' })
       .then((r) => !cancelled && setRegistry(r))
@@ -35,12 +37,12 @@ export function useRecordToFolder() {
     return () => {
       cancelled = true;
     };
-  }, [live, sendMessage]);
+  }, [active, sendMessage]);
 
   // re-plan only when cameras or detection sensors come, go, rename or change availability
-  const fingerprint = useSyncExternalStore(store.subscribe, () => camerasFingerprint(store.getAll()), () => '');
+  const fingerprint = useSyncExternalStore(store.subscribe, () => (active ? camerasFingerprint(store.getAll()) : ''), () => '');
   const cams = useMemo(() => {
-    if (!registry) return [];
+    if (!registry || !fingerprint) return [];
     const entities = store.getAll();
     const infos = cameraInfos(entities, store.entityDevice);
     const cameraFor = (key: string, byDevice: boolean) => {
@@ -50,23 +52,31 @@ export function useRecordToFolder() {
     };
     const nameOf = (id: string) => String(entities[id]?.attributes.friendly_name ?? id.split('.')[1]);
     return findDetectionCameras(Object.keys(entities), registry, nameOf, cameraFor);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [fingerprint, registry, store]);
 
   const switches = useMemo(() => recordSwitchByDevice(registry), [registry]);
   const automations = useMemo(() => recordToFolderAutomations(save, cams, base, switches), [save, cams, base, switches]);
   const sig = JSON.stringify(automations);
-  return { live, ready: live && registry !== undefined, save, base, folder: rec.folder, cams, automations, sig, synced: settings.recordToFolderSynced };
+  return { live, ready: live && (!active || registry !== undefined), save, base, folder: rec.folder, cams, automations, sig, synced: settings.recordToFolderSynced };
 }
 
-function camerasFingerprint(entities: Record<string, { entity_id: string; state: string; attributes: Record<string, unknown> }>): string {
+type Entities = Record<string, { entity_id: string; state: string; attributes: Record<string, unknown> }>;
+const fingerprints = new WeakMap<Entities, string>();
+
+/** Cameras and binary sensors, as one string; worked out once per entity snapshot. */
+function camerasFingerprint(entities: Entities): string {
+  const known = fingerprints.get(entities);
+  if (known !== undefined) return known;
   const parts: string[] = [];
   for (const e of Object.values(entities)) {
     const d = domainOf(e.entity_id);
     if (d === 'camera') parts.push(`${e.entity_id}|${e.state === 'unavailable' ? 0 : 1}|${String(e.attributes.supported_features ?? '')}|${String(e.attributes.friendly_name ?? '')}`);
     else if (d === 'binary_sensor') parts.push(e.entity_id);
   }
-  return parts.sort().join(',');
+  const out = parts.sort().join(',');
+  fingerprints.set(entities, out);
+  return out;
 }
 
 /**
