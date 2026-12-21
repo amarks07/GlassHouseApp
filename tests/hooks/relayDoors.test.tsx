@@ -5,7 +5,7 @@ import { useEffect } from 'react';
 import { templateOptions, type RelayDoorConfig } from '@/relays/relayDoor';
 import { useRelayDoors } from '@/relays/useRelayDoors';
 import { useHass } from '@/ha/HomeAssistantProvider';
-import { useSettings } from '@/state/settings';
+import { useGarageAutomation } from '@/automation/useGarageAutomation';
 import { settle } from '../utils/app';
 import { withFakeHa } from '../utils/connected';
 import { ha } from '../utils/fakeHa';
@@ -17,16 +17,17 @@ jest.setTimeout(60000);
 withFakeHa();
 
 type Hook = ReturnType<typeof useRelayDoors>;
-const live = {} as { r: Hook; store: ReturnType<typeof useHass>['store']; auto: string[] };
+const live = {} as { r: Hook; store: ReturnType<typeof useHass>['store']; auto: string[]; garage: ReturnType<typeof useGarageAutomation> };
 
 function Probe() {
   const r = useRelayDoors();
   const { store } = useHass();
-  const { settings } = useSettings();
+  const garage = useGarageAutomation();
   useEffect(() => {
     live.r = r;
     live.store = store;
-    live.auto = settings.garageAutoEntities;
+    live.garage = garage;
+    live.auto = garage.prefs.doors;
   });
   return null;
 }
@@ -72,7 +73,9 @@ async function mount(opts: Parameters<typeof renderInApp>[1]) {
 }
 
 test('the demo house keeps doors in memory: add, rename, delete', async () => {
-  await renderInApp(() => <Probe />, { settings: { garageAutoEntities: ['cover.shop_door'] } });
+  await renderInApp(() => <Probe />);
+  await act(async () => live.garage.save({ doors: ['cover.shop_door'] }));
+  await settle(100);
   expect(live.r.available).toBe(true);
   expect(live.r.doors).toEqual([]);
 
@@ -141,7 +144,10 @@ function fakeTemplates(opts: { createStep?: string; createResult?: unknown; opti
 
 test('reads, adds, edits and deletes doors saved in Home Assistant', async () => {
   const calls = fakeTemplates();
-  await mount({ connected: true, settings: { garageAutoEntities: ['cover.shop_door', 'cover.other'] } });
+  await mount({ connected: true });
+  await act(async () => live.garage.save({ doors: ['cover.shop_door', 'cover.other'] }));
+  await settle(100);
+  expect(live.auto).toEqual(['cover.shop_door', 'cover.other']);
   expect(live.r.loading).toBe(false);
   expect(live.r.doors).toEqual([expect.objectContaining({ entryId: 'e1', entityId: 'cover.shop_door', config: expect.objectContaining({ relay: 'switch.shop_door_relay' }) })]);
 

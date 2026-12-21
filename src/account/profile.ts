@@ -35,14 +35,6 @@ export const LOCAL_KEYS = [
   // whether this device is the home hub, and who is signed in on it
   'homeHub',
   'accountPersonId',
-  // garage by location is set up from one phone, for whoever carries it
-  'garageAutoEnabled',
-  'garageAutoEntities',
-  'garageAutoPerson',
-  'garageAutoSynced',
-  'garageAutoOpen',
-  'garageAutoClose',
-  'garageAutoMinAway',
   // whether this device's old schedules were copied up to Home Assistant
   'schedulesShared',
 ] as const satisfies readonly (keyof Settings)[];

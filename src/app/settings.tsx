@@ -57,7 +57,7 @@ const SECTIONS: { id: SectionId; label: string; icon: IconName; hint: string }[]
   { id: 'people', label: 'People & home hub', icon: 'users', hint: "Each person's look and Home dashboard, the home hub, faces" },
   { id: 'climate', label: 'Thermostats', icon: 'thermo', hint: 'Schedules and which options each thermostat offers' },
   { id: 'doors', label: 'Doors & gates', icon: 'garage', hint: 'Garage doors and gates run by relays and sensors' },
-  { id: 'garage', label: 'Garage automation', icon: 'pin', hint: 'Open and close when you come and go' },
+  { id: 'garage', label: 'Garage automation', icon: 'pin', hint: 'Open and close as people come and go' },
   { id: 'calendar', label: 'Calendars', icon: 'calendar', hint: 'Names, colors and who is who' },
   { id: 'recordings', label: 'Recordings', icon: 'film', hint: 'Camera recordings, saving and deleting' },
   { id: 'display', label: 'Display & app', icon: 'image', hint: 'Background, glass, fullscreen, screensaver' },
@@ -824,7 +824,7 @@ export default function SettingsScreen() {
       <View style={{ flex: 1 }}>
         {/* each page opens at its top */}
         <Screen key={section ?? 'display'}>
-          <PageTitle title={SECTIONS.find((s) => s.id === section)?.label ?? ''} subtitle="Applies to this device" />
+          <PageTitle title={SECTIONS.find((s) => s.id === section)?.label ?? ''} subtitle={section === 'garage' ? 'Shared by everyone in the home' : 'Applies to this device'} />
           <Content />
         </Screen>
       </View>

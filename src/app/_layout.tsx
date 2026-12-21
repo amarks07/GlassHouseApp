@@ -21,7 +21,7 @@ import { AppShell } from '@/shell/AppShell';
 import { Screensaver, useIdleScreensaver } from '@/shell/Screensaver';
 import { FeedVisible, useAppActive } from '@/widgets/feedVisibility';
 import { SystemEffects } from '@/shell/SystemEffects';
-import { GarageAutomationSync } from '@/automation/useGarageAutomation';
+import { GarageAutomationProvider } from '@/automation/useGarageAutomation';
 import { RecordToFolderSync } from '@/recordings/useRecordToFolder';
 import { UpdateBanner } from '@/update/UpdateBanner';
 import { NotificationLinks } from '@/push/NotificationLinks';
@@ -115,7 +115,6 @@ function Root() {
         )}
       </BlurTargetContext.Provider>
       <SystemEffects />
-      <GarageAutomationSync />
       <RecordToFolderSync />
       <ProfileSync />
       <NotificationLinks />
@@ -131,9 +130,11 @@ export default function RootLayout() {
           <HomeAssistantProvider>
             <AccountProvider>
               <SharedSchedulesProvider>
-                <DashboardsProvider>
-                  <Root />
-                </DashboardsProvider>
+                <GarageAutomationProvider>
+                  <DashboardsProvider>
+                    <Root />
+                  </DashboardsProvider>
+                </GarageAutomationProvider>
               </SharedSchedulesProvider>
             </AccountProvider>
           </HomeAssistantProvider>
