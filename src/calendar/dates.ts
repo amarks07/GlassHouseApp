@@ -33,6 +33,23 @@ export function addMinutes(d: Date, n: number): Date {
   return new Date(d.getTime() + n * 60_000);
 }
 
+/** The same time of day on another day. */
+export function onDay(d: Date, day: Date): Date {
+  return new Date(day.getFullYear(), day.getMonth(), day.getDate(), d.getHours(), d.getMinutes());
+}
+
+/** Where an event's end lands when its start moves: same length, by wall clock (so it survives daylight saving). */
+export function shiftEnd(start: Date, end: Date, newStart: Date): Date {
+  const days = Math.round((startOfDay(newStart).getTime() - startOfDay(start).getTime()) / DAY_MS);
+  const minutes = newStart.getHours() * 60 + newStart.getMinutes() - (start.getHours() * 60 + start.getMinutes());
+  return addMinutes(addDays(end, days), minutes);
+}
+
+/** An end that isn't after the start becomes one hour after it. */
+export function endAfter(start: Date, end: Date): Date {
+  return end > start ? end : addMinutes(start, 60);
+}
+
 export function sameDay(a: Date, b: Date): boolean {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 }

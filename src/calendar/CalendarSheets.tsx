@@ -1,14 +1,15 @@
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { TextInput } from '@/components/TextInput';
 
-import { Button, Chip, IconButton, Segmented, T, Toggle } from '@/components/controls';
+import { Button, Chip, IconButton, T, Toggle } from '@/components/controls';
 import { useConfirm } from '@/components/Confirm';
 import { Icon } from '@/components/Icon';
 import { useInputStyle } from '@/sheets/EntityPicker';
 import { usePalette } from '@/state/theme';
 import { colors } from '@/theme';
-import { addDays, addMinutes, nextQuarterHour, parseDateOnly, sameDay, startOfDay, type CalEvent } from './dates';
+import { addDays, addMinutes, DAY_MS, endAfter, nextQuarterHour, onDay, parseDateOnly, sameDay, shiftEnd, startOfDay, type CalEvent } from './dates';
+import { DayPicker } from './DayPicker';
 import { errorText, useCalendarActions, useCalendars } from './useCalendar';
 
 export const fmtTime = (d: Date) => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -30,28 +31,43 @@ function Header({ title, onClose }: { title: string; onClose: () => void }) {
   );
 }
 
-/** ‹ value › stepper — big touch targets instead of a tiny native picker. */
-function Stepper({ label, value, onPrev, onNext, prevLabel, nextLabel }: { label: string; value: string; onPrev: () => void; onNext: () => void; prevLabel: string; nextLabel: string }) {
+/** One end of the event: a date that opens a month calendar and, unless it's all day, a ‹ time › stepper. */
+function WhenRow({ label, value, allDay, open, after, onToggle, onStep }: { label: 'Starts' | 'Ends'; value: Date; allDay: boolean; open: boolean; /** nothing earlier is allowed than this */ after?: Date; onToggle: () => void; onStep: (minutes: number) => void }) {
   const p = usePalette();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-      <T v="section" style={{ width: 54 }}>{label}</T>
-      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', borderRadius: 14, backgroundColor: p.surface, padding: 4 }}>
-        <IconButton icon="chevronLeft" size={40} onPress={onPrev} accessibilityLabel={prevLabel} />
-        <T v="body" style={{ flex: 1, textAlign: 'center' }}>{value}</T>
-        <IconButton icon="chevronRight" size={40} onPress={onNext} accessibilityLabel={nextLabel} />
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <T v="section" maxFontSizeMultiplier={1.2} style={{ width: 54 }}>{label}</T>
+      <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        <Pressable
+          onPress={onToggle}
+          accessibilityRole="button"
+          accessibilityLabel={`${label} ${value.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}`}
+          accessibilityHint={open ? 'Closes the calendar' : 'Opens a calendar to pick the date'}
+          accessibilityState={{ expanded: open }}
+          style={({ pressed }) => ({
+            flexGrow: 1,
+            flexBasis: 104,
+            minHeight: 48,
+            paddingHorizontal: 8,
+            alignItems: 'center',
+            justifyContent: 'center',
+            borderRadius: 14,
+            backgroundColor: open ? p.selected : p.surface,
+            opacity: pressed ? 0.7 : 1,
+          })}>
+          <T v="body" numberOfLines={1} style={{ color: open ? p.onSelected : p.text }}>{fmtDay(value)}</T>
+        </Pressable>
+        {!allDay && (
+          <View style={{ flexGrow: 1, flexBasis: 160, flexDirection: 'row', alignItems: 'center', borderRadius: 14, backgroundColor: p.surface, padding: 2 }}>
+            <IconButton icon="chevronLeft" size={44} onPress={after && addMinutes(value, -15) <= after ? undefined : () => onStep(-15)} accessibilityLabel={`${label} 15 minutes earlier`} />
+            <T v="body" numberOfLines={1} accessibilityLiveRegion="polite" style={{ flex: 1, textAlign: 'center' }}>{fmtTime(value)}</T>
+            <IconButton icon="chevronRight" size={44} onPress={() => onStep(15)} accessibilityLabel={`${label} 15 minutes later`} />
+          </View>
+        )}
       </View>
     </View>
   );
 }
-
-const DURATIONS = [
-  { value: '30', label: '30m' },
-  { value: '60', label: '1h' },
-  { value: '90', label: '1½h' },
-  { value: '120', label: '2h' },
-  { value: '180', label: '3h' },
-];
 
 export function NewEventSheet({ date, onClose }: { date?: string; onClose: () => void }) {
   const p = usePalette();
@@ -71,14 +87,30 @@ export function NewEventSheet({ date, onClose }: { date?: string; onClose: () =>
   const [calendarId, setCalendarId] = useState(writable.find((c) => !c.hidden)?.id ?? writable[0]?.id ?? '');
   const [allDay, setAllDay] = useState(false);
   const [start, setStart] = useState(initialStart);
-  const [minutes, setMinutes] = useState(60);
-  const [days, setDays] = useState(1);
+  // all day: the last day (inclusive); its time is kept for when "All day" is switched off again
+  const [end, setEnd] = useState(() => addMinutes(initialStart, 60));
+  const [picking, setPicking] = useState<'start' | 'end' | null>(null);
   const [location, setLocation] = useState('');
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const end = allDay ? addDays(startOfDay(start), days) : addMinutes(start, minutes);
+  // moving the start keeps the event's length
+  const moveStart = (next: Date) => {
+    setEnd(shiftEnd(start, end, next));
+    setStart(next);
+  };
+  const toggleAllDay = (on: boolean) => {
+    // an evening event that runs past midnight is still a one-day event
+    if (on && end.getTime() - start.getTime() < DAY_MS) setEnd(onDay(end, start));
+    if (!on) setEnd(endAfter(start, end));
+    setAllDay(on);
+  };
+  const pickEnd = (day: Date) => {
+    const next = onDay(end, day);
+    setEnd(allDay ? next : endAfter(start, next));
+    setPicking(null);
+  };
   const ready = title.trim() !== '' && !!calendarId && !saving;
 
   const save = async () => {
@@ -91,7 +123,7 @@ export function NewEventSheet({ date, onClose }: { date?: string; onClose: () =>
         summary: title.trim(),
         allDay,
         start: allDay ? startOfDay(start) : start,
-        end,
+        end: allDay ? addDays(startOfDay(end), 1) : end,
         location: location.trim() || undefined,
         description: notes.trim() || undefined,
       });
@@ -128,36 +160,30 @@ export function NewEventSheet({ date, onClose }: { date?: string; onClose: () =>
 
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <T v="body" style={{ flex: 1 }}>All day</T>
-        <Toggle label="All day" value={allDay} onChange={setAllDay} />
+        <Toggle label="All day" value={allDay} onChange={toggleAllDay} />
       </View>
 
-      <Stepper
-        label="Date"
-        value={`${relativeDay(start)} · ${start.toLocaleDateString([], { month: 'short', day: 'numeric' })}`}
-        onPrev={() => setStart((s) => addDays(s, -1))}
-        onNext={() => setStart((s) => addDays(s, 1))}
-        prevLabel="Previous day"
-        nextLabel="Next day"
-      />
-      {allDay ? (
-        <Stepper
-          label="Length"
-          value={days === 1 ? '1 day' : `${days} days · until ${fmtDay(addDays(start, days - 1))}`}
-          onPrev={() => setDays((d) => Math.max(1, d - 1))}
-          onNext={() => setDays((d) => Math.min(30, d + 1))}
-          prevLabel="Shorter"
-          nextLabel="Longer"
+      <WhenRow label="Starts" value={start} allDay={allDay} open={picking === 'start'} onToggle={() => setPicking((x) => (x === 'start' ? null : 'start'))} onStep={(m) => moveStart(addMinutes(start, m))} />
+      {picking === 'start' && (
+        <DayPicker
+          label="Start date"
+          value={start}
+          onPick={(d) => {
+            moveStart(onDay(start, d));
+            setPicking(null);
+          }}
         />
-      ) : (
-        <>
-          <Stepper label="Starts" value={fmtTime(start)} onPrev={() => setStart((s) => addMinutes(s, -15))} onNext={() => setStart((s) => addMinutes(s, 15))} prevLabel="15 minutes earlier" nextLabel="15 minutes later" />
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <T v="section" style={{ width: 54 }}>Length</T>
-            <Segmented<string> style={{ flex: 1 }} value={String(minutes)} onChange={(v) => setMinutes(Number(v))} options={DURATIONS} />
-          </View>
-          <T v="caption">Ends {fmtTime(end)}{sameDay(start, end) ? '' : ` on ${fmtDay(end)}`}</T>
-        </>
       )}
+      <WhenRow
+        label="Ends"
+        value={end}
+        allDay={allDay}
+        open={picking === 'end'}
+        onToggle={() => setPicking((x) => (x === 'end' ? null : 'end'))}
+        after={start}
+        onStep={(m) => setEnd(addMinutes(end, m))}
+      />
+      {picking === 'end' && <DayPicker label="End date" value={end} min={start} onPick={pickEnd} />}
 
       <TextInput value={location} onChangeText={setLocation} placeholder="Location (optional)" placeholderTextColor={p.placeholder} style={inputStyle} />
       <TextInput
