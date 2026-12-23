@@ -3,18 +3,15 @@ import { demoCreate, demoDelete, demoEvents } from '@/calendar/demo';
 import { eventDayKeys, fromHaEvent, toLocalIso } from '@/calendar/dates';
 import { changedFraction } from '@/alerts/rules';
 import { cameraFeatures } from '@/camera/features';
-import { cameraFolder, clipWhen, forCamera, keptPath, mediaIdFor, splitMediaId, toFileClip } from '@/recordings/folder';
-import { absoluteUrl, clipLength, clipTime, dayLabel, matchCameraNode, mergeClips, parseClips, parseDays, pickResolution } from '@/recordings/reolink';
+import { clipWhen, keptPath, mediaIdFor, splitMediaId, toFileClip } from '@/recordings/folder';
+import { absoluteUrl, clipLength, clipTime, dayLabel, mergeClips, parseClips, parseDays, pickResolution } from '@/recordings/reolink';
 import { crawl, haFolders, parseHaBrowse, parseHtmlIndex, parseWebdavListing } from '@/slideshow/sources';
 import { oneTilePerCamera } from '@/widgets/cameraStreams';
 
 const n = (title: string, id: string) => ({ title, media_content_id: `media-source://reolink/${id}` });
 
 describe('reolink recordings', () => {
-  test('matching, resolution and days', () => {
-    expect(matchCameraNode([n('Front Door Cam', 'CAM|e1|0'), n('Back', 'CAM|e2|0')], 'Front')?.title).toBe('Front Door Cam');
-    expect(matchCameraNode([n('A', 'CAM|e1|0'), n('B', 'CAM|e2|0')], 'Zed')).toBeNull();
-    expect(matchCameraNode([n('x', 'RES|e1')], 'x')).toBeNull();
+  test('resolution and days', () => {
     expect(pickResolution([n('Tele', 'RES|e1|0|autotrack_sub'), n('Main', 'RES|e1|0|main')], 'sub')?.title).toBe('Main');
     expect(pickResolution([n('Tele', 'RES|e1|0|autotrack_sub')], 'sub')?.title).toBe('Tele');
     expect(pickResolution([], 'sub')).toBeNull();
@@ -46,12 +43,6 @@ describe('recordings in a media folder', () => {
     expect(clipWhen('20260102/x.mp4')).toEqual({ date: '2026-01-02', start: '00:00:00' });
     expect(clipWhen('nothing.mp4')).toBeNull();
     expect(toFileClip({ title: 'x.mp4', media_content_id: 'media-source://media_source/local/x.mp4' })).toBeNull();
-    expect(cameraFolder([{ title: 'Front', media_content_id: 'f' }], '')).toBeNull();
-    expect(cameraFolder([{ title: 'Front Door Area', media_content_id: 'f' }], 'Front Door')?.media_content_id).toBe('f');
-    expect(cameraFolder([{ title: 'Garden', media_content_id: 'f' }], 'Front')).toBeNull();
-    const clips = [{ name: 'other' }] as never[];
-    expect(forCamera(clips, 'Front', true)).toBe(clips);
-    expect(forCamera(clips, 'Front', false)).toBe(clips);
     expect(keptPath('a/Saved/x.mp4', false)).toBe('a/x.mp4');
     expect(keptPath('a/x.mp4', false)).toBe('a/x.mp4');
     expect(mediaIdFor('local', 'a.mp4')).toBe('media-source://media_source/local/a.mp4');

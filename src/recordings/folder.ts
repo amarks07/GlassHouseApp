@@ -6,7 +6,7 @@
  * them (by the Haus Marks recordings script), which the clean-up skips.
  * Pure; tested in tests/recordings.test.mjs.
  */
-import { cameraKey, type BrowseNode } from './reolink.ts';
+import type { BrowseNode } from './reolink.ts';
 
 export const KEEP_FOLDER = 'Saved';
 const VIDEO = /\.(mp4|mkv|mov|avi|m4v|ts|flv|webm)$/i;
@@ -64,24 +64,6 @@ export function toFileClip(n: BrowseNode): FileClip | null {
   if (!when) return null;
   const parts = split.path.split('/');
   return { id: n.media_content_id, path: split.path, name: parts[parts.length - 1], ...when, kept: parts.slice(0, -1).includes(KEEP_FOLDER) };
-}
-
-/** Of a recordings folder's sub-folders, the one for this camera (by name), if any. */
-export function cameraFolder(folders: BrowseNode[], cameraName: string): BrowseNode | null {
-  const want = cameraKey(cameraName);
-  if (!want) return null;
-  return folders.find((f) => cameraKey(f.title) === want) ?? folders.find((f) => {
-    const k = cameraKey(f.title);
-    return !!k && (k.includes(want) || want.includes(k));
-  }) ?? null;
-}
-
-/** Clips that belong to this camera when files from several cameras share a folder. */
-export function forCamera(clips: FileClip[], cameraName: string, inCameraFolder: boolean): FileClip[] {
-  if (inCameraFolder) return clips;
-  const want = cameraKey(cameraName).replace(/ /g, '');
-  const named = clips.filter((c) => cameraKey(c.name).replace(/ /g, '').includes(want));
-  return named.length ? named : clips;
 }
 
 /** Newest first. */

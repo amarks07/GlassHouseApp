@@ -6,11 +6,11 @@ import { Icon, type IconName } from '@/components/Icon';
 import { domainOf, nameOf, weatherLabel } from '@/ha/format';
 import { useForecast, type ForecastItem, type ForecastType } from '@/ha/forecast';
 import { useEntities, useEntity, useHass, useIsPending } from '@/ha/HomeAssistantProvider';
-import { canSchedulePower } from '@/automation/schedules';
 import { openDeviceMenu, useSheets } from '@/sheets/context';
 import { usePalette } from '@/state/theme';
 import { colors } from '@/theme';
 import { useClimatePrefs } from '@/climate/ClimateControls';
+import { HOLD_MS } from '@/components/holdAction';
 import { ModeButtons } from '@/components/ModeButtons';
 import { climateStatus, DEFAULT_CLIMATE_CONTROLS, hvacLabel, fanModes, fanOptions, hvacColor, hvacModes, hvacOptions, isRange, presetLabel, presetModes } from './climate';
 import { styles, TilePlaceholder, TileShell, useTileStatus, type WidgetProps } from './TileShell';
@@ -30,7 +30,9 @@ export function ClimateTile({ config, w, h, editing }: WidgetProps) {
   const step = (e?.attributes.target_temp_step as number | undefined) ?? 1;
   const range = isRange(e);
   const svc = (service: string, data: Record<string, unknown>) => config.entityId && callService('climate', service, { entity_id: config.entityId, ...data });
-  const open = () => config.entityId && sheets.open({ kind: 'thermostat', entityId: config.entityId, widgetId: config.id });
+  const open = () => {
+    if (config.entityId) sheets.open({ kind: 'thermostat', entityId: config.entityId, widgetId: config.id });
+  };
   const controls = config.climateControls ?? DEFAULT_CLIMATE_CONTROLS;
   const { prefs } = useClimatePrefs(config.entityId);
   const modeOpts = hvacOptions(hvacModes(e), { hidden: prefs.hiddenModes });
@@ -50,6 +52,8 @@ export function ClimateTile({ config, w, h, editing }: WidgetProps) {
   const header = (
     <Pressable
       onPress={editing ? undefined : open}
+      onLongPress={open}
+      delayLongPress={HOLD_MS}
       disabled={editing}
       accessibilityRole="button"
       accessibilityHint="Opens thermostat controls and schedules"
@@ -92,7 +96,7 @@ export function ClimateTile({ config, w, h, editing }: WidgetProps) {
 
   if (w === 1 && h === 1) {
     return (
-      <TileShell editing={editing} onPress={open} accessibilityLabel={`${name}, set to ${setText}. Opens thermostat controls`}>
+      <TileShell editing={editing} onPress={open} onLongPress={open} accessibilityLabel={`${name}, set to ${setText}. Opens thermostat controls`}>
         <Bubble icon="thermo" color={hvacColor(e?.state ?? 'heat')} loading={pending} />
         <View style={styles.grow} />
         <T style={{ fontSize: 28, fontWeight: '300' }} numberOfLines={1}>{setText}</T>
@@ -102,7 +106,7 @@ export function ClimateTile({ config, w, h, editing }: WidgetProps) {
   }
 
   return (
-    <TileShell editing={editing}>
+    <TileShell editing={editing} onLongPress={open}>
       {header}
       <View style={styles.grow} />
       {stepper}
@@ -220,6 +224,9 @@ function ForecastList({ items, max }: { items: ForecastItem[]; max: number }) {
 
 export function WeatherTile({ config, w, h, editing }: WidgetProps) {
   const e = useEntity(config.entityId);
+  const sheets = useSheets();
+  // nothing to switch here, so only a hold does something: the forecast settings
+  const openSettings = () => sheets.open({ kind: 'tileSettings', widgetId: config.id });
   const status = useTileStatus([config.entityId]);
   const [now, setNow] = useState(new Date());
   useEffect(() => {
@@ -244,7 +251,7 @@ export function WeatherTile({ config, w, h, editing }: WidgetProps) {
 
   if (w === 1 && h === 1) {
     return (
-      <TileShell editing={editing}>
+      <TileShell editing={editing} onLongPress={openSettings} longPressLabel="Open widget settings">
         <Icon name={weatherIcon(e?.state ?? '')} size={26} color={p.icon} />
         <View style={styles.grow} />
         <T style={{ fontSize: 30, fontWeight: '300' }}>{tempText}</T>
@@ -258,7 +265,7 @@ export function WeatherTile({ config, w, h, editing }: WidgetProps) {
     // one row tall with hourly + daily: now on the left, two compact strips on the right
     const n = Math.max(3, Math.min(7, w * 2 - 1 - (w >= 4 ? 2 : 0)));
     return (
-      <TileShell editing={editing}>
+      <TileShell editing={editing} onLongPress={openSettings} longPressLabel="Open widget settings">
         <View style={[styles.row, { flex: 1, gap: 12 }]}>
           {w >= 4 && (
             <View>
@@ -284,7 +291,7 @@ export function WeatherTile({ config, w, h, editing }: WidgetProps) {
   if (h === 1) {
     const strip = mode === 'none' ? null : mode === 'hourly' ? { items: hourly, kind: 'hourly' as const } : { items: daily, kind: 'daily' as const };
     return (
-      <TileShell editing={editing}>
+      <TileShell editing={editing} onLongPress={openSettings} longPressLabel="Open widget settings">
         <View style={[styles.row, { flex: 1, gap: 14 }]}>
           <View style={{ flex: strip ? undefined : 1 }}>
             <T style={{ fontSize: 38, fontWeight: '300', letterSpacing: -1.5 }}>{time}</T>
@@ -308,7 +315,7 @@ export function WeatherTile({ config, w, h, editing }: WidgetProps) {
   const narrow = w < 4;
   const showClock = !(narrow && mode === 'both');
   return (
-    <TileShell editing={editing}>
+    <TileShell editing={editing} onLongPress={openSettings} longPressLabel="Open widget settings">
       <View style={styles.between}>
         <T v="caption" numberOfLines={1} style={{ flex: 1 }}>{date}</T>
         <Icon name={weatherIcon(e?.state ?? '')} size={22} color={p.icon} />
@@ -348,6 +355,7 @@ export function ScenesTile({ config, w, h, editing }: WidgetProps) {
   const scenes = useEntities(ids);
   const { callService } = useHass();
   const haptic = useHaptic();
+  const sheets = useSheets();
   const p = usePalette();
   const status = useTileStatus(ids);
   const [running, setRunning] = useState<string | null>(null);
@@ -375,6 +383,11 @@ export function ScenesTile({ config, w, h, editing }: WidgetProps) {
           return (
             <Pressable
               key={ids[i]}
+              onLongPress={() => {
+                haptic('medium');
+                openDeviceMenu(sheets, ids[i]);
+              }}
+              delayLongPress={HOLD_MS}
               onPress={() => {
                 haptic('medium');
                 setRunning(ids[i]);
@@ -407,7 +420,7 @@ export function AppTile({ config, w, editing }: WidgetProps) {
   const open = () =>
     sheets.open({ kind: 'panel', title: config.title ?? 'Panel', path: config.path ?? '/', color: config.color, icon: config.icon });
   return (
-    <TileShell editing={editing} onPress={open} onLongPress={open} accessibilityLabel={`Open ${config.title}`}>
+    <TileShell editing={editing} onPress={open} onLongPress={() => sheets.open({ kind: 'tileSettings', widgetId: config.id })} longPressLabel="Open widget settings" accessibilityLabel={`Open ${config.title}`}>
       <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: config.color ?? colors.blue, alignItems: 'center', justifyContent: 'center' }}>
         <Icon name={config.icon ?? 'external'} size={22} />
       </View>
@@ -436,16 +449,16 @@ export function EntityTile({ config, editing, w, h }: WidgetProps) {
   const on = e?.state === 'on';
   const unit = (e?.attributes.unit_of_measurement as string | undefined) ?? '';
   const toggle = () => config.entityId && callService(domain === 'automation' ? 'automation' : 'homeassistant', 'toggle', { entity_id: config.entityId });
-  const hasMenu = !!config.entityId && canSchedulePower(config.entityId);
-  const openMenu = () => config.entityId && openDeviceMenu(sheets, config.entityId, config.title);
+  const openMenu = () => {
+    if (config.entityId) openDeviceMenu(sheets, config.entityId, config.title);
+  };
   if (status !== 'ok') return <TilePlaceholder status={status} title={config.title} entityId={config.entityId} editing={editing} w={w} h={h} />;
   return (
     <TileShell
       editing={editing}
       active={toggleable && on}
       onPress={toggleable ? toggle : undefined}
-      onLongPress={hasMenu ? openMenu : undefined}
-      longPressLabel={hasMenu ? 'Open menu and automations' : undefined}>
+      onLongPress={openMenu}>
       <View style={styles.between}>
         <Bubble icon={config.icon ?? (domain === 'fan' ? 'fan' : domain === 'sensor' ? 'zap' : 'grid')} color={on ? colors.warm : undefined} iconColor={on ? colors.warmIcon : undefined} loading={pending} />
         {toggleable && <Toggle label={config.title ?? nameOf(e, config.entityId)} value={on} onChange={toggle} scale={0.9} />}

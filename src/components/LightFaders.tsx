@@ -3,6 +3,7 @@ import { Pressable, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 
 import { Bubble, Slider, T, Toggle } from '@/components/controls';
+import { HOLD_MS, HoldAction } from '@/components/holdAction';
 import { brightnessPct, isOn, lightColor, lightSummary, nameOf, supportsBrightness } from '@/ha/format';
 import { useHass, useIsPending } from '@/ha/HomeAssistantProvider';
 import { usePalette } from '@/state/theme';
@@ -23,6 +24,7 @@ export function LightFaders({
   lights,
   selected,
   onSelect,
+  onHold,
   selectHint,
   height,
   stretch,
@@ -32,6 +34,8 @@ export function LightFaders({
   lights: (HassEntity | undefined)[];
   selected?: string;
   onSelect?: (id: string) => void;
+  /** press and hold on a light (dashboard widgets) */
+  onHold?: (id: string) => void;
   selectHint?: (active: boolean) => string;
   height: number;
   /** share the row's width (wide screens) instead of fixed-width columns */
@@ -50,8 +54,8 @@ export function LightFaders({
     const dim = supportsBrightness(l);
     const pct = on ? brightnessPct(l) : 0;
     return (
+      <HoldAction.Provider key={id} value={onHold ? () => onHold(id) : undefined}>
       <View
-        key={id}
         style={{
           width: stretch ? undefined : 92,
           flex: stretch ? 1 : undefined,
@@ -68,6 +72,8 @@ export function LightFaders({
         }}>
         <Pressable
           onPress={onSelect ? () => onSelect(id) : undefined}
+          onLongPress={onHold ? () => onHold(id) : undefined}
+          delayLongPress={HOLD_MS}
           disabled={!onSelect}
           accessibilityRole={onSelect ? 'button' : undefined}
           accessibilityLabel={`${name}, ${lightSummary(l)}`}
@@ -101,6 +107,7 @@ export function LightFaders({
         <T v="caption" style={{ fontVariant: ['tabular-nums'] }}>{on ? (dim ? `${pct}%` : 'On') : 'Off'}</T>
         <Toggle label={name} value={on} scale={0.85} onChange={(v) => callService('light', v ? 'turn_on' : 'turn_off', { entity_id: id })} />
       </View>
+      </HoldAction.Provider>
     );
   });
 

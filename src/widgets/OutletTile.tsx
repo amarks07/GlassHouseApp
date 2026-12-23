@@ -32,7 +32,7 @@ export function OutletTile({ config, editing, w, h }: WidgetProps) {
       active={on}
       onPress={() => set(!on)}
       onLongPress={() => openDeviceMenu(sheets, id, name)}
-      longPressLabel="Open menu and schedules"
+      longPressLabel="Open details and schedules"
       accessibilityLabel={`${name}, ${state}`}>
       <View style={styles.between}>
         <Bubble icon="plug" color={on ? colors.warm : undefined} iconColor={on ? colors.warmIcon : undefined} loading={pending} />

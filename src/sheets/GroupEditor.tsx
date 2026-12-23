@@ -46,7 +46,7 @@ function ButtonForm({ initial, onSave, onCancel }: { initial: GroupButton; onSav
       />
       {b.action === 'entity' && (
         <>
-          <T v="caption">Tap toggles it. Scenes and scripts run, buttons press. Unlocking and opening need a press-and-hold.</T>
+          <T v="caption">Tap switches, locks, opens or runs it. Press and hold opens its details.</T>
           <EntityPicker domains={BUTTON_DOMAINS} value={b.entityId ? [b.entityId] : []} onChange={(ids) => set({ entityId: ids[0] })} maxHeight={200} />
         </>
       )}
