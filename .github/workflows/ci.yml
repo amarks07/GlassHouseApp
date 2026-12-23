@@ -79,12 +79,14 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         if: steps.native.outputs.changed
         with:
           distribution: temurin
           java-version: 17
           cache: gradle
+          # android/ is generated during the build, so there are no Gradle files to key on yet
+          cache-dependency-path: package-lock.json
       - name: Build
         if: steps.native.outputs.changed
         run: |
