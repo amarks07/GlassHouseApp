@@ -9,7 +9,7 @@ import { LastRowSpacers } from '@/components/LastRowSpacers';
 import { scaleSize } from '@/layout/engine';
 import type { Breakpoint } from '@/layout/engine';
 import { breakpointLabel, useLayoutMetrics } from '@/layout/useLayoutMetrics';
-import { layoutFor, useDashboards, type GroupButton, type TapAction, type WidgetConfig, type WidgetType } from '@/state/dashboards';
+import { layoutFor, useDashboards, type GroupButton, type WidgetConfig, type WidgetType } from '@/state/dashboards';
 import { colors } from '@/theme';
 import { WIDGET_LIST, WIDGETS } from '@/widgets/registry';
 import { useSettings } from '@/state/settings';
@@ -243,19 +243,6 @@ export function TileSettingsSheet({ widgetId, onClose }: { widgetId: string; onC
             ]}
           />
           <T v="caption">Auto shows the next hours on 2×2, the week on wide or tall tiles, and both on big ones. Today is hourly; Week is the next 7 days; Both fits on anything 2 wide, even 2×1. Bigger tiles show more.</T>
-        </>
-      )}
-      {config.type === 'light' && (
-        <>
-          <T v="section">Tap action</T>
-          <Segmented<TapAction>
-            value={config.tapAction ?? 'toggle'}
-            onChange={(v) => updateWidget(widgetId, { tapAction: v })}
-            options={[
-              { value: 'toggle', label: 'Toggle' },
-              { value: 'popup', label: 'Open controls' },
-            ]}
-          />
         </>
       )}
       {isExternal ? (

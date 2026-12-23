@@ -21,8 +21,6 @@ export type WidgetType =
   | 'group'
   | 'externalApp';
 
-export type TapAction = 'toggle' | 'popup' | 'none';
-
 /** What a button in a widget group does when tapped. */
 export type GroupButtonAction = 'entity' | 'service' | 'panel';
 
@@ -55,7 +53,6 @@ export interface WidgetConfig {
   path?: string;
   icon?: string;
   color?: string;
-  tapAction?: TapAction;
   /** widget groups: the buttons, in order */
   buttons?: GroupButton[];
   /** external app widgets: the installed app's id */

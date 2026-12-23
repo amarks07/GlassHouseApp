@@ -1,6 +1,7 @@
 import { Pressable, View } from 'react-native';
 
 import { Bubble, Slider, T, Toggle } from '@/components/controls';
+import { HOLD_MS } from '@/components/holdAction';
 import { brightnessPct, isOn, lightColor, lightSummary, nameOf, supportsBrightness } from '@/ha/format';
 import { useEntity, useHass, useIsPending } from '@/ha/HomeAssistantProvider';
 import { useSheets } from '@/sheets/context';
@@ -29,11 +30,10 @@ export function LightTile({ config, w, h, editing }: WidgetProps) {
     (v <= 0.01
       ? callService('light', 'turn_off', { entity_id: config.entityId })
       : callService('light', 'turn_on', { entity_id: config.entityId, brightness_pct: Math.round(v * 100) }));
-  const openSheet = () =>
-    config.entityId &&
-    sheets.open({ kind: 'light', entityIds: members ?? [config.entityId], groupId: members ? config.entityId : undefined, title: name });
+  const openSheet = () => {
+    if (config.entityId) sheets.open({ kind: 'light', entityIds: members ?? [config.entityId], groupId: members ? config.entityId : undefined, title: name });
+  };
 
-  const onTap = config.tapAction === 'popup' ? openSheet : toggle;
   const bubble = <Bubble icon={config.icon ?? 'bulb'} loading={pending} color={on ? lightColor(e) : undefined} iconColor={on ? colors.warmIcon : undefined} />;
   const fillColor = on ? lightColor(e) : p.scheme === 'light' ? 'rgba(28,28,30,0.22)' : 'rgba(255,255,255,0.4)';
 
@@ -46,6 +46,8 @@ export function LightTile({ config, w, h, editing }: WidgetProps) {
           accessibilityRole="button"
           accessibilityLabel={`Set to ${preset.label}`}
           onPress={() => config.entityId && callService('light', 'turn_on', { entity_id: config.entityId, ...preset.data })}
+          onLongPress={openSheet}
+          delayLongPress={HOLD_MS}
           style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: preset.color, borderWidth: 2, borderColor: 'rgba(255,255,255,0.9)' }}
         />
       ))}
@@ -140,7 +142,7 @@ export function LightTile({ config, w, h, editing }: WidgetProps) {
   }
 
   return (
-    <TileShell active={on} editing={editing} onPress={onTap} onLongPress={openSheet} accessibilityLabel={`${name}, ${summary}`}>
+    <TileShell active={on} editing={editing} onPress={toggle} onLongPress={openSheet} accessibilityLabel={`${name}, ${summary}`}>
       {body}
     </TileShell>
   );

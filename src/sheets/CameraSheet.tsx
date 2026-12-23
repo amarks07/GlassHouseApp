@@ -4,7 +4,7 @@ import { Pressable, View, type LayoutChangeEvent, type NativeScrollEvent, type N
 import { ScrollView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, Chip, IconButton, Segmented, Spinner, T } from '@/components/controls';
+import { Button, Checkbox, Chip, IconButton, Segmented, Spinner, T } from '@/components/controls';
 import { useConfirm } from '@/components/Confirm';
 import { Icon, type IconName } from '@/components/Icon';
 import { CameraControls } from '@/camera/CameraControls';
@@ -86,7 +86,10 @@ export function CameraSheet({ entityId, reason, onClose }: { entityId: string; r
   const cameras = useOrderedCameras();
   const insets = useSafeAreaInsets();
   const name = cameraName(nameOf(e, current));
-  const rec = useRecordings(name);
+  // recordings: this camera's, or every camera's in one list
+  const [everyCamera, setEveryCamera] = useState(false);
+  const cameraNames = cameras.map((id) => cameraName(nameOf(all[id], id)));
+  const rec = useRecordings(name, cameraNames, everyCamera);
 
   // spotlight, listening and talking
   const cam = useCameraFeatures(current);
@@ -147,7 +150,7 @@ export function CameraSheet({ entityId, reason, onClose }: { entityId: string; r
   const statusLine = clip ? (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}>
       <Icon name="film" size={15} color="#fff" />
-      <T v="caption" media numberOfLines={1}>{`Recording · ${dayLabel(clip.date, todayYmd())} ${clipTime(clip.start)}`}</T>
+      <T v="caption" media numberOfLines={1}>{`Recording · ${compactTop && clip.camera ? `${clip.camera} · ` : ''}${dayLabel(clip.date, todayYmd())} ${clipTime(clip.start)}`}</T>
     </View>
   ) : e?.state === 'unavailable' ? (
     <T v="caption" media>
@@ -206,7 +209,8 @@ export function CameraSheet({ entityId, reason, onClose }: { entityId: string; r
       ) : (
         <View style={{ flex: 1 }}>
           <T v="title" media numberOfLines={1}>
-            {name}
+            {/* a recording from the all-cameras list can be another camera's */}
+            {clip ? (clip.camera ?? 'Unknown camera') : name}
           </T>
           {statusLine}
         </View>
@@ -304,6 +308,8 @@ export function CameraSheet({ entityId, reason, onClose }: { entityId: string; r
   const panel = (
     <RecordingsPanel
       rec={rec}
+      everyCamera={everyCamera}
+      onEveryCamera={cameras.length > 1 ? setEveryCamera : undefined}
       selected={clip}
       onSelect={(c) => {
         talk.stop();
@@ -356,7 +362,20 @@ export function CameraSheet({ entityId, reason, onClose }: { entityId: string; r
 
 /* ---------- recordings list ---------- */
 
-function RecordingsPanel({ rec, selected, onSelect }: { rec: ReturnType<typeof useRecordings>; selected: Clip | null; onSelect: (c: Clip | null) => void }) {
+function RecordingsPanel({
+  rec,
+  everyCamera,
+  onEveryCamera,
+  selected,
+  onSelect,
+}: {
+  rec: ReturnType<typeof useRecordings>;
+  everyCamera: boolean;
+  /** missing with only one camera */
+  onEveryCamera?: (v: boolean) => void;
+  selected: Clip | null;
+  onSelect: (c: Clip | null) => void;
+}) {
   const confirm = useConfirm();
   const { settings, update } = useSettings();
   const [savedOnly, setSavedOnly] = useState(false);
@@ -364,12 +383,12 @@ function RecordingsPanel({ rec, selected, onSelect }: { rec: ReturnType<typeof u
   const { state } = rec;
 
   const quality = { ...DEFAULT_RECORDINGS, ...settings.recordings }.quality;
-  const head = (
+  const titleRow = (
     <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, paddingTop: 4, gap: 8 }}>
       <T v="title" media style={{ flex: 1, fontSize: 18 }}>
         Recordings
       </T>
-      {rec.source === 'camera' ? (
+      {rec.onCameras ? (
         <Segmented
           value={quality}
           options={[
@@ -381,6 +400,17 @@ function RecordingsPanel({ rec, selected, onSelect }: { rec: ReturnType<typeof u
       ) : null}
       <IconButton icon="refresh" size={40} onPress={rec.refresh} accessibilityLabel="Refresh recordings" />
     </View>
+  );
+  const head = (
+    <>
+      {titleRow}
+      {onEveryCamera || rec.canKeep ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 9, paddingRight: 18, paddingVertical: 4, gap: 8 }}>
+          {onEveryCamera ? <Checkbox label="All cameras" showLabel media value={everyCamera} onChange={onEveryCamera} /> : null}
+          {rec.canKeep ? <Chip index={0} icon="star" label="Saved" active={savedOnly} onPress={() => setSavedOnly((v) => !v)} /> : null}
+        </View>
+      ) : null}
+    </>
   );
 
   if (state.phase === 'loading')
@@ -409,18 +439,18 @@ function RecordingsPanel({ rec, selected, onSelect }: { rec: ReturnType<typeof u
     );
 
   // the timeline: every day newest first; "Saved" keeps only saved clips (and their days)
-  const days = rec.timeline
-    .map((d) => ({ ...d, clips: Array.isArray(d.clips) && savedOnly ? d.clips.filter((c) => c.kept) : d.clips }))
-    .filter((d) => !savedOnly || (Array.isArray(d.clips) && d.clips.length > 0));
+  const onlySaved = savedOnly && rec.canKeep;
+  const days = onlySaved ? rec.saved : rec.timeline;
+  const hasMore = rec.hasMore && !onlySaved;
   const nearEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, layoutMeasurement, contentSize } = e.nativeEvent;
-    if (rec.hasMore && contentOffset.y + layoutMeasurement.height > contentSize.height - 240) rec.loadMore();
+    if (hasMore && contentOffset.y + layoutMeasurement.height > contentSize.height - 240) rec.loadMore();
   };
 
   const askDelete = async (c: Clip) => {
     const ok = await confirm({
       title: 'Delete this recording?',
-      message: `${dayLabel(c.date, today)} at ${clipTime(c.start)}${c.kept ? ' — it was saved' : ''}. It's deleted from your recordings folder and can't be recovered.`,
+      message: `${everyCamera && c.camera ? `${c.camera}, ` : ''}${dayLabel(c.date, today)} at ${clipTime(c.start)}${c.kept ? ' — it was saved' : ''}. It's deleted from your recordings folder and can't be recovered.`,
       confirmLabel: 'Delete recording',
     });
     if (!ok) return;
@@ -431,20 +461,20 @@ function RecordingsPanel({ rec, selected, onSelect }: { rec: ReturnType<typeof u
   return (
     <View style={{ flex: 1 }}>
       {head}
-      {rec.canKeep && (
-        <View style={{ flexDirection: 'row', paddingHorizontal: 16, paddingVertical: 10 }}>
-          <Chip index={0} icon="star" label="Saved" active={savedOnly} onPress={() => setSavedOnly((v) => !v)} />
-        </View>
-      )}
       {rec.needsScript ? (
         <T v="caption" media style={{ paddingHorizontal: 18, paddingBottom: 6, lineHeight: 18 }}>
           To save recordings so the clean-up skips them, add the Haus Marks recordings script to Home Assistant (Settings → Recordings).
         </T>
       ) : null}
+      {rec.failed.length ? (
+        <T v="caption" media style={{ paddingHorizontal: 18, paddingBottom: 6, lineHeight: 18 }}>
+          {`Couldn't load recordings from ${rec.failed.join(', ')}.`}
+        </T>
+      ) : null}
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 10, paddingBottom: 18 }} onScroll={nearEnd} scrollEventThrottle={100}>
         {days.length === 0 ? (
           <T v="caption" media style={{ padding: 18 }}>
-            {savedOnly ? 'No saved recordings. Tap the star on one to keep it from the clean-up.' : 'No recordings.'}
+            {onlySaved ? 'No saved recordings. Tap the star on one to keep it from the clean-up.' : 'No recordings.'}
           </T>
         ) : (
           days.map((d) => (
@@ -453,20 +483,24 @@ function RecordingsPanel({ rec, selected, onSelect }: { rec: ReturnType<typeof u
                 <T v="label" media style={{ fontSize: 15 }}>
                   {dayLabel(d.date, today)}
                 </T>
-                {Array.isArray(d.clips) ? <T v="caption" media>{`${d.clips.length} clip${d.clips.length === 1 ? '' : 's'}`}</T> : null}
+                {d.clips.length || !d.loading ? <T v="caption" media>{`${d.clips.length} clip${d.clips.length === 1 ? '' : 's'}`}</T> : null}
               </View>
-              {d.clips === 'loading' ? (
+              {d.failed.length ? (
+                <T v="caption" media style={{ padding: 12 }}>
+                  {everyCamera ? `Couldn't load this day's recordings from ${d.failed.join(', ')}.` : "Couldn't load this day's recordings."}
+                </T>
+              ) : null}
+              {d.loading ? (
                 <View style={{ padding: 16, alignItems: 'flex-start', paddingLeft: 20 }}>
                   <Spinner color="#fff" />
                 </View>
-              ) : d.clips === 'error' ? (
-                <T v="caption" media style={{ padding: 12 }}>
-                  Couldn&apos;t load this day&apos;s recordings.
-                </T>
-              ) : d.clips.length === 0 ? (
-                <T v="caption" media style={{ padding: 12 }}>
-                  No recordings.
-                </T>
+              ) : null}
+              {d.clips.length === 0 ? (
+                d.loading || d.failed.length ? null : (
+                  <T v="caption" media style={{ padding: 12 }}>
+                    No recordings.
+                  </T>
+                )
               ) : (
                 d.clips.map((c, i, arr) => (
                   <ClipRow
@@ -477,8 +511,9 @@ function RecordingsPanel({ rec, selected, onSelect }: { rec: ReturnType<typeof u
                     last={i === arr.length - 1}
                     active={selected?.id === c.id}
                     busy={rec.busy === c.id}
-                    canKeep={rec.canKeep}
-                    canDelete={rec.canDelete}
+                    showCamera={everyCamera}
+                    canKeep={rec.canKeep && rec.canEdit(c)}
+                    canDelete={rec.canEdit(c)}
                     onPlay={() => onSelect(c)}
                     onKeep={(v) => rec.keep(c, v).catch(() => {})}
                     onDelete={() => askDelete(c)}
@@ -488,7 +523,7 @@ function RecordingsPanel({ rec, selected, onSelect }: { rec: ReturnType<typeof u
             </View>
           ))
         )}
-        {rec.hasMore ? (
+        {hasMore ? (
           <View style={{ alignItems: 'center', paddingTop: 12 }}>
             <Button label="Show earlier days" icon="chevronDown" onPress={rec.loadMore} />
           </View>
@@ -505,6 +540,7 @@ function ClipRow({
   last,
   active,
   busy,
+  showCamera,
   canKeep,
   canDelete,
   onPlay,
@@ -518,6 +554,8 @@ function ClipRow({
   last: boolean;
   active: boolean;
   busy: boolean;
+  /** name the camera (the list has every camera's) */
+  showCamera: boolean;
   canKeep: boolean;
   canDelete: boolean;
   onPlay: () => void;
@@ -525,13 +563,14 @@ function ClipRow({
   onDelete: () => void;
 }) {
   const icon = TRIGGER_ICON[clip.triggers[0] ?? ''] ?? 'film';
-  const meta = [clipLength(clip.duration), clip.triggers.join(' · ')].filter(Boolean).join('  ·  ');
+  const camera = showCamera ? (clip.camera ?? 'Unknown camera') : null;
+  const meta = [camera, clipLength(clip.duration), clip.triggers.join(' · ')].filter(Boolean).join('  ·  ');
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', borderRadius: 16, backgroundColor: active ? 'rgba(255,255,255,0.16)' : 'transparent', marginBottom: 2 }}>
       <Pressable
         onPress={onPlay}
         accessibilityRole="button"
-        accessibilityLabel={`Play recording from ${dayLabel(clip.date, today)} at ${clipTime(clip.start)}${clip.triggers.length ? `, ${clip.triggers.join(', ')}` : ''}${clip.kept ? ', saved' : ''}`}
+        accessibilityLabel={`Play recording from ${camera ? `${camera}, ` : ''}${dayLabel(clip.date, today)} at ${clipTime(clip.start)}${clip.triggers.length ? `, ${clip.triggers.join(', ')}` : ''}${clip.kept ? ', saved' : ''}`}
         accessibilityState={{ selected: active }}
         style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingLeft: 10, minHeight: 60 }}>
         {/* timeline: a line through the day's clips, one dot each */}

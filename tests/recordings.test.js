@@ -1,17 +1,42 @@
 import assert from 'node:assert/strict';
-import { absoluteUrl, cameraKey, clipLength, dayLabel, matchCameraNode, parseClips, parseDays, pickResolution, triggerFolders } from '../src/recordings/reolink.ts';
+import { absoluteUrl, cameraKey, cameraNodes, clipLength, dayLabel, parseClips, parseDays, pickResolution, triggerFolders } from '../src/recordings/reolink.ts';
 
-import { cameraFolder, clipWhen, filePath, forCamera, keptPath, sortClips, splitMediaId, toFileClip } from '../src/recordings/folder.ts';
+import { clipWhen, filePath, keptPath, sortClips, splitMediaId, toFileClip } from '../src/recordings/folder.ts';
+import { ownerOfClip, ownerOfTitle } from '../src/recordings/owner.ts';
 
 const n = (title, id) => ({ title, media_content_id: `media-source://reolink/${id}` });
 
-test('matches the camera node by name', () => {
-  const nodes = [n('Front Door', 'CAM|e1|0'), n('Driveway', 'CAM|e2|0')];
-  assert.equal(matchCameraNode(nodes, 'Front Door Fluent').title, 'Front Door');
-  assert.equal(matchCameraNode(nodes, 'Driveway Snapshots Clear').title, 'Driveway');
-  assert.equal(matchCameraNode(nodes, 'Garden'), null);
-  assert.equal(matchCameraNode([nodes[0]], 'Anything').title, 'Front Door');
+test('whose folder or camera storage it is', () => {
+  const cams = ['Front', 'Front Door', 'Driveway', 'Camera 1', 'Garage Left', 'Garage Right'];
+  assert.equal(ownerOfTitle('Front Door', cams), 'Front Door');
+  assert.equal(ownerOfTitle('front-door camera', cams), 'Front Door');
+  assert.equal(ownerOfTitle('Front Door Area', cams), 'Front Door');
+  assert.equal(ownerOfTitle('FrontDoor', cams), 'Front Door');
+  assert.equal(ownerOfTitle('Front', cams), 'Front');
+  assert.equal(ownerOfTitle('Drive', ['Drive Way', 'Garden']), 'Drive Way');
+  // no camera, or it could be several
+  assert.equal(ownerOfTitle('Garden', cams), null);
+  assert.equal(ownerOfTitle('Garage', cams), null);
+  assert.equal(ownerOfTitle('1', cams), null);
+  assert.equal(ownerOfTitle('Camera 1', cams), 'Camera 1');
+  assert.equal(ownerOfTitle('', cams), null);
+  assert.equal(cameraNodes([n('Front Door', 'CAM|e1|0'), n('x', 'RES|e1|0')]).length, 1);
   assert.equal(cameraKey('Front-Door Camera'), 'front door');
+});
+
+test('whose file it is: its folders, then its name, never a guess', () => {
+  const cams = ['Front', 'Front Door', 'Driveway', 'Camera 1'];
+  const owner = (path, root = 'NAS', list = cams) => ownerOfClip({ path, name: path.split('/').pop() }, root, list);
+  assert.equal(owner('NAS/Driveway/2026/12/14/RecM01_20261214_150451.mp4'), 'Driveway');
+  assert.equal(owner('NAS/Reolink/Front Door/Saved/x_20261214150451.mp4'), 'Front Door');
+  assert.equal(owner('NAS/2026/12/14/Front Door_00_20261214150451.mp4'), 'Front Door');
+  assert.equal(owner('NAS/FrontDoor_20261214150451.mp4'), 'Front Door');
+  assert.equal(owner('NAS/Camera 1_20261214150451.mp4'), 'Camera 1');
+  assert.equal(owner('NAS/2026/12/14/150451.mp4'), null);
+  // the chosen folder's own name says nothing about the camera
+  assert.equal(owner('Driveway NAS/20261214150451.mp4', 'Driveway NAS'), null);
+  // with one camera, everything is its
+  assert.equal(owner('NAS/20261214150451.mp4', 'NAS', ['Porch']), 'Porch');
 });
 
 test('picks low or high resolution', () => {
@@ -54,15 +79,13 @@ test('when a file was recorded, from its name or folders', () => {
 });
 
 const f = (path) => ({ title: path.split('/').pop(), media_content_id: `media-source://media_source/local/${path}`, can_play: true });
-test('file clips: kept when in a Saved folder, camera matching, order', () => {
+test('file clips: kept when in a Saved folder, order', () => {
   const a = toFileClip(f('Reolink/Front Door/Saved/Front Door_00_20261214150451.mp4'));
   assert.equal(a.kept, true);
   assert.equal(a.path, 'Reolink/Front Door/Saved/Front Door_00_20261214150451.mp4');
   assert.equal(toFileClip(f('Reolink/notes.txt')), null);
   const b = toFileClip(f('Reolink/Driveway_00_20261214160000.mp4'));
   assert.deepEqual(sortClips([a, b]).map((c) => c.start), ['16:00:00', '15:04:51']);
-  assert.deepEqual(forCamera([a, b], 'Driveway Fluent', false).map((c) => c.name), ['Driveway_00_20261214160000.mp4']);
-  assert.equal(cameraFolder([{ title: 'Front Door', media_content_id: 'x' }, { title: 'Driveway', media_content_id: 'y' }], 'Front Door Clear').media_content_id, 'x');
   assert.deepEqual(splitMediaId('media-source://media_source/local/Reolink/a%20b.mp4'), { dir: 'local', path: 'Reolink/a b.mp4' });
   assert.equal(filePath(a, '/media'), '/media/Reolink/Front Door/Saved/Front Door_00_20261214150451.mp4');
   assert.equal(keptPath('Reolink/x.mp4', true), 'Reolink/Saved/x.mp4');
