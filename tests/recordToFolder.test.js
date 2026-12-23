@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { DEFAULT_SAVE_TO_FOLDER, folderOnDisk, recordSwitchByDevice, recordToFolderAutomation, recordToFolderAutomations, safeName, triggerSensors } from '../src/recordings/toFolder.ts';
-import { cameraFolder, clipWhen } from '../src/recordings/folder.ts';
+import { clipWhen } from '../src/recordings/folder.ts';
+import { ownerOfClip } from '../src/recordings/owner.ts';
 
 const cam = {
   key: 'dev1',
@@ -36,7 +37,7 @@ test('records into <folder>/<camera>/<day> with a name the recordings list reads
   // what Home Assistant writes, as the recordings list sees it
   const path = 'Front Door/2026/12/20/Front Door_20261220153012.mp4';
   assert.deepEqual(clipWhen(path), { date: '2026-12-20', start: '15:30:12' });
-  assert.equal(cameraFolder([{ title: 'Front Door', media_content_id: 'x' }], 'Front Door Clear').title, 'Front Door');
+  assert.equal(ownerOfClip({ path: `NAS/${path}`, name: path.split('/').pop() }, 'NAS', ['Front', 'Front Door', 'Driveway']), 'Front Door');
 });
 
 test('falls back to motion, and is off when there is nothing to do', () => {

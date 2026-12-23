@@ -47,20 +47,8 @@ export function cameraKey(name: string): string {
     .trim();
 }
 
-/** The media-browser camera node for a camera, by name (one Reolink camera: that one). */
-export function matchCameraNode(nodes: BrowseNode[], cameraName: string): BrowseNode | null {
-  const cams = nodes.filter((n) => ident(n.media_content_id).startsWith('CAM|'));
-  if (!cams.length) return null;
-  const want = cameraKey(cameraName);
-  const exact = cams.find((n) => cameraKey(n.title) === want);
-  if (exact) return exact;
-  const partial = cams.find((n) => {
-    const k = cameraKey(n.title);
-    return !!k && !!want && (k.includes(want) || want.includes(k));
-  });
-  if (partial) return partial;
-  return cams.length === 1 ? cams[0] : null;
-}
+/** The cameras Reolink lists in the media browser. */
+export const cameraNodes = (nodes: BrowseNode[]): BrowseNode[] => nodes.filter((n) => ident(n.media_content_id).startsWith('CAM|'));
 
 /** The resolution folder to use (low resolution plays faster; high for detail). */
 export function pickResolution(nodes: BrowseNode[], quality: Quality): BrowseNode | null {
