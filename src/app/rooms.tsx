@@ -4,6 +4,7 @@ import { Pressable, View } from 'react-native';
 import { Bubble, IconButton, T } from '@/components/controls';
 import { Enter } from '@/components/Enter';
 import { Glass } from '@/components/Glass';
+import { LastRowSpacers } from '@/components/LastRowSpacers';
 import { LightFaders } from '@/components/LightFaders';
 import { CoverRow, LockRow, OutletRow } from '@/components/rows';
 import { ClimateControls } from '@/climate/ClimateControls';
@@ -60,6 +61,9 @@ function useRooms() {
       .filter((r) => r.entities.length > 0);
   }, [areas, entityAreas, entityCategory, entities]);
 }
+
+/** two tiles to a row */
+const HALF = { flexBasis: '47%', flexGrow: 1 } as const;
 
 type Room = ReturnType<typeof useRooms>[number];
 
@@ -172,7 +176,7 @@ function RoomDetail({ room, onBack }: { room: Room; onBack?: () => void }) {
           <SectionTitle>Cameras</SectionTitle>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
             {cameras.map((c, i) => (
-              <Enter key={c.entity_id} index={6 + i} style={{ flexBasis: '47%', flexGrow: 1 }}>
+              <Enter key={c.entity_id} index={6 + i} style={HALF}>
               <Pressable
                 onPress={() => sheets.open({ kind: 'camera', entityId: c.entity_id })}
                 accessibilityRole="button"
@@ -184,6 +188,8 @@ function RoomDetail({ room, onBack }: { room: Room; onBack?: () => void }) {
               </Pressable>
               </Enter>
             ))}
+            {/* a room's only camera keeps the full width */}
+            {cameras.length > 1 && <LastRowSpacers count={cameras.length} columns={2} style={HALF} />}
           </View>
         </>
       )}
@@ -193,7 +199,7 @@ function RoomDetail({ room, onBack }: { room: Room; onBack?: () => void }) {
 
 function RoomCard({ room, active, onPress, grid, index = 0 }: { room: Room; active?: boolean; onPress: () => void; grid?: boolean; index?: number }) {
   return (
-    <Enter index={index} style={grid ? { flexBasis: '47%', flexGrow: 1 } : undefined}>
+    <Enter index={index} style={grid ? HALF : undefined}>
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!active }}>
       <Glass active={active} radius={22} style={{ padding: 16, minHeight: 96, gap: 6 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -231,6 +237,7 @@ export default function RoomsScreen() {
             <PageTitle title="Rooms" subtitle={`${rooms.length} rooms`} right={organize} />
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
               {rooms.map((r, i) => <RoomCard grid index={i} key={r.area_id} room={r} onPress={() => setSelected(r.area_id)} />)}
+              <LastRowSpacers count={rooms.length} columns={2} style={HALF} />
             </View>
           </>
         )}
