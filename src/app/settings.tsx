@@ -43,7 +43,7 @@ import { useDashboards } from '@/state/dashboards';
 import { useSettings, type Orientation } from '@/state/settings';
 import { usePalette } from '@/state/theme';
 import { backgroundPresets, colors, type GlassStyle, type ThemeMode } from '@/theme';
-import { checkForUpdate, currentVersion, installUpdate, openReleaseNotes, updatesSupported, useUpdateState } from '@/update/useUpdateCheck';
+import { checkForUpdate, currentVersion, fromPlay, installUpdate, openPlayStore, openReleaseNotes, updatesSupported, useUpdateState } from '@/update/useUpdateCheck';
 
 type SectionId = 'recordings' | 'ha' | 'apps' | 'alerts' | 'people' | 'climate' | 'doors' | 'garage' | 'calendar' | 'display' | 'touch' | 'dashboards' | 'about';
 
@@ -204,7 +204,7 @@ function HomeAssistantSection() {
       {(!worksAway(settings.haUrl) || !!settings.haRemoteUrl) && (
         <Card title="Away from home">
           <T v="caption" style={{ marginBottom: 8 }}>
-            Optional: the https address that reaches Home Assistant from anywhere (DuckDNS, your own domain or Home Assistant Cloud). Phones use it to report when you leave. Not needed if the server address above already works away from home.
+            Optional: the https address that reaches Home Assistant from anywhere (DuckDNS, your own domain or Home Assistant Cloud). Phones use it to report when you leave, and Android Auto uses it in the car. Not needed if the server address above already works away from home.
           </T>
           <RemoteAddressField />
         </Card>
@@ -594,6 +594,14 @@ function AboutSection() {
 
 function UpdatesCard() {
   const { status, latest, checkedAt } = useUpdateState();
+  if (fromPlay && Platform.OS === 'android') {
+    return (
+      <Card title="Updates" index={2}>
+        <T v="caption" style={{ marginBottom: 14 }}>Installed from Google Play, which keeps Haus Marks up to date.</T>
+        <Button icon="external" label="Open in Google Play" onPress={openPlayStore} />
+      </Card>
+    );
+  }
   if (!updatesSupported) {
     return (
       <Card title="Updates" index={2}>

@@ -17,6 +17,15 @@
     "production": {
       "autoIncrement": true,
       "android": { "buildType": "app-bundle" }
+    },
+    "play": {
+      "extends": "production",
+      "env": { "EXPO_PUBLIC_STORE": "play" }
+    }
+  },
+  "submit": {
+    "play": {
+      "android": { "track": "internal", "releaseStatus": "completed", "serviceAccountKeyPath": "./play-service-account.json" }
     }
   }
 }

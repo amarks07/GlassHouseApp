@@ -58,12 +58,53 @@ jobs:
             test-results/
           retention-days: 14
 
-  # Merges the pull request once unit tests and e2e pass. Skips drafts, PRs from forks,
+  # Compiles the real Android app (one CPU type, not signed for release) when a change can
+  # affect the native side: libraries, app config or config plugins. Other changes pass right away.
+  android:
+    name: Android build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Did anything native change?
+        id: native
+        run: |
+          if git diff --name-only HEAD^1 HEAD | grep -E '^(package(-lock)?\.json|app\.json|app\.config\.js|react-native\.config\.js|plugins/|\.github/workflows/ci\.yml)'; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v4
+        if: steps.native.outputs.changed
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        if: steps.native.outputs.changed
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      - name: Build
+        if: steps.native.outputs.changed
+        run: |
+          npm ci
+          npx expo prebuild -p android --no-install
+          cd android
+          ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a --console=plain
+      - name: The car screen is declared as a smart home app
+        if: steps.native.outputs.changed
+        run: |
+          MANIFEST=$(find android/app/build/intermediates/merged_manifests/release -name AndroidManifest.xml | head -1)
+          grep -q 'androidx.car.app.category.IOT' "$MANIFEST"
+          ! grep -q 'permission.CAR_' "$MANIFEST"
+
+  # Merges the pull request once unit tests, e2e and the Android build pass. Skips drafts, PRs from forks,
   # and anything labelled `hold`. Works for Dependabot PRs too (their token gets the
   # write permissions declared here).
   automerge:
     name: Auto-merge
-    needs: [check, e2e]
+    needs: [check, e2e, android]
     if: >-
       github.event_name == 'pull_request' &&
       !github.event.pull_request.draft &&

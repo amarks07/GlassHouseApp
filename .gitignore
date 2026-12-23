@@ -18,6 +18,11 @@ expo-env.d.ts
 *.key
 *.mobileprovision
 
+# Google Play upload key and signing files
+play-service-account.json
+credentials.json
+credentials/
+
 # Metro
 .metro-health-check*
 

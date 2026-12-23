@@ -1,0 +1,80 @@
+name: Release to Google Play (private)
+
+# Run by hand: Actions → Release to Google Play (private) → Run workflow.
+# Builds the version that's on main as an app bundle for Google Play's internal testing track
+# (invite only, no Google review). This is the build Android Auto shows in a real car.
+# Run "Release Android app" first when you want a new version number.
+#
+# Needs the EXPO_TOKEN secret. With a PLAY_SERVICE_ACCOUNT_JSON secret too, the bundle goes
+# straight to the testers; without it, download the bundle from this run and upload it in
+# Play Console. Setup: docs/ANDROID_AUTO.md
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Typecheck, lint and test
+        run: |
+          npm run typecheck
+          npm run lint
+          npm test
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Build the app bundle on EAS (waits for it)
+        run: eas build -p android --profile play --non-interactive --wait --json > /tmp/eas-output.json
+
+      - name: Download the bundle
+        id: bundle
+        run: |
+          URL=$(jq -r '(if type == "array" then .[0] else . end) | .artifacts.buildUrl // empty' /tmp/eas-output.json)
+          if [ -z "$URL" ]; then
+            echo "::error::No bundle link in the EAS output"
+            cat /tmp/eas-output.json
+            exit 1
+          fi
+          FILE="haus-marks-$(node -p "require('./app.json').expo.version").aab"
+          curl -fsSL "$URL" -o "/tmp/$FILE"
+          echo "file=/tmp/$FILE" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: google-play-bundle
+          path: ${{ steps.bundle.outputs.file }}
+          retention-days: 30
+
+      - name: Send it to the testers
+        env:
+          PLAY_KEY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [ -z "$PLAY_KEY" ]; then
+            echo "::notice::No PLAY_SERVICE_ACCOUNT_JSON secret: download google-play-bundle below and upload it in Play Console → Internal testing."
+            exit 0
+          fi
+          printf '%s' "$PLAY_KEY" > play-service-account.json
+          trap 'rm -f play-service-account.json' EXIT
+          eas submit -p android --profile play --path "${{ steps.bundle.outputs.file }}" --non-interactive
