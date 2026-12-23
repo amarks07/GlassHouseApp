@@ -27,3 +27,10 @@ export async function goTab(page: Page, name: (typeof TABS)[number]) {
   await page.getByRole('tab', { name }).click();
   await expect(page.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true');
 }
+
+/** Waits until every entry animation (<Enter>: a fade with a scale, up to 0.84 s with its stagger) has finished. */
+export async function settled(page: Page) {
+  await expect
+    .poll(() => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('[style*="scale("]')].filter((e) => e.style.opacity !== '' && Number(e.style.opacity) < 1).length))
+    .toBe(0);
+}
