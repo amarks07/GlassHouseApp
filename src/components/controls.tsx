@@ -213,12 +213,18 @@ export function Checkbox({
   onChange,
   label,
   disabled,
+  showLabel,
+  media,
 }: {
   value: boolean;
   onChange: (v: boolean) => void;
   /** what it controls, for screen readers */
   label: string;
   disabled?: boolean;
+  /** write the label beside the box (tapping it works too) */
+  showLabel?: boolean;
+  /** on the dark camera view, whatever the theme */
+  media?: boolean;
 }) {
   const haptic = useHaptic();
   const p = usePalette();
@@ -233,7 +239,7 @@ export function Checkbox({
         haptic('select');
         onChange(!value);
       }}
-      style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.35 : 1 }}>
+      style={{ flexDirection: 'row', minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: showLabel ? 9 : 0, opacity: disabled ? 0.35 : 1 }}>
       <View
         style={{
           width: 26,
@@ -243,10 +249,15 @@ export function Checkbox({
           justifyContent: 'center',
           backgroundColor: value ? colors.blueStrong : 'transparent',
           borderWidth: value ? 0 : 2,
-          borderColor: p.scheme === 'light' ? 'rgba(60,60,67,0.45)' : 'rgba(255,255,255,0.55)',
+          borderColor: p.scheme === 'light' && !media ? 'rgba(60,60,67,0.45)' : 'rgba(255,255,255,0.55)',
         }}>
         {value ? <Icon name="check" size={17} color="#fff" /> : null}
       </View>
+      {showLabel ? (
+        <T v="label" media={media}>
+          {label}
+        </T>
+      ) : null}
     </Pressable>
   );
 }
