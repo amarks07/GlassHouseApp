@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Bubble, Spinner, T, useHaptic } from '@/components/controls';
+import { HOLD_MS, HoldAction } from '@/components/holdAction';
 import { TILE_CONTENT_SCALE, TileContentScale } from '@/components/tileScale';
 import { Glass } from '@/components/Glass';
 import { useEntities, useHaReady } from '@/ha/HomeAssistantProvider';
@@ -22,7 +23,10 @@ export function tileScale(width: number, height: number) {
   return Math.min(2.2, Math.max(1, Math.min(width / 220, height / 130)));
 }
 
-/** Glass tile frame that handles tap / press-and-hold. Disabled while editing (the grid owns gestures then). */
+/**
+ * Glass tile frame. On every widget a tap does its action and press-and-hold opens its details
+ * or settings, also when the finger lands on a switch or button inside. Disabled while editing (the grid owns gestures then).
+ */
 export function TileShell({
   children,
   active,
@@ -33,9 +37,8 @@ export function TileShell({
   style,
   accessibilityLabel,
   accessibilityHint,
-  delayLongPress = 450,
   asButton,
-  longPressLabel,
+  longPressLabel = 'Open details',
 }: {
   children: ReactNode;
   active?: boolean;
@@ -46,13 +49,18 @@ export function TileShell({
   style?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
   accessibilityHint?: string;
-  delayLongPress?: number;
   /** the whole tile is one control (e.g. a lock): announce it as a button */
   asButton?: boolean;
   /** what press-and-hold does, offered to screen readers as an action */
   longPressLabel?: string;
 }) {
   const haptic = useHaptic();
+  const hold = onLongPress
+    ? () => {
+        haptic('medium');
+        onLongPress();
+      }
+    : undefined;
   return (
     <Glass active={active} radius={24} style={[StyleSheet.absoluteFill, style]}>
       <Pressable
@@ -60,18 +68,11 @@ export function TileShell({
         accessibilityHint={accessibilityHint}
         accessibilityRole={asButton ? 'button' : undefined}
         disabled={editing}
-        delayLongPress={delayLongPress}
-        accessibilityActions={onLongPress && longPressLabel ? [{ name: 'longpress', label: longPressLabel }] : undefined}
-        onAccessibilityAction={(ev) => ev.nativeEvent.actionName === 'longpress' && onLongPress?.()}
+        delayLongPress={HOLD_MS}
+        accessibilityActions={hold ? [{ name: 'longpress', label: longPressLabel }] : undefined}
+        onAccessibilityAction={(ev) => ev.nativeEvent.actionName === 'longpress' && hold?.()}
         onPress={onPress}
-        onLongPress={
-          onLongPress
-            ? () => {
-                haptic('medium');
-                onLongPress();
-              }
-            : undefined
-        }
+        onLongPress={hold}
         style={[styles.press, !flush && styles.pad]}>
         {({ pressed }) => (
           <>
@@ -79,7 +80,9 @@ export function TileShell({
                 re-samples (and can lose its glass look) when opacity changes around it */}
             {pressed && !editing && (onPress || onLongPress) && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 24 }]} />}
             <View pointerEvents={editing ? 'none' : 'box-none'} style={{ flex: 1 }}>
-              <TileContentScale.Provider value={TILE_CONTENT_SCALE}>{children}</TileContentScale.Provider>
+              <HoldAction.Provider value={hold}>
+                <TileContentScale.Provider value={TILE_CONTENT_SCALE}>{children}</TileContentScale.Provider>
+              </HoldAction.Provider>
             </View>
           </>
         )}

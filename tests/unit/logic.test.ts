@@ -23,7 +23,7 @@ import {
 import { EntityStore } from '@/ha/store';
 import { defaultOrder, organizeLayout, organizedSize, reorder, sizeFor } from '@/layout/organize';
 import { climateStatus, fanModes, fanOptions, hvacColor, hvacLabel, hvacModes, hvacOptions, isRange, presetLabel, presetModes } from '@/widgets/climate';
-import { buttonCommand, buttonIsOn, luminance, needsHold, parseServiceData, textOn } from '@/widgets/groupActions';
+import { buttonCommand, buttonIsOn, luminance, parseServiceData, textOn } from '@/widgets/groupActions';
 
 const ent = (entity_id: string, state: string, attributes: Record<string, unknown> = {}): HassEntity =>
   ({ entity_id, state, attributes, last_changed: '2026-01-01T00:00:00Z', last_updated: '2026-01-01T00:00:00Z', context: { id: '', parent_id: null, user_id: null } }) as HassEntity;
@@ -211,16 +211,12 @@ describe('demo house services', () => {
 });
 
 describe('group buttons', () => {
-  test('lit, hold and commands', () => {
+  test('lit and commands', () => {
     expect(buttonIsOn(undefined, 'on')).toBe(false);
     expect(buttonIsOn('scene.x', 'on')).toBe(false);
     expect(buttonIsOn('script.x', 'on')).toBe(true);
     expect(buttonIsOn('script.x', 'off')).toBe(false);
     expect(buttonIsOn('light.x', 'on')).toBe(true);
-    expect(needsHold({ action: 'service', entityId: 'lock.x' }, 'locked')).toBe(false);
-    expect(needsHold({ action: 'entity', entityId: 'lock.x' }, 'locked')).toBe(true);
-    expect(needsHold({ action: 'entity', entityId: 'cover.x' }, 'closed')).toBe(true);
-    expect(needsHold({ action: 'entity', entityId: 'light.x' }, 'off')).toBe(false);
     expect(parseServiceData(' ')).toEqual({ ok: true, data: {} });
     expect(parseServiceData('[1]')).toMatchObject({ ok: false });
     expect(parseServiceData('{')).toMatchObject({ ok: false });

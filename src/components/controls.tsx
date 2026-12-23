@@ -23,6 +23,7 @@ import { usePalette } from '@/state/theme';
 import { colors } from '@/theme';
 import { Enter } from './Enter';
 import { HausLoader, LOADER_LIGHT_ON_LIGHT } from './HausLoader';
+import { HOLD_MS, useHoldAction } from './holdAction';
 import { Icon, type IconName } from './Icon';
 
 /* ---------- haptics ---------- */
@@ -162,6 +163,7 @@ export function Toggle({
   label?: string;
 }) {
   const haptic = useHaptic();
+  const hold = useHoldAction();
   const { settings } = useSettings();
   const p = usePalette();
   const scale = baseScale * (settings.largeTouchTargets ? 1.15 : 1);
@@ -179,6 +181,8 @@ export function Toggle({
         haptic('select');
         onChange(!value);
       }}
+      onLongPress={hold}
+      delayLongPress={HOLD_MS}
       style={{
         width: w,
         height: h,
@@ -564,6 +568,7 @@ export function IconButton({
   accessibilityHint?: string;
 }) {
   const haptic = useHaptic();
+  const hold = useHoldAction();
   const p = usePalette();
   // never smaller than 40 to look at or 48 to touch
   const visual = Math.max(40, size);
@@ -581,6 +586,8 @@ export function IconButton({
         haptic();
         onPress?.();
       }}
+      onLongPress={hold}
+      delayLongPress={HOLD_MS}
       style={({ pressed }) => ({
         width: visual,
         height: visual,
@@ -604,8 +611,6 @@ export function Button({
   style,
   loading,
   disabled,
-  onLongPress,
-  delayLongPress,
   accessibilityLabel,
   accessibilityHint,
 }: {
@@ -617,13 +622,11 @@ export function Button({
   style?: StyleProp<ViewStyle>;
   loading?: boolean;
   disabled?: boolean;
-  /** e.g. press-and-hold to unlock */
-  onLongPress?: () => void;
-  delayLongPress?: number;
   accessibilityLabel?: string;
   accessibilityHint?: string;
 }) {
   const haptic = useHaptic();
+  const hold = useHoldAction();
   const p = usePalette();
   // fills chosen so the label always meets WCAG AA contrast
   const bg = { glass: p.surfaceStrong, primary: colors.blueStrong, white: p.selected, warn: colors.orange, danger: colors.redStrong }[kind];
@@ -640,8 +643,8 @@ export function Button({
         haptic();
         onPress?.();
       }}
-      onLongPress={onLongPress}
-      delayLongPress={delayLongPress}
+      onLongPress={hold}
+      delayLongPress={HOLD_MS}
       style={({ pressed }) => [
         styles.button,
         {

@@ -1,20 +1,23 @@
 import type { HassEntity } from 'home-assistant-js-websocket';
-import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { Bubble, Button, T, Toggle } from '@/components/controls';
+import { HOLD_MS, HoldAction } from '@/components/holdAction';
 import type { IconName } from '@/components/Icon';
 import { domainOf, nameOf, relativeTime } from '@/ha/format';
 import { useEntities, useEntity, useHass, useIsPending } from '@/ha/HomeAssistantProvider';
 import { isOutlet, powerSensorFor, wattsText } from '@/ha/roomDevices';
 import { usePalette } from '@/state/theme';
-import { canSchedulePower } from '@/automation/schedules';
-import { openDeviceMenu, useSheets } from '@/sheets/context';
 import { colors } from '@/theme';
-import { lockLabel, UNLOCK_HOLD_MS, useLockAction } from './LockButton';
+import { coverWillOpen } from './groupActions';
+import { lockLabel } from './LockButton';
 import { styles, TilePlaceholder, TileShell, useTileStatus, type WidgetProps } from './TileShell';
+import { useDeviceControl } from './useDeviceControl';
 
 export const BUTTON_LIST_DOMAINS = ['lock', 'cover', 'switch', 'light', 'fan', 'input_boolean', 'scene', 'script', 'button', 'input_button'];
+
+/** run once, nothing to switch back */
+const MOMENTARY = ['scene', 'script', 'button', 'input_button'];
 
 const ICON: Record<string, IconName> = {
   lock: 'lock', cover: 'garage', switch: 'power', light: 'bulb', fan: 'fan', input_boolean: 'power', scene: 'film', script: 'zap', button: 'zap', input_button: 'zap',
@@ -31,83 +34,46 @@ function stateText(e: HassEntity, pending: boolean, power?: HassEntity) {
   if (isOutlet(e.entity_id, e.attributes)) return `${e.state === 'on' ? 'On' : e.state === 'off' ? 'Off' : e.state === 'unavailable' ? 'Offline' : e.state}${wattsText(e.state === 'on', power)}`;
   if (d === 'lock') return `${lockLabel(e.state, pending)}${e.state === 'unlocked' ? ` · ${relativeTime(e.last_changed)}` : ''}`;
   if (d === 'cover') return { closed: 'Closed', open: 'Open', opening: 'Opening…', closing: 'Closing…', unknown: 'Position unknown', unavailable: 'Offline' }[e.state] ?? e.state;
-  if (d === 'scene' || d === 'script' || d === 'button' || d === 'input_button') return d === 'scene' ? 'Scene' : 'Run';
+  if (MOMENTARY.includes(d)) return d === 'scene' ? 'Scene' : 'Run';
   return e.state === 'on' ? 'On' : e.state === 'off' ? 'Off' : e.state;
 }
 
-/** "Lock" / "Unlock" as a text pill: tap locks; unlocking needs a press and hold */
-function LockPill({ entityId, name, onHint }: { entityId: string; name: string; onHint: (h: string | null) => void }) {
-  const action = useLockAction(entityId, onHint);
-  return (
-    <Button
-      label={action.locked ? 'Unlock' : 'Lock'}
-      scale={0.85}
-      loading={action.busy}
-      onPress={action.press}
-      onLongPress={action.locked ? action.longPress : undefined}
-      delayLongPress={UNLOCK_HOLD_MS}
-      accessibilityLabel={`${action.locked ? 'Unlock' : 'Lock'} ${name}`}
-      accessibilityHint={action.hint}
-    />
-  );
-}
-
 function Row({ entity, first }: { entity: HassEntity; first: boolean }) {
-  const { callService } = useHass();
-  const [hint, setHint] = useState<string | null>(null);
   const p = usePalette();
   const pending = useIsPending(entity.entity_id);
   const d = domainOf(entity.entity_id);
   const name = nameOf(entity);
   const attention = needsAttention(entity);
   const id = entity.entity_id;
-  const sheets = useSheets();
-  const hasMenu = canSchedulePower(id);
+  const control = useDeviceControl(id);
   const outlet = isOutlet(id, entity.attributes);
   const { store } = useHass();
   const power = useEntity(outlet ? powerSensorFor(id, store.entityDevice, (s) => store.get(s)?.attributes.device_class) : undefined);
 
-  // the action on the right, like the Security tab's lock rows
-  const action =
-    d === 'lock' ? (
-      <LockPill entityId={id} name={name} onHint={setHint} />
-    ) : d === 'cover' ? (
-      <Button
-        label={entity.state === 'closed' ? 'Open' : 'Close'}
-        scale={0.85}
-        onPress={() => callService('cover', entity.state === 'closed' ? 'open_cover' : 'close_cover', { entity_id: id })}
-      />
-    ) : d === 'scene' || d === 'script' || d === 'button' || d === 'input_button' ? (
-      <Button
-        label="Run"
-        scale={0.85}
-        onPress={() =>
-          d === 'scene'
-            ? callService('scene', 'turn_on', { entity_id: id })
-            : d === 'script'
-              ? callService('script', 'turn_on', { entity_id: id })
-              : callService(d, 'press', { entity_id: id })
-        }
-      />
-    ) : (
-      <Toggle label={name} value={entity.state === 'on'} scale={0.85} onChange={(v) => callService(d, v ? 'turn_on' : 'turn_off', { entity_id: id })} />
-    );
+  // the action on the right, like the Security tab's lock rows; tapping the name does the same
+  const verb = d === 'lock' ? (entity.state === 'locked' ? 'Unlock' : 'Lock') : d === 'cover' ? (coverWillOpen(entity.state) ? 'Open' : 'Close') : MOMENTARY.includes(d) ? 'Run' : undefined;
+  const action = verb ? (
+    <Button label={verb} scale={0.85} loading={control.busy} onPress={control.press} accessibilityLabel={`${verb} ${name}`} />
+  ) : (
+    <Toggle label={name} value={entity.state === 'on'} scale={0.85} onChange={control.press} />
+  );
 
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, borderTopWidth: first ? 0 : 1, borderTopColor: p.divider }}>
       <Bubble size={32} icon={d === 'lock' && entity.state !== 'locked' ? 'unlock' : outlet ? 'plug' : ICON[d] ?? 'grid'} loading={pending} />
       <Pressable
-        disabled={!hasMenu}
-        onPress={hasMenu ? () => openDeviceMenu(sheets, id) : undefined}
-        accessibilityRole={hasMenu ? 'button' : undefined}
-        accessibilityHint={hasMenu ? 'Opens its controls and automations' : undefined}
+        onPress={control.press}
+        onLongPress={control.hold}
+        delayLongPress={HOLD_MS}
+        accessibilityRole="button"
+        accessibilityHint={`${verb ? `Double tap to ${verb.toLowerCase()}` : 'Double tap to switch'}. Hold for details.`}
         style={{ flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center' }}>
         <T v="body" numberOfLines={1}>{name}</T>
         <T v="caption" numberOfLines={1} style={attention ? { color: colors.orange, fontWeight: '600' } : undefined}>
-          {hint ?? stateText(entity, pending, power)}
+          {stateText(entity, pending, power)}
         </T>
       </Pressable>
-      {action}
+      <HoldAction.Provider value={control.hold}>{action}</HoldAction.Provider>
     </View>
   );
 }

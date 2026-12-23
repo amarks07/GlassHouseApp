@@ -4,12 +4,13 @@ import { Pressable, View } from 'react-native';
 import { Bubble, T, Toggle } from '@/components/controls';
 import { isOn, lightColor, lightSummary, nameOf } from '@/ha/format';
 import { useEntities, useHass, useIsPending } from '@/ha/HomeAssistantProvider';
+import { HOLD_MS, HoldAction } from '@/components/holdAction';
 import { useSheets } from '@/sheets/context';
 import { usePalette } from '@/state/theme';
 import { colors } from '@/theme';
 import { styles, TilePlaceholder, TileShell, useTileStatus, type WidgetProps } from './TileShell';
 
-/** A list of lights, each with its own toggle; tap a row for that light's full controls. */
+/** A list of lights, each with its own toggle; tap a row to switch it, hold it for that light's full controls. */
 export function LightGroupTile({ config, w, h, height, editing }: WidgetProps) {
   const ids = config.entityIds ?? [];
   const lights = useEntities(ids);
@@ -21,11 +22,12 @@ export function LightGroupTile({ config, w, h, height, editing }: WidgetProps) {
   const title = config.title ?? 'Lights';
   const openAll = () => sheets.open({ kind: 'light', entityIds: ids, title });
   const anyOn = onCount > 0;
+  const toggleAll = () => callService('light', anyOn ? 'turn_off' : 'turn_on', { entity_id: ids });
   if (status !== 'ok') return <TilePlaceholder status={status} title={title} editing={editing} w={w} h={h} />;
 
   if (w === 1) {
     return (
-      <TileShell editing={editing} active={anyOn} onPress={openAll} onLongPress={openAll}>
+      <TileShell editing={editing} active={anyOn} onPress={toggleAll} onLongPress={openAll}>
         <Bubble icon="bulb" color={anyOn ? colors.warm : undefined} iconColor={anyOn ? colors.warmIcon : undefined} />
         <View style={styles.grow} />
         <T v="body" dark={anyOn} numberOfLines={1}>{title}</T>
@@ -37,7 +39,7 @@ export function LightGroupTile({ config, w, h, height, editing }: WidgetProps) {
   const rowH = 46;
   const visible = Math.max(1, Math.floor((height - 56) / rowH));
   return (
-    <TileShell editing={editing} onPress={openAll} onLongPress={openAll}>
+    <TileShell editing={editing} onLongPress={openAll}>
       <View style={[styles.between, { marginBottom: 6 }]}>
         <T v="body">{title}</T>
         <T v="caption">{onCount} on</T>
@@ -76,7 +78,8 @@ function LightListRow({
   const pending = useIsPending(id);
   const on = isOn(light);
   return (
-    <Pressable onPress={onOpen} style={{ height, flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: 1, borderTopColor: divider }}>
+    <HoldAction.Provider value={onOpen}>
+    <Pressable onPress={onToggle} onLongPress={onOpen} delayLongPress={HOLD_MS} style={{ height, flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: 1, borderTopColor: divider }}>
       <Bubble size={30} icon="bulb" loading={pending} color={on ? lightColor(light) : undefined} iconColor={on ? colors.warmIcon : undefined} />
       <View style={styles.grow}>
         <T v="label" numberOfLines={1}>{nameOf(light, id)}</T>
@@ -84,5 +87,6 @@ function LightListRow({
       </View>
       <Toggle label={nameOf(light, id)} value={on} scale={0.8} onChange={onToggle} />
     </Pressable>
+    </HoldAction.Provider>
   );
 }

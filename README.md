@@ -53,16 +53,17 @@ Design mockups: [Figma](https://www.figma.com/design/ZqFOnp08ueWhTBQcE58bcA)
 - **Resizable tile grid.** 8 × ∞ on wall displays, 4 on tablets in portrait, 2 on phones. Tiles can be any size (2×4, 4×2, 3×2, …). Each screen size keeps its own arrangement; screen sizes you haven't customized follow the wall layout automatically.
 - **Organize it for me.** In edit mode, one tap arranges every widget into a tidy grid. Related widgets are grouped and small tiles pair up to fill gaps, and the whole arrangement sits centered on the screen, horizontally and vertically. In the preview, tap a widget to mark it high priority (it gets bigger and moves up front), hold and drag to change the order, then Save.
 - **Touch editing.** Press and hold on empty space (or tap the pencil) to edit. Press and hold a tile, then drag to move it (the others reflow; a quick swipe still scrolls), drag its corner to resize, tap − to remove, or tap the tile for its settings.
+- **Every widget works the same way.** Tap does its action (on/off, lock/unlock, open/close, run) and press-and-hold opens its details, including on the switches and buttons inside a widget. Thermostats and cameras have no single action, so a tap opens their controls; weather and panel widgets open their widget settings on a hold. App widgets handle their own touches. A lock or door that is already moving ignores taps until it gets there.
 - **Size-aware widgets:**
   - Light: on/off, brightness, presets
   - Light list: each light with its own toggle
   - Camera: live view and snapshots
-  - Lock: the lock is a round button on the right — tap to lock, hold to unlock
-  - Garage door / cover: hold to open or close; the door picture shows at every size
+  - Lock: tap to lock or unlock; the round lock on the right shows its state
+  - Garage door / cover: tap to open or close; the door picture shows at every size
   - Climate: setpoint and mode
   - Weather + clock, with an hourly forecast for today and/or the week (Auto, Today, Week, Both or Off; bigger tiles show more)
   - Scenes
-  - Button group: your own buttons in a Scenes-style tile. Each button toggles a device, runs a scene or script, calls any service (with optional JSON data), or opens a panel, with its own label, icon and color. Unlocking and opening doors need a press-and-hold.
+  - Button group: your own buttons in a Scenes-style tile. Each button toggles a device, runs a scene or script, calls any service (with optional JSON data), or opens a panel, with its own label, icon and color.
   - Panel / app: opens any Home Assistant panel, add-on or URL in a popup window
   - Generic entity
 

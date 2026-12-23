@@ -1,6 +1,7 @@
 import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { T, useHaptic } from '@/components/controls';
+import { HOLD_MS, useHoldAction } from '@/components/holdAction';
 import { Icon, type IconName } from '@/components/Icon';
 import { usePalette } from '@/state/theme';
 
@@ -34,6 +35,7 @@ export function ModeButtons<V extends string>({
 }) {
   const p = usePalette();
   const haptic = useHaptic();
+  const hold = useHoldAction();
   return (
     <View style={[{ flexDirection: 'row', gap: 8 }, style]} accessibilityRole="radiogroup" accessibilityLabel={label}>
       {options.map((o) => {
@@ -46,6 +48,8 @@ export function ModeButtons<V extends string>({
               haptic('select');
               onChange(o.value);
             }}
+            onLongPress={hold}
+            delayLongPress={HOLD_MS}
             accessibilityRole="radio"
             accessibilityLabel={o.label}
             accessibilityState={{ checked: on }}

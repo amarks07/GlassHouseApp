@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-import { buttonCommand, buttonIsOn, needsHold, parseServiceData } from '../src/widgets/groupActions.ts';
+import { buttonCommand, buttonIsOn, coverWillOpen, isMoving, parseServiceData } from '../src/widgets/groupActions.ts';
 
 test('toggles lights and switches', () => {
   assert.deepEqual(buttonCommand({ action: 'entity', entityId: 'light.kitchen' }, 'on'), { domain: 'light', service: 'toggle', data: { entity_id: 'light.kitchen' } });
@@ -18,12 +18,15 @@ test('locks and covers go to the opposite state', () => {
   assert.equal(buttonCommand({ action: 'entity', entityId: 'cover.garage' }, 'open').service, 'close_cover');
 });
 
-test('unlocking and opening need a hold, locking and closing do not', () => {
-  assert.equal(needsHold({ action: 'entity', entityId: 'lock.front' }, 'locked'), true);
-  assert.equal(needsHold({ action: 'entity', entityId: 'lock.front' }, 'unlocked'), false);
-  assert.equal(needsHold({ action: 'entity', entityId: 'cover.garage' }, 'closed'), true);
-  assert.equal(needsHold({ action: 'entity', entityId: 'cover.garage' }, 'open'), false);
-  assert.equal(needsHold({ action: 'entity', entityId: 'light.x' }, 'off'), false);
+test('taps wait while a lock or door is moving', () => {
+  for (const s of ['opening', 'closing', 'locking', 'unlocking']) assert.equal(isMoving(s), true);
+  for (const s of ['open', 'closed', 'locked', 'unlocked', undefined]) assert.equal(isMoving(s), false);
+});
+
+test('a jammed lock locks, and a door that cannot say where it is opens', () => {
+  assert.equal(buttonCommand({ action: 'entity', entityId: 'lock.front' }, 'jammed').service, 'lock');
+  assert.equal(buttonCommand({ action: 'entity', entityId: 'cover.gate' }, 'unknown').service, 'open_cover');
+  assert.equal(coverWillOpen('opening'), false);
 });
 
 test('custom service with data and target', () => {
