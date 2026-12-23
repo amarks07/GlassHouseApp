@@ -77,7 +77,8 @@
         "expo-build-properties",
         {
           "android": {
-            "usesCleartextTraffic": true
+            "usesCleartextTraffic": true,
+            "extraProguardRules": "-keep class com.margelo.nitro.swe.iternio.reactnativeautoplay.** { *; }"
           }
         }
       ],

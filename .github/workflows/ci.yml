@@ -94,12 +94,17 @@ jobs:
           npx expo prebuild -p android --no-install
           cd android
           ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a --console=plain
-      - name: The car screen is declared as a smart home app
+      - name: The car screen is in the app, as a smart home app
         if: steps.native.outputs.changed
         run: |
-          MANIFEST=$(find android/app/build/intermediates/merged_manifests/release -name AndroidManifest.xml | head -1)
-          grep -q 'androidx.car.app.category.IOT' "$MANIFEST"
-          ! grep -q 'permission.CAR_' "$MANIFEST"
+          OUT=android/app/build
+          MANIFEST=$(find $OUT/intermediates/merged_manifests/release -name AndroidManifest.xml | head -1)
+          grep -oE 'androidx.car.app.category.[A-Z]+|[a-z.]+permission.CAR_[A-Z]+' "$MANIFEST" || true
+          grep -q 'androidx.car.app.category.IOT' "$MANIFEST" || { echo "::error::Not declared as a smart home (IOT) car app"; exit 1; }
+          if grep -q 'permission.CAR_' "$MANIFEST"; then echo "::error::Asks for car data it doesn't use"; exit 1; fi
+          # the car library is called by name from C++, so code shrinking must not rename it
+          CLASS=com.margelo.nitro.swe.iternio.reactnativeautoplay.HybridAutoPlay
+          grep -q "^$CLASS -> $CLASS:" $OUT/outputs/mapping/release/mapping.txt || { echo "::error::Code shrinking removed or renamed the car library"; exit 1; }
 
   # Merges the pull request once unit tests, e2e and the Android build pass. Skips drafts, PRs from forks,
   # and anything labelled `hold`. Works for Dependabot PRs too (their token gets the
