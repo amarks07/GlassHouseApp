@@ -1,14 +1,15 @@
-import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
-import { Bubble, Button, Spinner, T, useHaptic } from '@/components/controls';
+import { Bubble, Spinner, T } from '@/components/controls';
 import { nameOf, relativeTime } from '@/ha/format';
-import { useEntity, useHass, useIsPending } from '@/ha/HomeAssistantProvider';
+import { useEntity, useIsPending } from '@/ha/HomeAssistantProvider';
 import { usePalette } from '@/state/theme';
 import { colors } from '@/theme';
 import { TILE_CONTENT_SCALE, useTileContentScale } from '@/components/tileScale';
-import { LockButton, lockLabel, UNLOCK_HOLD_MS, useLockAction } from './LockButton';
+import { coverWillOpen } from './groupActions';
+import { LockBadge, lockLabel } from './LockButton';
 import { styles, TilePlaceholder, TileShell, tileScale, useTileStatus, type WidgetProps } from './TileShell';
+import { useDeviceControl } from './useDeviceControl';
 
 /* ---------------- Lock ---------------- */
 
@@ -16,22 +17,20 @@ export function LockTile({ config, w, h, width, height, editing }: WidgetProps) 
   const e = useEntity(config.entityId);
   const status = useTileStatus([config.entityId]);
   const pending = useIsPending(config.entityId);
-  const [hint, setHint] = useState<string | null>(null);
   const name = config.title ?? nameOf(e, config.entityId);
   const state = e?.state;
   const locked = state === 'locked';
   const battery = e?.attributes.battery_level as number | undefined;
-  // the whole tile is the lock button: tap to lock, press and hold to unlock
-  const action = useLockAction(config.entityId, setHint);
+  // the whole tile is the button: tap to lock or unlock, press and hold for details
+  const action = useDeviceControl(config.entityId, name);
   const tileProps = {
     onPress: action.press,
-    onLongPress: locked ? action.longPress : undefined,
-    delayLongPress: UNLOCK_HOLD_MS,
-    // the name comes from the visible text (name + state); the hint says what tap / hold do
-    accessibilityHint: action.hint,
+    onLongPress: action.hold,
+    // the name comes from the visible text (name + state); the hint says what a tap does
+    accessibilityHint: locked ? 'Double tap to unlock' : 'Double tap to lock',
     asButton: true,
   };
-  const label = hint ?? lockLabel(state, pending);
+  const label = lockLabel(state, pending);
   const scale = tileScale(width, height);
   if (status !== 'ok') return <TilePlaceholder status={status} title={config.title ?? 'lock'} entityId={config.entityId} editing={editing} w={w} h={h} />;
   if (!config.entityId) return null;
@@ -45,10 +44,10 @@ export function LockTile({ config, w, h, width, height, editing }: WidgetProps) 
           {battery !== undefined && <T v="caption">{battery}%</T>}
         </View>
         <View style={[styles.grow, { alignItems: 'center', justifyContent: 'center' }]}>
-          <LockButton insideTile entityId={config.entityId} size={Math.min(84 * scale, width * 0.36, height * 0.36)} onHint={setHint} />
+          <LockBadge entityId={config.entityId} size={Math.min(84 * scale, width * 0.36, height * 0.36)} />
         </View>
         <T v="heading" style={{ textAlign: 'center' }}>{label}</T>
-        <T v="caption" style={{ textAlign: 'center' }}>{locked ? 'Hold to unlock' : 'Tap to lock'}</T>
+        <T v="caption" style={{ textAlign: 'center' }}>{action.busy ? ' ' : locked ? 'Tap to unlock' : 'Tap to lock'}</T>
       </TileShell>
     );
   }
@@ -65,7 +64,7 @@ export function LockTile({ config, w, h, width, height, editing }: WidgetProps) 
               {battery !== undefined ? ` · ${battery}%` : ''}
             </T>
           </View>
-          <LockButton insideTile entityId={config.entityId} size={Math.min(52 * scale, height * 0.5)} onHint={setHint} />
+          <LockBadge entityId={config.entityId} size={Math.min(52 * scale, height * 0.5)} />
         </View>
       </TileShell>
     );
@@ -75,7 +74,7 @@ export function LockTile({ config, w, h, width, height, editing }: WidgetProps) 
   return (
     <TileShell editing={editing} {...tileProps}>
       <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
-        <LockButton insideTile entityId={config.entityId} size={42} onHint={setHint} />
+        <LockBadge entityId={config.entityId} size={42} />
       </View>
       <View style={styles.grow} />
       <T v="body" numberOfLines={1}>{name}</T>
@@ -105,8 +104,6 @@ export function GarageDoor({ open, moving, width: dw, tone }: { open: boolean; m
 
 export function CoverTile({ config, w, h, width, height, editing }: WidgetProps) {
   const e = useEntity(config.entityId);
-  const { callService } = useHass();
-  const haptic = useHaptic();
   const p = usePalette();
   const status = useTileStatus([config.entityId]);
   const pending = useIsPending(config.entityId);
@@ -116,14 +113,20 @@ export function CoverTile({ config, w, h, width, height, editing }: WidgetProps)
   const moving = state === 'opening' || state === 'closing' || pending;
   const label = { open: 'Open', closed: 'Closed', opening: 'Opening…', closing: 'Closing…', unknown: 'Position unknown', unavailable: 'Offline' }[state] ?? state;
   const since = relativeTime(e?.last_changed);
-  const act = () => {
-    haptic('medium');
-    if (config.entityId) callService('cover', open ? 'close_cover' : 'open_cover', { entity_id: config.entityId });
-  };
-  const actLabel = open ? 'Close' : 'Open';
+  // like every other widget: tap opens or closes it, press and hold for details
+  const { press, hold } = useDeviceControl(config.entityId, name);
+  const actLabel = coverWillOpen(state) ? 'Open' : 'Close';
+  const tileProps = { onPress: press, onLongPress: hold, asButton: true, accessibilityHint: `Double tap to ${actLabel.toLowerCase()}` };
   const isGarage = (e?.attributes.device_class as string | undefined) !== 'blind';
   const scale = tileScale(width, height);
   const tone = { frame: p.textFaint, slat: p.scheme === 'light' ? 'rgba(28,28,30,0.2)' : 'rgba(255,255,255,0.4)' };
+  // says what a tap does; the whole tile is the button, so this is only its label
+  const pill = (height: number, wide = false) => (
+    <View style={{ height: height * scale, paddingHorizontal: 16 * scale, borderRadius: (height * scale) / 2, backgroundColor: p.surfaceStrong, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 * scale, opacity: moving ? 0.6 : 1 }}>
+      {moving && wide && <Spinner label={null} />}
+      <T v="label" style={{ fontSize: 13 * scale }}>{!moving ? actLabel : state === 'opening' || state === 'closing' ? label : 'Working…'}</T>
+    </View>
+  );
   // garage doors show the door picture at every size; blinds keep a bubble
   const bubble = isGarage ? (
     <View style={{ height: 40 * TILE_CONTENT_SCALE, justifyContent: 'center' }}>{moving ? <Spinner /> : <GarageDoor open={open} width={44} tone={tone} />}</View>
@@ -134,7 +137,7 @@ export function CoverTile({ config, w, h, width, height, editing }: WidgetProps)
 
   if (w >= 2 && h >= 2) {
     return (
-      <TileShell editing={editing}>
+      <TileShell editing={editing} {...tileProps}>
         <View style={styles.row}>
           {bubble}
           <View style={styles.grow}>
@@ -145,21 +148,16 @@ export function CoverTile({ config, w, h, width, height, editing }: WidgetProps)
         <View style={[styles.grow, { alignItems: 'center', justifyContent: 'center' }]}>
           <GarageDoor open={open} moving={moving} width={Math.min(130 * scale, width * 0.5, height * 0.55)} tone={tone} />
         </View>
-        <Pressable onLongPress={act} delayLongPress={500} disabled={moving}>
-          <View style={{ height: 40 * scale, borderRadius: 20 * scale, backgroundColor: p.surfaceStrong, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 * scale, opacity: moving ? 0.6 : 1 }}>
-            {moving && <Spinner />}
-            <T v="label" style={{ fontSize: 13 * scale }}>{moving ? (state === 'opening' || state === 'closing' ? label : 'Working…') : `Hold to ${actLabel.toLowerCase()}`}</T>
-          </View>
-        </Pressable>
+        {pill(40, true)}
       </TileShell>
     );
   }
 
   return (
-    <TileShell editing={editing} onLongPress={act}>
+    <TileShell editing={editing} {...tileProps}>
       <View style={styles.between}>
         {bubble}
-        {w >= 2 && <Button label={actLabel} onPress={act} loading={moving} scale={scale} style={{ minHeight: 32 * scale }} />}
+        {w >= 2 && pill(32)}
       </View>
       <View style={styles.grow} />
       <T v="body" numberOfLines={1} style={{ fontSize: 15 * scale }}>{name}</T>

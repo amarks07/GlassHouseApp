@@ -44,8 +44,11 @@ export const cameraOpenStore = {
   get: () => cameraOpen,
 };
 
-/** The menu for a light, switch, plug or fan (lights get the full light controls). */
+/** A device's details: full controls for lights, thermostats and cameras, a menu for everything else. */
 export function openDeviceMenu(api: SheetsApi, entityId: string, title?: string) {
-  if (entityId.startsWith('light.')) api.open({ kind: 'light', entityIds: [entityId], title });
+  const domain = entityId.split('.')[0];
+  if (domain === 'light') api.open({ kind: 'light', entityIds: [entityId], title });
+  else if (domain === 'climate') api.open({ kind: 'thermostat', entityId });
+  else if (domain === 'camera') api.open({ kind: 'camera', entityId });
   else api.open({ kind: 'device', entityId, title });
 }

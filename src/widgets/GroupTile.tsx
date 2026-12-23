@@ -2,16 +2,18 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { Spinner, T, useHaptic } from '@/components/controls';
+import { HOLD_MS } from '@/components/holdAction';
 import { Icon, iconNames, type IconName } from '@/components/Icon';
 import { domainOf, nameOf } from '@/ha/format';
 import { useEntity, useHass, useIsPending } from '@/ha/HomeAssistantProvider';
-import { useSheets } from '@/sheets/context';
+import { openDeviceMenu, useSheets } from '@/sheets/context';
 import type { GroupButton } from '@/state/dashboards';
 import { usePalette } from '@/state/theme';
 import { colors } from '@/theme';
-import { buttonCommand, buttonIsOn, needsHold, textOn } from './groupActions';
-import { LockButton, lockLabel, UNLOCK_HOLD_MS, useLockAction } from './LockButton';
+import { buttonCommand, buttonIsOn, isMoving, textOn } from './groupActions';
+import { LockBadge, lockLabel } from './LockButton';
 import { TileShell, type WidgetProps } from './TileShell';
+import { useDeviceControl } from './useDeviceControl';
 
 /** A sensible icon for an entity when the button doesn't set one. */
 export function defaultButtonIcon(b: Pick<GroupButton, 'action' | 'entityId' | 'icon'>, state?: string): IconName {
@@ -48,19 +50,18 @@ function GroupLockView({ button, width }: { button: GroupButton; width: string }
   const entity = useEntity(button.entityId);
   const pending = useIsPending(button.entityId);
   const p = usePalette();
-  const [hint, setHint] = useState<string | null>(null);
   const label = button.label?.trim() || nameOf(entity, button.entityId ?? '');
-  const action = useLockAction(button.entityId, setHint);
+  const action = useDeviceControl(button.entityId, label);
   // the whole cell is the lock button, like the lock tile
   return (
     <Pressable
       onPress={action.press}
-      onLongPress={action.locked ? action.longPress : undefined}
-      delayLongPress={UNLOCK_HOLD_MS}
+      onLongPress={action.hold}
+      delayLongPress={HOLD_MS}
       disabled={!entity}
       accessibilityRole="button"
       accessibilityLabel={`${label}, ${entity ? lockLabel(entity.state, pending).toLowerCase() : 'not found'}`}
-      accessibilityHint={action.hint}
+      accessibilityHint={entity?.state === 'locked' ? 'Double tap to unlock' : 'Double tap to lock'}
       style={({ pressed }) => ({
         width: width as `${number}%`,
         flexGrow: 1,
@@ -74,22 +75,22 @@ function GroupLockView({ button, width }: { button: GroupButton; width: string }
       })}>
       {/* the lock button takes the icon's place, on the right */}
       <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
-        {button.entityId && entity && <LockButton insideTile entityId={button.entityId} size={34} onHint={setHint} />}
+        {button.entityId && entity && <LockBadge entityId={button.entityId} size={34} />}
       </View>
       <View>
         <T v="label" numberOfLines={1}>{label}</T>
-        <T v="caption" numberOfLines={1}>{entity ? (hint ?? lockLabel(entity.state, pending)) : 'Not found'}</T>
+        <T v="caption" numberOfLines={1}>{entity ? lockLabel(entity.state, pending) : 'Not found'}</T>
       </View>
     </Pressable>
   );
 }
 
-function GroupButtonView({ button, width }: { button: GroupButton; width: string }) {
+function GroupButtonView({ button, width, widgetId }: { button: GroupButton; width: string; widgetId: string }) {
   if (button.action === 'entity' && button.entityId?.startsWith('lock.')) return <GroupLockView button={button} width={width} />;
-  return <GroupActionButton button={button} width={width} />;
+  return <GroupActionButton button={button} width={width} widgetId={widgetId} />;
 }
 
-function GroupActionButton({ button, width }: { button: GroupButton; width: string }) {
+function GroupActionButton({ button, width, widgetId }: { button: GroupButton; width: string; widgetId: string }) {
   const entity = useEntity(button.entityId);
   const pending = useIsPending(button.entityId);
   const { callService } = useHass();
@@ -97,11 +98,9 @@ function GroupActionButton({ button, width }: { button: GroupButton; width: stri
   const haptic = useHaptic();
   const p = usePalette();
   const [running, setRunning] = useState(false);
-  const [hint, setHint] = useState(false);
 
   const state = entity?.state;
   const on = buttonIsOn(button.entityId, state);
-  const hold = needsHold(button, state);
   const missing = !!button.entityId && !entity && button.action === 'entity';
   const label = button.label?.trim() || (button.entityId ? nameOf(entity, button.entityId) : button.action === 'panel' ? 'Open' : 'Button');
   const fill = on ? (button.color ?? p.selected) : p.surface;
@@ -113,6 +112,8 @@ function GroupActionButton({ button, width }: { button: GroupButton; width: stri
       sheets.open({ kind: 'panel', title: label, path: button.path ?? '/', color: button.color, icon: button.icon });
       return;
     }
+    // a door on its way finishes first, so a double tap can't send it straight back
+    if (button.action === 'entity' && button.entityId?.startsWith('cover.') && (pending || isMoving(state))) return;
     const cmd = buttonCommand(button, state);
     if (!cmd) return;
     haptic('medium');
@@ -120,22 +121,21 @@ function GroupActionButton({ button, width }: { button: GroupButton; width: stri
     callService(cmd.domain, cmd.service, cmd.data).finally(() => setTimeout(() => setRunning(false), 300));
   };
 
+  // a device's details, or the widget's settings for buttons that aren't about one device
+  const openDetails = () => {
+    haptic('medium');
+    if (button.entityId && button.action !== 'panel') openDeviceMenu(sheets, button.entityId, label);
+    else sheets.open({ kind: 'tileSettings', widgetId });
+  };
+
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={hold ? `${label}, press and hold` : label}
+      accessibilityLabel={label}
       disabled={missing}
-      onPress={() => {
-        if (hold) {
-          haptic('light');
-          setHint(true);
-          setTimeout(() => setHint(false), 1400);
-          return;
-        }
-        run();
-      }}
-      onLongPress={hold ? run : undefined}
-      delayLongPress={500}
+      onPress={run}
+      onLongPress={openDetails}
+      delayLongPress={HOLD_MS}
       style={({ pressed }) => ({
         width: width as `${number}%`,
         flexGrow: 1,
@@ -152,7 +152,7 @@ function GroupActionButton({ button, width }: { button: GroupButton; width: stri
         <Icon name={defaultButtonIcon(button, state)} size={18} color={on ? fg : button.color ?? p.icon} />
       )}
       <T v="label" numberOfLines={1} style={{ color: fg }}>
-        {hint ? 'Hold to activate' : missing ? 'Not found' : label}
+        {missing ? 'Not found' : label}
       </T>
     </Pressable>
   );
@@ -162,6 +162,7 @@ function GroupActionButton({ button, width }: { button: GroupButton; width: stri
 export function GroupTile({ config, w, h, editing }: WidgetProps) {
   const id = config.id;
   const sheets = useSheets();
+  const openSettings = () => sheets.open({ kind: 'tileSettings', widgetId: id });
   const buttons = config.buttons ?? [];
   const cols = w >= 4 ? 4 : w >= 2 ? 2 : 1;
   const showTitle = h >= 2 && !!config.title;
@@ -171,7 +172,7 @@ export function GroupTile({ config, w, h, editing }: WidgetProps) {
 
   if (buttons.length === 0) {
     return (
-      <TileShell editing={editing} onPress={() => sheets.open({ kind: 'tileSettings', widgetId: id })} accessibilityLabel="Add buttons">
+      <TileShell editing={editing} onPress={openSettings} onLongPress={openSettings} accessibilityLabel="Add buttons">
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 6 }}>
           <Icon name="plus" size={22} />
           <T v="label">{config.title ?? 'Button group'}</T>
@@ -182,7 +183,7 @@ export function GroupTile({ config, w, h, editing }: WidgetProps) {
   }
 
   return (
-    <TileShell editing={editing}>
+    <TileShell editing={editing} onLongPress={openSettings} longPressLabel="Open widget settings">
       {showTitle && (
         <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
           <T v="body" style={{ flex: 1 }} numberOfLines={1}>
@@ -194,7 +195,7 @@ export function GroupTile({ config, w, h, editing }: WidgetProps) {
       {/* rows stretch to fill the tile, so a few buttons in a big tile become big buttons */}
       <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignContent: 'stretch', gap: 8 }}>
         {visible.map((b) => (
-          <GroupButtonView key={b.id} button={b} width={`${100 / cols - 3}%`} />
+          <GroupButtonView key={b.id} button={b} widgetId={id} width={`${100 / cols - 3}%`} />
         ))}
       </View>
       {!showTitle && hidden > 0 && (

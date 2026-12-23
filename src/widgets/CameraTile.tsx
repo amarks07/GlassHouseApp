@@ -23,7 +23,9 @@ export function CameraTile({ config, w, h, editing }: WidgetProps) {
   const now = useClock();
   const status = useTileStatus([config.entityId]);
   const big = w >= 3 && h >= 2;
-  const open = () => config.entityId && sheets.open({ kind: 'camera', entityId: config.entityId });
+  const open = () => {
+    if (config.entityId) sheets.open({ kind: 'camera', entityId: config.entityId });
+  };
   const name = config.title ?? nameOf(e, config.entityId);
   if (status !== 'ok') return <TilePlaceholder status={status} title={config.title ?? 'camera'} entityId={config.entityId} editing={editing} w={w} h={h} />;
 

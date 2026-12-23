@@ -45,17 +45,11 @@ export function buttonIsOn(entityId: string | undefined, state: string | undefin
   return ON_STATES.has(state);
 }
 
-/**
- * Doors and locks: opening / unlocking from a dashboard button needs a press-and-hold,
- * the same as the lock and garage tiles. Closing and locking is a normal tap.
- */
-export function needsHold(b: ButtonLike, state: string | undefined): boolean {
-  if (b.action !== 'entity' || !b.entityId) return false;
-  const d = domainOf(b.entityId);
-  if (d === 'lock') return state !== 'unlocked';
-  if (d === 'cover') return state === 'closed' || state === 'closing';
-  return false;
-}
+/** A lock or door on its way: taps wait until it gets there. */
+export const isMoving = (state: string | undefined) => state === 'opening' || state === 'closing' || state === 'locking' || state === 'unlocking';
+
+/** Which way a tap sends a door. One that can't say where it is (no sensor) gets "open". */
+export const coverWillOpen = (state: string | undefined) => state !== 'open' && state !== 'opening';
 
 /** Parse the optional JSON service data. Returns an error message for bad JSON. */
 export function parseServiceData(text: string | undefined): { ok: true; data: Record<string, unknown> } | { ok: false; error: string } {
@@ -93,9 +87,9 @@ export function buttonCommand(b: ButtonLike, state: string | undefined): Service
     case 'input_button':
       return { domain: d, service: 'press', data: target };
     case 'lock':
-      return { domain: 'lock', service: state === 'unlocked' ? 'lock' : 'unlock', data: target };
+      return { domain: 'lock', service: state === 'locked' ? 'unlock' : 'lock', data: target };
     case 'cover':
-      return { domain: 'cover', service: state === 'closed' || state === 'closing' ? 'open_cover' : 'close_cover', data: target };
+      return { domain: 'cover', service: coverWillOpen(state) ? 'open_cover' : 'close_cover', data: target };
     case 'media_player':
       return { domain: d, service: 'media_play_pause', data: target };
     case 'vacuum':
