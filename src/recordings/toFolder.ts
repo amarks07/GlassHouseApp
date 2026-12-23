@@ -22,6 +22,8 @@ export interface SaveToFolderPrefs {
   length: number;
   /** only while the camera's Reolink "Record" switch is on (it follows the Security tab) */
   followRecordSwitch: boolean;
+  /** start clips about 15 seconds before the detection (keeps the camera's stream open in Home Assistant) */
+  before: boolean;
 }
 
 export const DEFAULT_SAVE_TO_FOLDER: SaveToFolderPrefs = {
@@ -29,9 +31,18 @@ export const DEFAULT_SAVE_TO_FOLDER: SaveToFolderPrefs = {
   kinds: ['person', 'vehicle', 'animal', 'visitor', 'package'],
   length: 30,
   followRecordSwitch: true,
+  before: true,
 };
 
-/** seconds of video from just before the detection (when the camera's stream is already open) */
+/** what Settings promises: at least this many seconds from before the detection */
+export const BEFORE_SECONDS = 15;
+/**
+ * The lookback that gets them. Home Assistant only has whole stream segments (about 6 s each) to
+ * go back by, and spends up to one of them waiting for the next to start, so ask for one more.
+ * It keeps 4 finished segments, so much more than this isn't possible.
+ */
+export const LOOKBACK_BEFORE = BEFORE_SECONDS + 6;
+/** lookback without "before", and between clips of one detection so nothing is missed in between */
 export const LOOKBACK = 5;
 /** a detection that never clears stops adding clips after this many */
 export const MAX_CLIPS = 10;
@@ -67,9 +78,10 @@ export function triggerSensors(p: SaveToFolderPrefs, cam: DetectionCamera): stri
 
 /**
  * The automation for one camera, or null when there's nothing to save or nowhere to save it.
- * `recordSwitch` is the camera's Reolink Record switch, if it has one.
+ * `recordSwitch` is the camera's Reolink Record switch, if it has one. A `battery` camera's stream
+ * can't be kept open (it would never sleep), so it gets no 15 seconds before.
  */
-export function recordToFolderAutomation(p: SaveToFolderPrefs, cam: DetectionCamera, base: string | null, recordSwitch?: string): Record<string, unknown> | null {
+export function recordToFolderAutomation(p: SaveToFolderPrefs, cam: DetectionCamera, base: string | null, recordSwitch?: string, battery = false): Record<string, unknown> | null {
   if (!p.enabled || !base) return null;
   const sensors = triggerSensors(p, cam);
   if (!sensors.length) return null;
@@ -79,6 +91,7 @@ export function recordToFolderAutomation(p: SaveToFolderPrefs, cam: DetectionCam
   // rendered by the automation when it runs (camera.record then sees a plain path)
   const filename = `{{ ${jinjaString(dir)} ~ now().strftime('/%Y/%m/%d/') ~ ${jinjaString(name)} ~ now().strftime('_%Y%m%d%H%M%S.mp4') }}`;
   const anyOn = `${JSON.stringify(sensors)} | select('is_state', 'on') | list | count > 0`;
+  const before = p.before && !battery;
   const follow = p.followRecordSwitch && recordSwitch;
   return {
     id: recordAutomationId(cam.key),
@@ -95,9 +108,8 @@ export function recordToFolderAutomation(p: SaveToFolderPrefs, cam: DetectionCam
       {
         repeat: {
           sequence: [
-            { action: 'camera.record', target: { entity_id: cam.camera }, data: { filename, duration: length, lookback: LOOKBACK } },
-            // camera.record returns once it has started; wait for the clip before the next one
-            { delay: { seconds: length + LOOKBACK } },
+            // camera.record returns when the clip is finished, so the next one follows straight on
+            { action: 'camera.record', target: { entity_id: cam.camera }, data: { filename, duration: length, lookback: before ? `{{ ${LOOKBACK_BEFORE} if repeat.first else ${LOOKBACK} }}` : LOOKBACK } },
           ],
           until: [{ condition: 'template', value_template: `{{ repeat.index >= ${MAX_CLIPS} or not (${anyOn}) }}` }],
         },
@@ -115,12 +127,31 @@ export function recordSwitchByDevice(registry: { entity_id: string; platform?: s
   return out;
 }
 
+/** Devices of Reolink battery cameras, by device id. */
+export function batteryDevices(registry: { entity_id: string; platform?: string; translation_key?: string | null; device_id?: string | null }[] | undefined): Set<string> {
+  const out = new Set<string>();
+  for (const r of registry ?? []) {
+    if (r.platform === 'reolink' && r.device_id && /battery|sleep/.test(`${r.entity_id} ${r.translation_key ?? ''}`)) out.add(r.device_id);
+  }
+  return out;
+}
+
+/**
+ * Cameras whose stream Home Assistant has to keep open, so it already has the seconds from
+ * before a detection when one comes.
+ */
+export function camerasToKeepOpen(p: SaveToFolderPrefs, cams: DetectionCamera[], base: string | null, battery: ReadonlySet<string>): string[] {
+  if (!p.enabled || !p.before || !base) return [];
+  return cams.filter((c) => !battery.has(c.key) && triggerSensors(p, c).length > 0).map((c) => c.camera).sort();
+}
+
 /** Every camera's automation (only the ones that do something). */
 export function recordToFolderAutomations(
   p: SaveToFolderPrefs,
   cams: DetectionCamera[],
   base: string | null,
   switches: Record<string, string>,
+  battery: ReadonlySet<string> = new Set(),
 ): Record<string, unknown>[] {
-  return cams.map((c) => recordToFolderAutomation(p, c, base, switches[c.key])).filter((a): a is Record<string, unknown> => !!a);
+  return cams.map((c) => recordToFolderAutomation(p, c, base, switches[c.key], battery.has(c.key))).filter((a): a is Record<string, unknown> => !!a);
 }

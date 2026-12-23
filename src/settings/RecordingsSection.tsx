@@ -12,7 +12,7 @@ import { DEFAULT_RECORDINGS, RECORDINGS_COMMAND, type RecordingsPrefs } from '@/
 import type { BrowseNode } from '@/recordings/reolink';
 import { useSettings } from '@/state/settings';
 import { DETECTION_KINDS, DETECTION_LABEL, type DetectionKind } from '@/security/detections';
-import { CLIP_LENGTHS, type SaveToFolderPrefs } from '@/recordings/toFolder';
+import { BEFORE_SECONDS, CLIP_LENGTHS, type SaveToFolderPrefs } from '@/recordings/toFolder';
 import { useRecordToFolder } from '@/recordings/useRecordToFolder';
 import { useInputStyle } from '@/sheets/EntityPicker';
 import { usePalette } from '@/state/theme';
@@ -222,7 +222,7 @@ function FolderPicker({ value, title, onChoose, onClear }: { value: string | nul
 /** Settings → Recordings: record new clips into the folder through Home Assistant. */
 function SaveNewRecordings({ cfg, set }: { cfg: RecordingsPrefs; set: (patch: Partial<RecordingsPrefs>) => void }) {
   const { update } = useSettings();
-  const { live, ready, save, base, cams, automations, sig, synced } = useRecordToFolder();
+  const { live, ready, save, base, cams, automations, sig, synced, keepOpen, batteryCams, streams } = useRecordToFolder();
   const change = (patch: Partial<SaveToFolderPrefs>) => set({ save: { ...cfg.save, ...patch } });
   const available = DETECTION_KINDS.filter((k) => cams.some((c) => c.sensors[k]));
   const toggleKind = (k: DetectionKind) => change({ kinds: save.kinds.includes(k) ? save.kinds.filter((x) => x !== k) : [...save.kinds, k] });
@@ -284,6 +284,20 @@ function SaveNewRecordings({ cfg, set }: { cfg: RecordingsPrefs; set: (patch: Pa
             hint="Recording carries on in more clips while the camera still sees something."
             right={<Segmented value={String(save.length)} options={CLIP_LENGTHS.map((n) => ({ value: String(n), label: n < 60 ? `${n} s` : `${n / 60} min` }))} onChange={(v) => change({ length: Number(v) })} />}
           />
+          <Row
+            title={`Start ${BEFORE_SECONDS} seconds before`}
+            hint={
+              `Clips begin at least ${BEFORE_SECONDS} seconds before the camera spotted something. Home Assistant keeps each camera’s video open all the time to do this, which uses more of your home network.` +
+              (batteryCams.length ? ` Not for battery cameras (${batteryCams.join(', ')}): it would drain them.` : '')
+            }
+            right={<Toggle value={save.before} onChange={(v) => change({ before: v })} loading={live && save.before && keepOpen.length > 0 && !streams} />}
+          />
+          {save.before && !!streams?.error && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }} accessibilityLiveRegion="polite">
+              <Icon name="x" size={18} color={colors.red} />
+              <T v="body" style={{ flex: 1 }}>{`Couldn’t keep every camera’s video open: ${streams.error}. This needs an admin account. Clips may start late.`}</T>
+            </View>
+          )}
           <Row
             title="Only while recording is on"
             hint="Follows each camera’s Record switch, which the Security tab turns on and off with the security mode. Off saves every detection."
