@@ -46,6 +46,11 @@
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.WAKE_LOCK",
         "android.permission.BLUETOOTH"
+      ],
+      "blockedPermissions": [
+        "com.google.android.gms.permission.CAR_FUEL",
+        "com.google.android.gms.permission.CAR_MILEAGE",
+        "com.google.android.gms.permission.CAR_SPEED"
       ]
     },
     "web": {
@@ -58,6 +63,7 @@
       "themeColor": "#13163d"
     },
     "plugins": [
+      "./plugins/withAndroidAuto",
       "expo-router",
       [
         "expo-splash-screen",
@@ -71,7 +77,8 @@
         "expo-build-properties",
         {
           "android": {
-            "usesCleartextTraffic": true
+            "usesCleartextTraffic": true,
+            "extraProguardRules": "-keep class com.margelo.nitro.swe.iternio.reactnativeautoplay.** { *; }"
           }
         }
       ],

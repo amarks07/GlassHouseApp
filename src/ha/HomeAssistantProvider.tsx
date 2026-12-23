@@ -131,7 +131,7 @@ export async function diagnoseError(err: unknown, url: string): Promise<string> 
 /** Who signs in: a long-lived token, or a Home Assistant sign-in (refreshes itself). */
 export type HaCredential = string | HaOAuth;
 
-function makeAuth(url: string, cred: HaCredential, save?: (a: HaOAuth) => void): Auth {
+export function makeAuth(url: string, cred: HaCredential, save?: (a: HaOAuth) => void): Auth {
   if (typeof cred === 'string') return createLongLivedTokenAuth(url, cred);
   return new Auth(
     { hassUrl: url, clientId: cred.clientId, access_token: cred.accessToken, refresh_token: cred.refreshToken, expires: cred.expires, expires_in: 1800 },

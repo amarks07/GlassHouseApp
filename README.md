@@ -114,6 +114,10 @@ npm run build:apk     # EAS "preview" profile → a standalone APK
 
 Open the link EAS prints on each device and install the APK (allow "install unknown apps" for your browser). The same APK works on both.
 
+### Android Auto
+
+Garage doors, the alarm and locks on your car's screen. Cars only show it when Haus Marks is installed from Google Play, which can stay private and invite only: see [docs/ANDROID_AUTO.md](docs/ANDROID_AUTO.md).
+
 ### Shipping an update
 
 On GitHub: **Actions → Release Android app → Run workflow**, pick **patch**, **minor** or **major** (or type an exact version), and run it. It needs an `EXPO_TOKEN` repository secret (make one at https://expo.dev/settings/access-tokens).

@@ -26,6 +26,9 @@ export interface UpdateState {
 export const currentVersion = Constants.expoConfig?.version ?? '0.0.0';
 /** set by `npm run build:web`; missing in dev, so the web check stays off there */
 const WEB_BUILD = process.env.EXPO_PUBLIC_BUILD_ID ?? '';
+/** installed from Google Play (EAS profile "play"): Play updates the app, and its rules forbid offering another way */
+export const fromPlay = process.env.EXPO_PUBLIC_STORE === 'play';
+const PLAY_PAGE = 'https://play.google.com/store/apps/details?id=com.amarks07.glasshouse';
 const STORE_KEY = 'glasshouse.update';
 
 let state: UpdateState = { status: 'idle', latest: null, dismissed: null, checkedAt: null };
@@ -40,7 +43,7 @@ const subscribe = (l: () => void) => {
 };
 
 /** whether this build can check at all (not in web dev builds) */
-export const updatesSupported = Platform.OS === 'android' || (Platform.OS === 'web' && !!WEB_BUILD);
+export const updatesSupported = (Platform.OS === 'android' && !fromPlay) || (Platform.OS === 'web' && !!WEB_BUILD);
 
 let inFlight: Promise<void> | null = null;
 
@@ -104,6 +107,10 @@ export function installUpdate() {
     return;
   }
   Linking.openURL(latest?.apkUrl ?? latest?.pageUrl ?? RELEASES_PAGE).catch(() => {});
+}
+
+export function openPlayStore() {
+  Linking.openURL(PLAY_PAGE).catch(() => {});
 }
 
 export function openReleaseNotes() {
