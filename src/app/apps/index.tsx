@@ -8,6 +8,7 @@ import { Button, T } from '@/components/controls';
 import { Enter } from '@/components/Enter';
 import { Glass } from '@/components/Glass';
 import { Icon } from '@/components/Icon';
+import { LastRowSpacers } from '@/components/LastRowSpacers';
 import { PageTitle, Screen, SectionTitle } from '@/components/Screen';
 import { useLayoutMetrics } from '@/layout/useLayoutMetrics';
 import { useSheets } from '@/sheets/context';
@@ -15,10 +16,13 @@ import { appHref, panelHref } from '@/shell/AppShell';
 import { useSettings } from '@/state/settings';
 import { colors } from '@/theme';
 
+/** phone: two tiles to a row */
+const HALF = { flexBasis: '47%', flexGrow: 1 } as const;
+
 function Tile({ index, label, sub, icon, onPress }: { index: number; label: string; sub: string; icon: React.ReactNode; onPress: () => void }) {
   const { isPhone } = useLayoutMetrics();
   return (
-    <Enter index={index} style={{ flexBasis: isPhone ? '47%' : 200, flexGrow: isPhone ? 1 : 0 }}>
+    <Enter index={index} style={isPhone ? HALF : { flexBasis: 200 }}>
       <Pressable onPress={onPress} accessibilityRole="button">
         <Glass radius={24} style={{ padding: 16, minHeight: 132, gap: 10 }}>
           {icon}
@@ -34,6 +38,7 @@ function Tile({ index, label, sub, icon, onPress }: { index: number; label: stri
 /** Launcher for external apps and Home Assistant panels (the Home Assistant sidebar, inside Haus Marks). */
 export default function AppsScreen() {
   const router = useRouter();
+  const { isPhone } = useLayoutMetrics();
   const sheets = useSheets();
   const { settings } = useSettings();
   const { panels } = useHaPanels();
@@ -57,6 +62,7 @@ export default function AppsScreen() {
           {apps.map((a, i) => (
             <Tile key={a.manifest.id} index={i} label={a.manifest.name} sub={a.manifest.author ? `by ${a.manifest.author}` : `v${a.manifest.version}`} icon={<AppIcon app={a} />} onPress={() => openApp(a)} />
           ))}
+          {isPhone && <LastRowSpacers count={apps.length} columns={2} style={HALF} />}
         </View>
       )}
       <SectionTitle>Home Assistant</SectionTitle>
@@ -75,6 +81,7 @@ export default function AppsScreen() {
             onPress={() => router.navigate(panelHref(p.urlPath) as never)}
           />
         ))}
+        {isPhone && <LastRowSpacers count={panels.length} columns={2} style={HALF} />}
       </View>
     </Screen>
   );

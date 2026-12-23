@@ -3,6 +3,7 @@ import { Pressable, StyleSheet as RNStyleSheet, View } from 'react-native';
 
 import { Bubble, IconButton, Segmented, Spinner, T, Toggle, useHaptic } from '@/components/controls';
 import { Icon, type IconName } from '@/components/Icon';
+import { LastRowSpacers } from '@/components/LastRowSpacers';
 import { domainOf, nameOf, weatherLabel } from '@/ha/format';
 import { useForecast, type ForecastItem, type ForecastType } from '@/ha/forecast';
 import { useEntities, useEntity, useHass, useIsPending } from '@/ha/HomeAssistantProvider';
@@ -371,13 +372,17 @@ export function ScenesTile({ config, w, h, editing }: WidgetProps) {
   }, { t: 0 });
   const cols = w >= 4 ? 4 : w >= 2 ? 2 : 1;
   const maxItems = cols * (h >= 2 ? h : 1);
+  const shown = scenes.slice(0, maxItems);
+  // one row of scenes shares the full width; with more rows, every scene is as wide as the first row's
+  const perRow = Math.max(1, Math.min(cols, shown.length));
+  const cell = { width: `${100 / perRow - 3}%`, flexGrow: 1 } as const;
   if (status !== 'ok') return <TilePlaceholder status={status} title={config.title ?? 'scenes'} editing={editing} w={w} h={h} />;
 
   return (
     <TileShell editing={editing}>
       {h >= 2 && <T v="body" style={{ marginBottom: 8 }}>{config.title ?? 'Scenes'}</T>}
       <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {scenes.slice(0, maxItems).map((s, i) => {
+        {shown.map((s, i) => {
           const active = latest.id === ids[i];
           const icon = sceneIcons[(s?.attributes.icon as string) ?? ''] ?? 'zap';
           return (
@@ -394,8 +399,7 @@ export function ScenesTile({ config, w, h, editing }: WidgetProps) {
                 callService('scene', 'turn_on', { entity_id: ids[i] }).finally(() => setTimeout(() => setRunning(null), 400));
               }}
               style={{
-                width: `${100 / cols - 3}%`,
-                flexGrow: 1,
+                ...cell,
                 minHeight: 44,
                 borderRadius: 16,
                 padding: 10,
@@ -407,6 +411,7 @@ export function ScenesTile({ config, w, h, editing }: WidgetProps) {
             </Pressable>
           );
         })}
+        <LastRowSpacers count={shown.length} columns={perRow} style={cell} />
       </View>
     </TileShell>
   );

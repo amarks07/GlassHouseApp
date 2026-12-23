@@ -4,6 +4,7 @@ import { Pressable, View } from 'react-native';
 import { Spinner, T, useHaptic } from '@/components/controls';
 import { HOLD_MS } from '@/components/holdAction';
 import { Icon, iconNames, type IconName } from '@/components/Icon';
+import { LastRowSpacers } from '@/components/LastRowSpacers';
 import { domainOf, nameOf } from '@/ha/format';
 import { useEntity, useHass, useIsPending } from '@/ha/HomeAssistantProvider';
 import { openDeviceMenu, useSheets } from '@/sheets/context';
@@ -169,6 +170,9 @@ export function GroupTile({ config, w, h, editing }: WidgetProps) {
   const capacity = cols * Math.max(1, h);
   const visible = buttons.slice(0, capacity);
   const hidden = buttons.length - visible.length;
+  // one row of buttons shares the full width; with more rows, every button is as wide as the first row's
+  const perRow = Math.max(1, Math.min(cols, visible.length));
+  const width = `${100 / perRow - 3}%` as const;
 
   if (buttons.length === 0) {
     return (
@@ -195,8 +199,9 @@ export function GroupTile({ config, w, h, editing }: WidgetProps) {
       {/* rows stretch to fill the tile, so a few buttons in a big tile become big buttons */}
       <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignContent: 'stretch', gap: 8 }}>
         {visible.map((b) => (
-          <GroupButtonView key={b.id} button={b} widgetId={id} width={`${100 / cols - 3}%`} />
+          <GroupButtonView key={b.id} button={b} widgetId={id} width={width} />
         ))}
+        <LastRowSpacers count={visible.length} columns={perRow} style={{ width, flexGrow: 1 }} />
       </View>
       {!showTitle && hidden > 0 && (
         <View style={{ position: 'absolute', right: 10, top: 6, backgroundColor: colors.blue, borderRadius: 8, paddingHorizontal: 6 }}>

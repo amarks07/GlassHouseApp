@@ -5,6 +5,7 @@ import { TextInput } from '@/components/TextInput';
 import { Button, Chip, IconButton, Segmented, T } from '@/components/controls';
 import { useConfirm } from '@/components/Confirm';
 import { Icon, type IconName } from '@/components/Icon';
+import { LastRowSpacers } from '@/components/LastRowSpacers';
 import { scaleSize } from '@/layout/engine';
 import type { Breakpoint } from '@/layout/engine';
 import { breakpointLabel, useLayoutMetrics } from '@/layout/useLayoutMetrics';
@@ -38,6 +39,9 @@ function Header({ title, subtitle, onClose, onBack }: { title: string; subtitle?
 
 /* ---------------- Add widget ---------------- */
 
+/** two tiles to a row */
+const HALF = { flexBasis: '47%', flexGrow: 1 } as const;
+
 export function AddWidgetSheet({ onClose, at }: { onClose: () => void; at?: { bp: Breakpoint; x: number; y: number } }) {
   const { addWidget } = useDashboards();
   const p = usePalette();
@@ -60,8 +64,9 @@ export function AddWidgetSheet({ onClose, at }: { onClose: () => void; at?: { bp
           {WIDGET_LIST.map((m) => (
             <Pressable
               key={m.type}
+              accessibilityRole="button"
               onPress={() => setType(m.type)}
-              style={{ flexBasis: '47%', flexGrow: 1, minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, backgroundColor: p.surface }}>
+              style={{ ...HALF, minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, backgroundColor: p.surface }}>
               <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: p.bubbleIdle, alignItems: 'center', justifyContent: 'center' }}>
                 <Icon name={m.icon} size={19} />
               </View>
@@ -71,6 +76,7 @@ export function AddWidgetSheet({ onClose, at }: { onClose: () => void; at?: { bp
               </View>
             </Pressable>
           ))}
+          <LastRowSpacers count={WIDGET_LIST.length} columns={2} style={HALF} />
         </View>
       </View>
     );
