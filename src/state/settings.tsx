@@ -270,14 +270,14 @@ export const defaultSettings: Settings = {
  * (fullscreen, never sleep, screensaver when idle); a phone is a personal device, so it
  * keeps its status bar, sleeps normally and has no screensaver.
  */
-export function defaultsForDevice(shortestSide: number): Settings {
+function defaultsForDevice(shortestSide: number): Settings {
   const phone = shortestSide < 600;
   return phone
     ? { ...defaultSettings, fullscreen: false, keepAwake: false, screensaverMinutes: 0, homeHub: false, defaultsVersion: DEFAULTS_VERSION }
     : { ...defaultSettings, fullscreen: true, keepAwake: true, screensaverMinutes: 5, homeHub: true, defaultsVersion: DEFAULTS_VERSION };
 }
 
-export function deviceDefaults(): Settings {
+function deviceDefaults(): Settings {
   const { width, height } = Dimensions.get('screen');
   return defaultsForDevice(Math.min(width, height));
 }
@@ -293,9 +293,9 @@ interface SettingsContextValue {
   loaded: boolean;
   /** change settings; the active person's own (look, touch) go to their entry in `people` */
   update: (patch: Partial<Settings>) => void;
-  /** the home's settings as saved, without anyone's own over them (for syncing) */
+  /** the home's settings as saved, without anyone's own over them */
   raw: Settings;
-  /** change the saved settings exactly as given (syncing, sign-out) */
+  /** change the saved settings exactly as given (whose they are, sign-out) */
   updateRaw: (patch: Partial<Settings>) => void;
   /** whose settings are showing: the person picked at the hub, else who is signed in */
   activePersonId: string | null;

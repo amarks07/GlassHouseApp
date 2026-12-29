@@ -35,9 +35,3 @@ export async function requestGeofencePermission(): Promise<string | null> {
   if (bg.status !== 'granted') return 'Choose "Allow all the time" for location so the garage works while the app is closed.';
   return null;
 }
-
-export async function hasGeofencePermission(): Promise<boolean> {
-  if (!geofenceSupported) return false;
-  const bg = await Location.getBackgroundPermissionsAsync();
-  return bg.status === 'granted';
-}

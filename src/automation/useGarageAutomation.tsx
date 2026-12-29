@@ -34,7 +34,6 @@ export const useGarageAutomation = () => useContext(Ctx);
 
 /* The demo house has no server to save to. */
 let demoPrefs: GarageAutoPrefs | null = null;
-export const resetDemoGarage = () => (demoPrefs = null);
 
 const sigOf = (p: GarageAutoPrefs | null | undefined) => (p ? JSON.stringify(normalizePrefs(p)) : '');
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));

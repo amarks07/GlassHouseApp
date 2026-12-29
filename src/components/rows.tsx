@@ -6,7 +6,7 @@ import { wattsText } from '@/ha/roomDevices';
 import { useEntity, useHass, useIsPending } from '@/ha/HomeAssistantProvider';
 import { usePalette } from '@/state/theme';
 import { colors } from '@/theme';
-import { Bubble, Button, IconButton, T, Toggle } from './controls';
+import { Bubble, Button, T, Toggle } from './controls';
 
 const rowStyle = { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingVertical: 8 } as const;
 
@@ -58,29 +58,6 @@ export function CoverRow({ entity }: { entity: HassEntity }) {
         loading={pending}
         onPress={() => callService('cover', open ? 'close_cover' : 'open_cover', { entity_id: entity.entity_id })}
       />
-    </View>
-  );
-}
-
-export function ClimateRow({ entity }: { entity: HassEntity }) {
-  const { callService } = useHass();
-  const pending = useIsPending(entity.entity_id);
-  const target = Number(entity.attributes.temperature ?? 0);
-  const step = (entity.attributes.target_temp_step as number | undefined) ?? 1;
-  const set = (t: number) => callService('climate', 'set_temperature', { entity_id: entity.entity_id, temperature: t });
-  return (
-    <View style={rowStyle}>
-      <Bubble size={40} icon="thermo" loading={pending} color={colors.heat} />
-      <View style={{ flex: 1 }}>
-        <T v="body" numberOfLines={1}>{nameOf(entity)}</T>
-        <T v="caption">
-          {String(entity.attributes.hvac_action ?? entity.state)}
-          {entity.attributes.current_temperature !== undefined ? ` · now ${entity.attributes.current_temperature}°` : ''}
-        </T>
-      </View>
-      <IconButton icon="minus" size={40} onPress={() => set(target - step)} accessibilityLabel="Lower" />
-      <T style={{ fontSize: 26, fontWeight: '300', minWidth: 52, textAlign: 'center' }}>{target}°</T>
-      <IconButton icon="plus" size={40} onPress={() => set(target + step)} accessibilityLabel="Raise" />
     </View>
   );
 }

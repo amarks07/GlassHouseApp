@@ -40,11 +40,6 @@ export interface GarageAutoPrefs {
 
 export const defaultGaragePrefs: GarageAutoPrefs = { enabled: false, people: [], doors: [], open: true, close: true, closeWhen: 'anyone', minAway: 5 };
 
-/** The id the older, one-person-per-phone automations used. */
-export function garageAutomationId(person: string): string {
-  return GARAGE_AUTOMATION_PREFIX + person.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
-}
-
 /** One of the older per-person garage automations (before one per home). */
 export const isLegacyGarageId = (id: unknown): id is string => typeof id === 'string' && id.startsWith(GARAGE_AUTOMATION_PREFIX) && id !== GARAGE_HOME_ID;
 

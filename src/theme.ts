@@ -128,9 +128,6 @@ export const palettes: Record<ColorScheme, Palette> = {
   },
 };
 
-/** @deprecated kept for widgets that only need the dark values on media (camera overlays). */
-export const glassStyles = palettes.dark.glass;
-
 export interface Blob {
   color: string;
   /** center, 0–1 relative to the screen */
@@ -209,8 +206,3 @@ export const backgroundPresets: BackgroundPreset[] = [
     ],
   },
 ];
-
-export const swatchColors = ['#ffd6a0', '#ffffff', '#ff7a59', '#7aa8ff', '#c58bff', '#5be0a8'];
-
-/** Touch targets: Standard ≥ 44pt, Large ≥ 56pt. */
-export const touchSizes = { standard: 44, large: 56 };

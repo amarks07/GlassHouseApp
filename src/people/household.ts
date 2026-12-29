@@ -1,10 +1,9 @@
 /**
- * The household model: the whole app (settings, dashboards, schedules…) is shared by everyone
- * in the home, and each Home Assistant account keeps only its own look, touch preferences and
+ * The household model: everyone in the home uses the same settings and dashboards on a device,
+ * and each Home Assistant account keeps only its own look, touch preferences and
  * Home dashboard. Pure, covered by tests/household.test.js.
  */
 import type { Settings } from '@/state/settings';
-import { stableJson } from '@/account/profile';
 import type { PersonProfile } from './match';
 
 /** Settings each person keeps for themselves; everything else belongs to the home. */
@@ -139,46 +138,4 @@ export function legacyLook(old: PersonProfile): PersonalSettings {
     aliases: old.aliases,
     ...(old.dashboardId ? { dashboardId: old.dashboardId } : {}),
   };
-}
-
-/**
- * Two devices saving the home at once: start from what's saved now, and take this device's
- * value only for what it changed since it last read the home. `people` and dashboards merge per
- * person and per dashboard, so two people changing their own look never undo each other.
- */
-export function mergeShared(base: Record<string, unknown>, local: Record<string, unknown>, remote: Record<string, unknown>): Record<string, unknown> {
-  const out: Record<string, unknown> = { ...remote };
-  const same = (a: unknown, b: unknown) => stableJson(a) === stableJson(b);
-  for (const k of new Set([...Object.keys(local), ...Object.keys(base)])) {
-    if (k === 'people') {
-      out.people = mergeById((base.people ?? {}) as Record<string, unknown>, (local.people ?? {}) as Record<string, unknown>, (remote.people ?? {}) as Record<string, unknown>);
-      continue;
-    }
-    if (!same(local[k], base[k])) {
-      if (local[k] === undefined) delete out[k];
-      else out[k] = local[k];
-    }
-  }
-  return out;
-}
-
-function mergeById(base: Record<string, unknown>, local: Record<string, unknown>, remote: Record<string, unknown>) {
-  const out = { ...remote };
-  const same = (a: unknown, b: unknown) => stableJson(a) === stableJson(b);
-  for (const id of new Set([...Object.keys(local), ...Object.keys(base)])) {
-    if (same(local[id], base[id])) continue;
-    if (local[id] === undefined) delete out[id];
-    else out[id] = local[id];
-  }
-  return out;
-}
-
-type DashLike = { id: string };
-/** Dashboards merged the same way, one dashboard at a time; which one is open stays per device. */
-export function mergeDashboards<D extends DashLike>(base: D[], local: D[], remote: D[]): D[] {
-  const byId = (l: D[]) => Object.fromEntries(l.map((d) => [d.id, d]));
-  const merged = mergeById(byId(base), byId(local), byId(remote)) as Record<string, D>;
-  // keep the remote order, then anything new from here
-  const order = [...remote.map((d) => d.id), ...local.map((d) => d.id)];
-  return [...new Set(order)].filter((id) => merged[id]).map((id) => merged[id]);
 }

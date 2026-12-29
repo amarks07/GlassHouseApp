@@ -165,8 +165,3 @@ export async function revokeSignIn(haUrl: string, auth: HaOAuth): Promise<void> 
 export function completeWebSignIn() {
   if (Platform.OS === 'web') WebBrowser.maybeCompleteAuthSession();
 }
-
-/** Random ids for the Haus Marks profile kept in Home Assistant's user data. */
-export function newProfileKeys(): { id: string; key: string } {
-  return { id: randomHex(16), key: randomHex(32) };
-}

@@ -87,7 +87,7 @@ export function Onboarding() {
           </View>
           <T v="hero">Welcome to Haus Marks</T>
           <T v="caption" style={{ fontSize: 14, marginTop: 6, marginBottom: 22 }}>
-            Sign in with your Home Assistant account. It is your Haus Marks account too: your settings follow you to every device you sign in on.
+            Sign in with your Home Assistant account. There is no separate Haus Marks account.
           </T>
 
           {found ? (

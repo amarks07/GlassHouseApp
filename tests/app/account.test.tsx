@@ -1,6 +1,6 @@
 /// <reference types="jest" />
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,10 +9,8 @@ import { defaultSettings, SETTINGS_KEY } from '@/state/settings';
 import { APP_DIR, go, setScreen, settle } from '../utils/app';
 import { withFakeHa } from '../utils/connected';
 import { ERR_INVALID_AUTH, ha } from '../utils/fakeHa';
-import { sb } from '../utils/fakeSupabase';
 
 jest.mock('home-assistant-js-websocket', () => require('../utils/fakeHa').wsModule);
-jest.mock('@/account/supabase', () => require('../utils/fakeSupabase').supabaseModule);
 jest.mock('expo-crypto', () => ({
   getRandomBytes: (n: number) => new Uint8Array(n).map((_, i) => (i * 37 + 11) % 256),
   digestStringAsync: async () => 'Y2hhbGxlbmdl',
@@ -41,13 +39,11 @@ beforeAll(() => {
 }, 300000);
 
 beforeEach(() => {
-  sb.reset();
   browser.closed = false;
   browser.opened = [];
 });
 
 const oauth = { clientId: 'https://example.com/app', accessToken: 'oauth-access', refreshToken: 'oauth-refresh', expires: Date.parse('2099-01-01') };
-const PROFILE = { id: 'a'.repeat(32), key: 'b'.repeat(64) };
 
 async function open(settings: Record<string, unknown> = {}) {
   setScreen('phone');
@@ -84,15 +80,11 @@ test('sign in with Home Assistant: its login page, then who signed in, then the 
   expect(await screen.findByRole('tab', { name: 'Home' }, { timeout: 5000 })).toBeTruthy();
   expect(await saved()).toMatchObject({ haUrl: 'http://ha.local:8123', haToken: '', haAuth: { refreshToken: 'oauth-refresh' }, onboarded: true });
 
-  // no separate account: an administrator's first sign-in keeps the home's keys in a Home Assistant helper
+  // the person signed in is who this device is for
   await settle(2000);
-  await waitFor(() => expect(ha.entities['input_text.haus_marks_home']?.state).toMatch(/^[0-9a-f]{32}:[0-9a-f]{64}$/));
-  expect(ha.entities['input_text.haus_marks_home'].attributes.mode).toBe('password');
-  // and the person signed in is who this device is for
-  await waitFor(async () => expect(await saved()).toMatchObject({ accountPersonId: 'ha_user_1', people: { ha_user_1: { name: 'Pat Owner', theme: 'system' } } }));
-  await waitFor(() => expect(sb.session).toBeTruthy());
-  await waitFor(() => expect(sb.tables.profiles[0]?.settings).toBeTruthy());
-  expect(JSON.stringify(sb.tables.profiles[0])).not.toContain('oauth-refresh');
+  expect(await saved()).toMatchObject({ accountPersonId: 'ha_user_1', people: { ha_user_1: { name: 'Pat Owner', theme: 'system' } } });
+  // nothing extra is made in Home Assistant for it
+  expect(ha.conn?.sent.some((m) => m.type === 'input_text/create')).toBe(false);
 });
 
 test('closing the login page leaves you on the sign-in screen', async () => {
@@ -104,46 +96,11 @@ test('closing the login page leaves you on the sign-in screen', async () => {
   expect(screen.queryByText('Pat Owner')).toBeNull();
 });
 
-function homeHelper() {
-  const now = new Date().toISOString();
-  ha.push([
-    {
-      entity_id: 'input_text.haus_marks_home',
-      state: `${PROFILE.id}:${PROFILE.key}`,
-      attributes: { friendly_name: 'Haus Marks home', mode: 'password' },
-      last_changed: now,
-      last_updated: now,
-      context: { id: 'c', parent_id: null, user_id: null },
-    },
-  ]);
-  sb.users.push({ id: 'home-1', email: `${PROFILE.id}@ha-users.invalid`, password: PROFILE.key });
-}
-
-test('another device in the home gets the shared settings and its person keeps their own look', async () => {
-  homeHelper();
-  sb.tables.profiles.push({
-    user_id: 'home-1',
-    settings: { shared: { calendarWeekStart: 1, people: { ha_user_1: { name: 'Pat Owner', theme: 'dark' } } }, phone: { largeTouchTargets: true }, hub: {} },
-    dashboards: null,
-    updated_at: '2026-12-20T00:00:00Z',
-  });
-  await open({ haUrl: 'http://ha.local:8123', haAuth: oauth, onboarded: true });
-  await screen.findByRole('tab', { name: 'Home' }, { timeout: 5000 });
-  await settle(1000);
-  // no new keys: the home's helper was already there
-  expect(ha.conn?.sent.some((m) => m.type === 'input_text/create')).toBe(false);
-  await waitFor(async () =>
-    expect(await saved()).toMatchObject({ calendarWeekStart: 1, largeTouchTargets: true, accountPersonId: 'ha_user_1', people: { ha_user_1: { theme: 'dark' } } }),
-  );
-});
-
 test('changing the look on a phone saves it to the person, not the home', async () => {
   await open({ haUrl: 'http://ha.local:8123', haAuth: oauth, onboarded: true, theme: 'light' });
   await screen.findByRole('tab', { name: 'Home' }, { timeout: 5000 });
-  await waitFor(async () => expect((await saved()).people?.ha_user_1).toBeTruthy());
-  // (let the home finish opening first)
   await settle(2000);
-  await waitFor(() => expect(sb.session).toBeTruthy());
+  expect((await saved()).people?.ha_user_1).toBeTruthy();
   await go('/settings?section=display');
   expect(await screen.findByText(/^Your theme, background and glass/)).toBeTruthy();
   await act(async () => {
@@ -153,18 +110,6 @@ test('changing the look on a phone saves it to the person, not the home', async 
   const s = await saved();
   expect(s.people.ha_user_1.theme).toBe('dark');
   expect(s.theme).toBe('light');
-  // and it's saved with the home, under Pat
-  await settle(2000);
-  await waitFor(() => expect((sb.tables.profiles[0]?.settings as { shared?: { people?: Record<string, { theme?: string }> } } | undefined)?.shared?.people?.ha_user_1?.theme).toBe('dark'));
-});
-
-test('a non-administrator in a home nobody has set up is told to ask an administrator', async () => {
-  ha.handlers['auth/current_user'] = () => ({ id: 'ha_user_2', name: 'Kid', is_owner: false, is_admin: false });
-  await open({ haUrl: 'http://ha.local:8123', haAuth: oauth, onboarded: true });
-  await screen.findByRole('tab', { name: 'Home' }, { timeout: 5000 });
-  await go('/settings?section=ha');
-  expect(await screen.findByText(/administrator of this Home Assistant needs to sign in/)).toBeTruthy();
-  expect(ha.entities['input_text.haus_marks_home']).toBeUndefined();
 });
 
 test('the home hub lists everyone and switches to the person picked at the top right', async () => {
@@ -214,7 +159,7 @@ test('sign out: revokes the sign-in and goes back to the sign-in screen', async 
   expect(await screen.findByText('Welcome to Haus Marks')).toBeTruthy();
   expect(ha.revoked).toEqual(['oauth-refresh']);
   await settle(500);
-  expect(await saved()).toMatchObject({ haUrl: '', haAuth: null, onboarded: false });
+  expect(await saved()).toMatchObject({ haUrl: '', haAuth: null, onboarded: false, theme: 'dark' });
 });
 
 test('an expired long-lived token asks for a new one', async () => {
@@ -237,12 +182,4 @@ test('a revoked Home Assistant sign-in asks to sign in again', async () => {
   await press('Sign in again');
   await settle(1000);
   expect(ha.tokenRequests).toHaveLength(1);
-});
-
-test('without the settings service, the app still works and says so', async () => {
-  sb.noFunction = true;
-  await open({ haUrl: 'http://ha.local:8123', haAuth: oauth, onboarded: true });
-  await screen.findByRole('tab', { name: 'Home' }, { timeout: 5000 });
-  await go('/settings?section=ha');
-  expect(await screen.findByText(/isn't set up yet/)).toBeTruthy();
 });
