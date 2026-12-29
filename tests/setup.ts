@@ -18,7 +18,14 @@ jest.mock('react-native-webrtc', () => ({
   MediaStream: jest.fn(),
 }));
 jest.mock('react-native-incall-manager', () => ({ start: jest.fn(), stop: jest.fn(), setForceSpeakerphoneOn: jest.fn() }));
-jest.mock('react-native-webview', () => ({ WebView: 'WebView', default: 'WebView' }));
+jest.mock('react-native-webview', () => {
+  const { createElement, useImperativeHandle } = jest.requireActual('react');
+  const WebView = ({ ref, ...props }: { ref?: unknown }) => {
+    useImperativeHandle(ref, () => ({ injectJavaScript: () => {} }));
+    return createElement('WebView', props);
+  };
+  return { WebView, default: WebView };
+});
 jest.mock('expo-notifications', () => ({
   setNotificationHandler: jest.fn(),
   setNotificationChannelAsync: jest.fn(async () => null),
