@@ -34,16 +34,22 @@ export function releaseEntry() {
 }
 export const entryHeld = () => !!entry.held;
 
+let leaving: ReturnType<typeof setTimeout> | undefined;
 /**
  * Leaving a page: everything wrapped in <Enter> fades out (and slides away from the direction
- * of travel), then `then` runs — usually the navigation, which plays the next page's entry.
+ * of travel) and stays hidden, then `then` runs — usually the navigation. Call playEntry once
+ * the next page is on screen, not before, or the old page starts animating back in. Leaving
+ * again before `then` has run replaces it: only the last tap counts.
  */
 export function playExit(kind: EntryKind, then: () => void) {
   entry = { kind, seq: entry.seq + 1, out: true, held: entry.held };
   listeners.forEach((l) => l());
-  setTimeout(then, reduceMotion ? 60 : EXIT_MS);
+  clearTimeout(leaving);
+  leaving = setTimeout(then, reduceMotion ? 60 : EXIT_MS);
 }
 const EXIT_MS = 170;
+/** the last tiles start leaving this much later than the first, and still finish within EXIT_MS */
+const EXIT_STAGGER_MS = 30;
 const subscribe = (l: () => void) => {
   listeners.add(l);
   return () => {
@@ -60,7 +66,18 @@ AccessibilityInfo.addEventListener?.('reduceMotionChanged', (v) => (reduceMotion
 
 const native = Platform.OS !== 'web';
 
-export function Enter({ index = 0, children, style }: { index?: number; children: ReactNode; style?: StyleProp<ViewStyle> }) {
+export function Enter({
+  index = 0,
+  children,
+  style,
+  pageOnly,
+}: {
+  index?: number;
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  /** animates with the page only, and stays put when the content slides sideways (the dashboard chips) */
+  pageOnly?: boolean;
+}) {
   const e = useSyncExternalStore(subscribe, get, get);
   const [v] = useState(() => new Animated.Value(0));
   // the stagger position is read when the animation plays, so moving a tile while editing doesn't replay it
@@ -75,11 +92,15 @@ export function Enter({ index = 0, children, style }: { index?: number; children
       v.setValue(0);
       return;
     }
+    if (pageOnly && e.kind !== 'rise') {
+      v.setValue(1);
+      return;
+    }
     if (e.out) {
       const out = Animated.timing(v, {
         toValue: 0,
-        duration: reduceMotion ? 60 : EXIT_MS - 30,
-        delay: reduceMotion ? 0 : Math.min(index * 12, 40),
+        duration: reduceMotion ? 60 : EXIT_MS - EXIT_STAGGER_MS - 10,
+        delay: reduceMotion ? 0 : Math.min(index * 10, EXIT_STAGGER_MS),
         easing: Easing.in(Easing.quad),
         useNativeDriver: native,
       });
@@ -97,7 +118,7 @@ export function Enter({ index = 0, children, style }: { index?: number; children
     });
     anim.start();
     return () => anim.stop();
-  }, [e.seq, e.kind, e.out, e.held, v]);
+  }, [e.seq, e.kind, e.out, e.held, pageOnly, v]);
 
   // entering: come from the side you're travelling toward; leaving: drift out the other way
   const dx = e.out ? (e.kind === 'from-right' ? -50 : e.kind === 'from-left' ? 50 : 0) : e.kind === 'from-right' ? 70 : e.kind === 'from-left' ? -70 : 0;
