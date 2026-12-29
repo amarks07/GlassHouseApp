@@ -10,7 +10,7 @@ import { Icon } from '@/components/Icon';
 import { useHass } from '@/ha/HomeAssistantProvider';
 import { useLayoutMetrics } from '@/layout/useLayoutMetrics';
 import { PanelFrame } from '@/sheets/PanelFrame';
-import { externalAuthScript, panelUrl } from '@/sheets/PanelSheet';
+import { embeddedPanelUrl, externalAuthScript, panelUrl } from '@/sheets/PanelSheet';
 
 /** A Home Assistant panel or add-on, full page and signed in, with Home Assistant's own sidebar hidden. */
 export default function PanelScreen() {
@@ -38,7 +38,7 @@ export default function PanelScreen() {
           </View>
         ) : (
           <>
-            <PanelFrame url={url} injectedJS={externalAuthScript(token, { hideSidebar: true })} />
+            <PanelFrame url={embeddedPanelUrl(haUrl, `/${urlPath}`)} injectedJS={externalAuthScript(token, { hideSidebar: true })} />
             <View style={{ position: 'absolute', top: 10, right: 10 }}>
               <IconButton icon="external" size={44} onPress={() => WebBrowser.openBrowserAsync(url)} accessibilityLabel={`Open ${title} in the browser`} />
             </View>

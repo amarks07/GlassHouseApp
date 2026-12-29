@@ -1,5 +1,5 @@
 import * as WebBrowser from 'expo-web-browser';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 
 import { IconButton, T } from '@/components/controls';
 import { Icon } from '@/components/Icon';
@@ -10,7 +10,9 @@ import { PanelFrame } from './PanelFrame';
 /**
  * Hands the long-lived token to the Home Assistant frontend through its
  * "external auth" bridge (the same mechanism the official companion apps use),
- * so panels and add-ons open already signed in.
+ * so panels and add-ons open already signed in. The frontend asks for the host app's config
+ * (`config/get`) before it connects and waits for the answer, so that message must get a reply:
+ * without one, no panel ever loads. Running the script again replaces the token.
  */
 export function externalAuthScript(token: string, opts: { hideSidebar?: boolean } = {}) {
   const t = JSON.stringify(token);
@@ -27,16 +29,28 @@ export function externalAuthScript(token: string, opts: { hideSidebar?: boolean 
         var p = JSON.parse(payload);
         setTimeout(function () { window[p.callback](true); }, 0);
       },
-      externalBus: function () {}
+      externalBus: function (message) {
+        var m = JSON.parse(message);
+        if (m.type !== 'config/get') return;
+        setTimeout(function () { window.externalBus({ id: m.id, type: 'result', success: true, result: { hasSettingsScreen: false, hasSidebar: false } }); }, 0);
+      }
     };
     true;
   `;
 }
 
+/** The panel's address, as a browser opens it (with Home Assistant's own sign-in). */
 export function panelUrl(haUrl: string, path: string) {
   if (/^https?:\/\//.test(path)) return path;
   const p = path.startsWith('/') ? path : `/${path}`;
-  return `${haUrl}${p}${p.includes('?') ? '&' : '?'}external_auth=1`;
+  return `${haUrl}${p}`;
+}
+
+/** The panel's address inside Haus Marks. external_auth needs the script above, which only the native WebView runs. */
+export function embeddedPanelUrl(haUrl: string, path: string) {
+  const url = panelUrl(haUrl, path);
+  if (Platform.OS === 'web' || /^https?:\/\//.test(path)) return url;
+  return `${url}${url.includes('?') ? '&' : '?'}external_auth=1`;
 }
 
 export function PanelSheet({
@@ -67,7 +81,9 @@ export function PanelSheet({
       </View>
     );
   } else {
-    body = <PanelFrame url={url} injectedJS={externalAuthScript(token)} />;
+    // other web pages never get the token
+    const external = /^https?:\/\//.test(path) && !path.startsWith(`${haUrl}/`);
+    body = <PanelFrame url={embeddedPanelUrl(haUrl, path)} injectedJS={external ? 'true;' : externalAuthScript(token)} />;
   }
 
   return (
