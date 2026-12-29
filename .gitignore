@@ -47,7 +47,7 @@ example
 /ios
 /android
 
-# local Supabase keys (see .env.example)
+# local environment
 .env
 
 # tests

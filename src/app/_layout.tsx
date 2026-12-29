@@ -7,9 +7,8 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AccountProvider } from '@/account/AccountProvider';
-import { gate } from '@/account/logic';
+import { gate } from '@/account/gate';
 import { completeWebSignIn } from '@/ha/auth';
-import { ProfileSync } from '@/account/ProfileSync';
 import { Background } from '@/components/Background';
 import { Spinner } from '@/components/controls';
 import { playEntry } from '@/components/Enter';
@@ -116,7 +115,6 @@ function Root() {
       </BlurTargetContext.Provider>
       <SystemEffects />
       <RecordToFolderSync />
-      <ProfileSync />
       <NotificationLinks />
     </View>
   );

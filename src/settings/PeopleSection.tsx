@@ -52,7 +52,7 @@ export function PeopleSection() {
 
       <Card title="People">
         <T v="caption" style={{ fontSize: 13.5, marginBottom: 10 }}>
-          Everyone signs in with their own Home Assistant account. Dashboards, schedules and settings are shared by the whole home; each person keeps their own theme, background, glass, touch settings and Home dashboard. Your own changes in Display & app are saved to you.
+          Everyone signs in with their own Home Assistant account. Everyone uses the same dashboards and settings on this device; each person keeps their own theme, background, glass, touch settings and Home dashboard. Your own changes in Display & app are saved to you.
         </T>
         {people.length === 0 && (
           <T v="caption" style={{ marginBottom: 10 }}>

@@ -1,6 +1,6 @@
 // "Organize it for me": arrange a dashboard's widgets into a tidy, centered grid.
 // Pure (no React) and unit-tested in tests/organize.test.mjs.
-import { DEFAULT_COLUMNS, compact, findFreeSpot, rows, scaleSize, type GridItem } from './engine.ts';
+import { compact, findFreeSpot, rows, scaleSize, type GridItem } from './engine.ts';
 
 export interface OrganizeInput {
   id: string;
@@ -163,5 +163,3 @@ export function reorder(order: string[], id: string, targetId: string): string[]
   without.splice(from < to ? at + 1 : at, 0, id);
   return without;
 }
-
-export const ORGANIZE_BASE_COLUMNS = DEFAULT_COLUMNS;

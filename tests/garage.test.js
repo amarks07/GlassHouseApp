@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-import { GARAGE_HOME_ID, garageActive, garageAutomation, garageAutomationId, isLegacyGarageId, isPresenceEntity, joinNames, mergeGaragePrefs, normalizePrefs, prefsFromAutomation } from '../src/automation/garageAuto.ts';
+import { GARAGE_HOME_ID, garageActive, garageAutomation, isLegacyGarageId, isPresenceEntity, joinNames, mergeGaragePrefs, normalizePrefs, prefsFromAutomation } from '../src/automation/garageAuto.ts';
 
 const adam = 'input_select.glass_house_phone_adam';
 const sam = 'person.sam';
@@ -84,7 +84,6 @@ test('older per-person automations fold into the home one', () => {
 });
 
 test('ids, names and people', () => {
-  assert.equal(garageAutomationId('person.Adam_Marks'), 'glass_house_garage_person_adam_marks');
   assert.ok(isLegacyGarageId('glass_house_garage_person_adam'));
   assert.ok(!isLegacyGarageId(GARAGE_HOME_ID));
   assert.ok(!isLegacyGarageId('glass_house_x'));

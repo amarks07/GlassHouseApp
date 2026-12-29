@@ -4,7 +4,6 @@ import {
   CircleUser,
   KeyRound,
   LogOut,
-  Mail,
   Camera,
   Cctv,
   Check,
@@ -163,7 +162,6 @@ const icons = {
   account: CircleUser,
   key: KeyRound,
   logOut: LogOut,
-  mail: Mail,
 } as const;
 
 export type IconName = keyof typeof icons;

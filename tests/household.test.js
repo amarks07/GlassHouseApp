@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict';
 import { defaultSettings } from '../src/state/settings.tsx';
-import { householdPeople, linkLegacyPeople, mergeDashboards, mergeShared, personalSnapshot, personalView, routePatch } from '../src/people/household.ts';
-import { encodeHomeKeys, findHomeKeys } from '../src/account/logic.ts';
-import { mergeHome } from '../src/account/ProfileSync.tsx';
-import { stableJson } from '../src/account/profile.ts';
+import { householdPeople, linkLegacyPeople, personalSnapshot, personalView, routePatch } from '../src/people/household.ts';
 
 const base = { ...defaultSettings, theme: 'light', people: { pat: { name: 'Pat', theme: 'dark', glassStyle: 'frosted' } } };
 
@@ -70,48 +67,4 @@ describe('the household', () => {
     assert.deepEqual(out.legacy.map((l) => l.id), ['p2']);
     assert.equal(linkLegacyPeople([legacy[1]], householdPeople(ents, {}), {}), null);
   });
-});
-
-describe('two devices saving the home at once', () => {
-  test('each keeps what it changed', () => {
-    const was = { a: 1, b: 1, people: { pat: { theme: 'dark' }, sam: { theme: 'light' } } };
-    const mine = { a: 2, b: 1, people: { pat: { theme: 'light' }, sam: { theme: 'light' } } };
-    const theirs = { a: 1, b: 3, people: { pat: { theme: 'dark' }, sam: { theme: 'dark' } }, c: 1 };
-    assert.deepEqual(mergeShared(was, mine, theirs), { a: 2, b: 3, c: 1, people: { pat: { theme: 'light' }, sam: { theme: 'dark' } } });
-  });
-
-  test('removals carry over too', () => {
-    assert.deepEqual(mergeShared({ a: 1, x: 1 }, { a: 1 }, { a: 1, x: 1, y: 2 }), { a: 1, y: 2 });
-  });
-
-  test('dashboards merge one at a time', () => {
-    const d = (id, name) => ({ id, name });
-    const out = mergeDashboards([d('home', 'Home'), d('k', 'Kitchen')], [d('home', 'My home'), d('k', 'Kitchen'), d('new', 'New')], [d('home', 'Home'), d('k', 'Kitchen 2'), d('theirs', 'T')]);
-    assert.deepEqual(out, [d('home', 'My home'), d('k', 'Kitchen 2'), d('theirs', 'T'), d('new', 'New')]);
-  });
-
-  test('the open dashboard stays per device', () => {
-    const settings = { shared: {}, phone: {}, hub: {} };
-    const dash = (activeId, ids) => ({ activeId, dashboards: ids.map((id) => ({ id, name: id, widgets: {}, layouts: { wall: [] } })) });
-    const out = mergeHome({ settings, dashboards: dash('a', ['a']) }, { settings, dashboards: dash('b', ['a', 'b']) }, { settings, dashboards: dash('a', []) });
-    assert.equal(out.dashboards.activeId, 'b');
-    // the dashboard this device had open was deleted elsewhere
-    const gone = mergeHome({ settings, dashboards: dash('b', ['a', 'b']) }, { settings, dashboards: dash('b', ['a', 'b']) }, { settings, dashboards: dash('a', ['a']) });
-    assert.equal(gone.dashboards.activeId, 'a');
-  });
-
-  test('key order never reads as a change', () => {
-    assert.equal(stableJson({ a: 1, b: { d: 1, c: [2, { y: 1, x: 2 }] } }), stableJson({ b: { c: [2, { x: 2, y: 1 }], d: 1 }, a: 1 }));
-  });
-});
-
-test('the home keys live in a Home Assistant helper', () => {
-  const keys = { id: 'a'.repeat(32), key: 'b'.repeat(64) };
-  const value = encodeHomeKeys(keys);
-  assert.equal(value.length <= 255, true);
-  assert.deepEqual(findHomeKeys([{ entity_id: 'input_text.haus_marks_home', state: value }]), keys);
-  // renamed, still named so
-  assert.deepEqual(findHomeKeys([{ entity_id: 'input_text.other', state: value, attributes: { friendly_name: 'Haus Marks home' } }]), keys);
-  assert.equal(findHomeKeys([{ entity_id: 'input_text.haus_marks_home', state: 'unknown' }]), null);
-  assert.equal(findHomeKeys([{ entity_id: 'input_text.notes', state: value }]), null);
 });

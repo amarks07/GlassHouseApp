@@ -2,9 +2,8 @@ import { useLocalSearchParams } from 'expo-router';
 import { File, Paths } from 'expo-file-system';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import * as Location from 'expo-location';
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { BackHandler, Linking, Platform, Pressable, View } from 'react-native';
+import { BackHandler, Platform, Pressable, View } from 'react-native';
 import { TextInput } from '@/components/TextInput';
 import { ScrollView } from 'react-native-gesture-handler';
 
@@ -32,8 +31,8 @@ import { useAccount } from '@/account/AccountProvider';
 import { HaUserCard } from '@/shell/HaUserCard';
 import { tokenDaysLeft, tokenExpiryText, TOKEN_WARN_DAYS } from '@/ha/token';
 import { CALENDAR_COLORS, useCalendars } from '@/calendar/useCalendar';
-import { nameOf, relativeTime } from '@/ha/format';
-import { findConnection, useAllEntities, useHass } from '@/ha/HomeAssistantProvider';
+import { relativeTime } from '@/ha/format';
+import { findConnection, useHass } from '@/ha/HomeAssistantProvider';
 import { BREAKPOINTS, MAX_COLUMNS, MIN_COLUMNS, type Breakpoint } from '@/layout/engine';
 import { breakpointLabel, useLayoutMetrics } from '@/layout/useLayoutMetrics';
 import { useInputStyle } from '@/sheets/EntityPicker';
@@ -96,7 +95,7 @@ function HomeAssistantSection() {
   const signOut = async () => {
     const ok = await confirm({
       title: haUser ? `Sign out ${haUser.name}?` : 'Sign out of Home Assistant?',
-      message: 'This device signs out of Home Assistant and goes back to the sign-in screen. Your settings stay saved for next time.',
+      message: 'This device signs out of Home Assistant and goes back to the sign-in screen. Your settings and dashboards stay on this device for next time.',
       confirmLabel: 'Sign out',
       icon: 'logOut',
     });
@@ -140,20 +139,6 @@ function HomeAssistantSection() {
           <View style={{ marginTop: 14 }}>
             <T v="section" style={{ marginBottom: 8 }}>Signed in as</T>
             <HaUserCard user={haUser} server={settings.haUrl} />
-          </View>
-        ) : null}
-        {account.enabled && status !== 'demo' ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }} accessibilityLiveRegion="polite">
-            {account.syncing ? <Spinner size="small" /> : null}
-            <T v="caption" style={account.syncError ? { color: colors.red, flex: 1 } : { flex: 1 }}>
-              {account.syncing
-                ? "Opening your home's saved settings…"
-                : account.syncError
-                  ? account.syncError
-                  : account.userId
-                    ? 'Settings and dashboards are shared with everyone in your home. Your own look and Home dashboard stay yours (People & home hub).'
-                    : 'Settings are shared with your home once you are connected.'}
-            </T>
           </View>
         ) : null}
         {status !== 'demo' && settings.haUrl ? (
