@@ -193,18 +193,22 @@ export default function HomeScreen() {
         <Enter index={0}>{header}</Enter>
         {isPhone && dashboards.length > 1 && (
           // stays mounted so the chips can animate out when editing starts, and back in after
+          <Enter index={1} pageOnly>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, marginBottom: editing ? 0 : 16 }}>
             <Presence items={editing ? noDashboards : dashboards} keyOf={(d) => d.id}>
               {(d, i) => <Chip index={i + 1} label={d.name} active={d.id === active.id} onPress={() => goDashboard(d.id)} />}
             </Presence>
           </ScrollView>
+          </Enter>
         )}
         {Object.keys(active.widgets).length === 0 && !editing ? (
+          <Enter index={1}>
           <Glass radius={24} style={{ padding: 24, alignItems: 'center', gap: 10 }}>
             <T v="heading">This dashboard is empty</T>
             <T v="caption">Tap the pencil, or press and hold here, to add widgets.</T>
             <Button label="Add widget" icon="plus" kind="primary" onPress={() => (setEditing(true), sheets.open({ kind: 'addWidget' }))} />
           </Glass>
+          </Enter>
         ) : (
           <View style={{ paddingTop: centerOffset }}>
           <DashboardGrid

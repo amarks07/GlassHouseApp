@@ -1,5 +1,5 @@
-import { Slot, usePathname, useRouter } from 'expo-router';
-import { useEffect, useRef, useState, type ComponentRef, type ComponentType, type ReactNode } from 'react';
+import { Navigator, Slot, usePathname, useRouter } from 'expo-router';
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type ComponentType, type ReactNode } from 'react';
 import { Animated, BackHandler, Easing, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { GestureDetector, ScrollView, usePanGesture } from 'react-native-gesture-handler';
 
@@ -12,7 +12,7 @@ import { useSettings, type Settings } from '@/state/settings';
 import { FeedVisible } from '@/widgets/feedVisibility';
 import { usePalette } from '@/state/theme';
 
-import { playEntry, playExit } from '@/components/Enter';
+import { playEntry, playExit, type EntryKind } from '@/components/Enter';
 
 import { CameraLink } from './CameraLink';
 import { ConnectionGate, ConnectionScreen } from './ConnectionGate';
@@ -119,8 +119,9 @@ function TabPager({ tabs, current, onSettle }: { tabs: NavItem[]; current: numbe
   const blocked = useRef(false);
   const settlingTo = useRef<number | null>(null);
 
-  // the tab changed some other way (tab bar, a link, rotation): line the pages up again
-  useEffect(() => {
+  // the tab changed some other way (tab bar, a link, rotation): line the pages up again,
+  // before they're painted, so the old position never shows
+  useLayoutEffect(() => {
     if (settlingTo.current === current) {
       settlingTo.current = null;
       return;
@@ -187,8 +188,23 @@ function TabPager({ tabs, current, onSettle }: { tabs: NavItem[]; current: numbe
   );
 }
 
-/** Phone: floating glass tab bar at the bottom. Tablet / wall: glass side rail. */
+/**
+ * Phones swap the router's page (<Slot />) for the pager on tab pages. The navigator stays mounted
+ * around both: when it unmounts, the router forgets where it was and falls back to Home.
+ */
 export function AppShell() {
+  return (
+    <Navigator activityDefaultThreshold={1}>
+      <Shell />
+    </Navigator>
+  );
+}
+
+/** safety net: if a navigation never lands, the page that faded out comes back after this */
+const ARRIVE_TIMEOUT_MS = 2000;
+
+/** Phone: floating glass tab bar at the bottom. Tablet / wall: glass side rail. */
+function Shell() {
   const { rail, insets } = useLayoutMetrics();
   const pathname = usePathname();
   const router = useRouter();
@@ -222,20 +238,25 @@ export function AppShell() {
     .sort((a, b) => b.href.length - a.href.length)[0];
   const isActive = (href: string) => match?.href === href;
   const pagerTabs = tabs.filter((t) => pageFor(t.href));
-  // the current page animates out, then the next one animates in
-  // the current page animates out, then the next one animates in (a swipe has already slid
-  // the page out, so it goes straight to the next one)
-  const go = (href: string, kind: 'rise' | 'from-right' | 'from-left' = 'rise', swiped = false) => {
+  // The current page animates out, and the next one animates in once it's on screen. Starting the
+  // entry any earlier makes the old page flash back while the next one is still being built.
+  const arriving = useRef<EntryKind | null>(null);
+  const arrive = () => {
+    if (!arriving.current) return;
+    const kind = arriving.current;
+    arriving.current = null;
+    playEntry(kind);
+  };
+  useLayoutEffect(arrive, [pathname]);
+  const go = (href: string) => {
     if (isActive(href)) return;
-    if (swiped) {
-      playEntry(kind);
-      router.navigate(href as never);
-      return;
-    }
     haptic('select');
-    playExit(kind, () => {
-      playEntry(kind);
+    playExit('rise', () => {
+      arriving.current = 'rise';
+      // a link or Back already went there while the page was fading out
+      if (where.current === href) return arrive();
       router.navigate(href as never);
+      setTimeout(arrive, ARRIVE_TIMEOUT_MS);
     });
   };
 
