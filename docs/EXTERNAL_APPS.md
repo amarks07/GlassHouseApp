@@ -27,8 +27,6 @@ There's no build step, framework or account required. Any HTML/CSS/JS works, and
 
 A complete working example is in [`public/examples/hello-glass/`](../public/examples/hello-glass). The web version of Haus Marks serves it, and **Settings → Apps → Install the example app** installs it in one tap.
 
-[`public/apps/shopping-list/`](../public/apps/shopping-list) is a real one: the household shopping list, with its own [setup steps](SHOPPING_LIST.md).
-
 ## 2. Where to host it
 
 The easiest place is **Home Assistant itself**. Anything in Home Assistant's `www` folder is served at `/local/`:
