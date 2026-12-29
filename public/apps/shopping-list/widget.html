@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Shopping list widget</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="widget">
+  <h1><span>Shopping</span><span id="count" aria-live="polite"></span></h1>
+  <p id="msg">Opening the list…</p>
+  <ul id="open" aria-label="To buy" hidden></ul>
+  <p id="more" class="dim" hidden></p>
+  <script src="glasshouse-sdk.js"></script>
+  <script src="list.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let last = null;
+    const failed = (e) => GlassHouse.notify('Shopping list', e.message);
+    function draw() {
+      if (!last) return;
+      const open = last.filter((i) => i.status !== 'completed');
+      $('count').textContent = open.length || '';
+      $('msg').hidden = open.length > 0;
+      $('msg').textContent = 'Nothing to buy';
+      $('open').hidden = !open.length;
+      // whole rows only, leaving a line for "and 3 more"
+      const room = innerHeight - 28 - 30;
+      const fit = Math.max(1, open.length * 44 <= room ? open.length : Math.floor((room - 26) / 44));
+      ShoppingList.fill($('open'), open.slice(0, fit), failed, false);
+      $('more').hidden = open.length <= fit;
+      $('more').textContent = 'and ' + (open.length - fit) + ' more';
+    }
+    ShoppingList.onChange((items) => { last = items; draw(); });
+    addEventListener('resize', draw);
+    ShoppingList.start().catch((e) => { $('msg').textContent = e.message.split('\n')[0]; });
+  </script>
+</body>
+</html>

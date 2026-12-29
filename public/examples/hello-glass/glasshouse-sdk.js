@@ -8,6 +8,7 @@
   var pending = {};
   var stateListeners = [];
   var themeListeners = [];
+  var todoListeners = [];
   var seq = 0;
   var context = null;
 
@@ -20,6 +21,7 @@
   function receive(msg) {
     if (!msg || msg.gh !== 1) return;
     if (msg.event === 'state') return stateListeners.forEach(function (l) { l(msg.payload); });
+    if (msg.event === 'todo') return todoListeners.forEach(function (l) { l(msg.payload); });
     if (msg.event === 'theme') {
       if (context) context.theme = msg.payload;
       applyTheme(msg.payload);
@@ -87,6 +89,18 @@
       var off = function () {
         stateListeners = stateListeners.filter(function (l) { return l !== listener; });
         return request('unsubscribe', { entityIds: entityIds });
+      };
+      off.ready = ready;
+      return off;
+    },
+    /** Items of a to-do list, live. Calls onItems([{ uid, summary, status: 'needs_action'|'completed', due, description }]) now and after each change. Returns an unsubscribe function. */
+    subscribeTodo: function (entityId, onItems) {
+      var listener = function (p) { if (p.entity_id === entityId) onItems(p.items); };
+      todoListeners.push(listener);
+      var ready = request('subscribeTodo', { entityId: entityId });
+      var off = function () {
+        todoListeners = todoListeners.filter(function (l) { return l !== listener; });
+        return request('unsubscribeTodo', { entityId: entityId });
       };
       off.ready = ready;
       return off;

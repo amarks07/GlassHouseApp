@@ -6,7 +6,12 @@ import { useAppBridge, type Post } from '@/apps/bridge';
 import type { InstalledApp } from '@/apps/manifest';
 import { useHass } from '@/ha/HomeAssistantProvider';
 import { settle } from '../utils/app';
+import { ha } from '../utils/fakeHa';
+import { withFakeHa } from '../utils/connected';
 import { renderInApp } from '../utils/harness';
+
+jest.mock('home-assistant-js-websocket', () => require('../utils/fakeHa').wsModule);
+withFakeHa();
 
 jest.setTimeout(60000);
 
@@ -80,6 +85,41 @@ test('answers every request type within the app permissions', async () => {
   expect(onClose).toHaveBeenCalled();
   expect(await ask('teleport')).toMatchObject({ ok: false, error: 'unknown request "teleport"' });
   await settle(16000);
+});
+
+test('to-do lists: only allowed lists open', async () => {
+  const todo = { ...app, manifest: { ...app.manifest, permissions: { entities: ['todo.shopping_list', 'light.*'], services: [], cameras: false } } } as InstalledApp;
+  await renderInApp(() => <Probe mode="popup" a={todo} />);
+  expect(await ask('subscribeTodo', { entityId: 'todo.shopping_list' })).toMatchObject({ ok: true });
+  expect(await ask('unsubscribeTodo', { entityId: 'todo.shopping_list' })).toMatchObject({ ok: true });
+  expect(await ask('unsubscribeTodo')).toMatchObject({ ok: true });
+  expect(await ask('subscribeTodo', { entityId: 'todo.private' })).toMatchObject({ ok: false });
+  expect(await ask('subscribeTodo', { entityId: 'light.kitchen' })).toMatchObject({ ok: false });
+  expect(await ask('subscribeTodo')).toMatchObject({ ok: false });
+});
+
+test('to-do items reach the app live, again after it reloads, and stop when it leaves', async () => {
+  const todo = { ...app, manifest: { ...app.manifest, permissions: { entities: ['todo.shopping_list'], services: [], cameras: false } } } as InstalledApp;
+  const list = { items: [{ uid: '1', summary: 'Milk', status: 'needs_action' }] };
+  await renderInApp(() => <Probe mode="popup" a={todo} />, { connected: true });
+  const events = () => posted.filter((m) => m.event === 'todo');
+  const feeds = () => ha.conn!.subs.filter((s) => s.msg.type === 'todo/item/subscribe');
+
+  expect(await ask('subscribeTodo', { entityId: 'todo.shopping_list' })).toMatchObject({ ok: true });
+  expect(feeds().map((s) => s.msg.entity_id)).toEqual(['todo.shopping_list']);
+  await act(async () => ha.conn!.emit('todo/item/subscribe', list));
+  expect(events()).toEqual([{ gh: 1, event: 'todo', payload: { entity_id: 'todo.shopping_list', items: list.items } }]);
+
+  // the page reloaded and asked again: one feed, not two
+  expect(await ask('subscribeTodo', { entityId: 'todo.shopping_list' })).toMatchObject({ ok: true });
+  expect(feeds()).toHaveLength(1);
+
+  expect(await ask('unsubscribeTodo', { entityId: 'todo.shopping_list' })).toMatchObject({ ok: true });
+  expect(feeds()).toHaveLength(0);
+
+  // Home Assistant's own reason is passed on
+  ha.conn!.subscribeMessage = () => Promise.reject({ code: 'invalid_entity_id', message: 'To-do list entity not found: todo.shopping_list' });
+  expect(await ask('subscribeTodo', { entityId: 'todo.shopping_list' })).toMatchObject({ ok: false, error: 'To-do list entity not found: todo.shopping_list' });
 });
 
 test('ignores junk and reports failures', async () => {
