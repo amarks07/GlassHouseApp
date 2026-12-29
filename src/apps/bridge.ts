@@ -11,11 +11,20 @@ import { entityAllowed, serviceAllowed, type AppMode, type InstalledApp } from '
  *
  * App → host:  { gh: 1, id, type, payload }
  * Host → app:  { gh: 1, id, ok: true, result } | { gh: 1, id, ok: false, error }
- *              { gh: 1, event: 'state' | 'theme', payload }
+ *              { gh: 1, event: 'state' | 'theme' | 'todo', payload }
  *
  * Everything an app can see or do is limited to the permissions approved at install.
  */
 export type Post = (msg: unknown) => void;
+
+/** One item of a Home Assistant to-do list, as the `todo` event carries it. */
+interface TodoItem {
+  uid: string;
+  summary: string;
+  status: 'needs_action' | 'completed';
+  due?: string;
+  description?: string;
+}
 
 interface Request {
   gh: 1;
@@ -25,7 +34,7 @@ interface Request {
 }
 
 export function useAppBridge(app: InstalledApp, mode: AppMode, size: { w: number; h: number } | undefined, post: Post, onClose?: () => void) {
-  const { store, status, callService } = useHass();
+  const { store, status, callService, subscribeMessage } = useHass();
   const sheets = useSheets();
   const p = usePalette();
   const subscribed = useRef(new Set<string>());
@@ -74,6 +83,33 @@ export function useAppBridge(app: InstalledApp, mode: AppMode, size: { w: number
     });
   }, [store]);
 
+  // To-do items aren't in the entity's state, so they have their own feed. It is opened again for
+  // every list the app follows when the connection changes (subscribeMessage changes with it).
+  const todoIds = useRef(new Set<string>());
+  const todoFeed = useRef<{ open: (id: string) => Promise<void>; close: (id: string) => void } | null>(null);
+  useEffect(() => {
+    const feeds = new Map<string, { off?: () => void }>();
+    const close = (id: string) => {
+      feeds.get(id)?.off?.();
+      feeds.delete(id);
+    };
+    const open = async (id: string) => {
+      close(id); // asking again (the page reloaded) sends the whole list again
+      const feed: { off?: () => void } = {};
+      feeds.set(id, feed);
+      const off = await subscribeMessage<{ items: TodoItem[] }>(
+        (msg) => feeds.get(id) === feed && latest.current.post({ gh: 1, event: 'todo', payload: { entity_id: id, items: msg.items } }),
+        { type: 'todo/item/subscribe', entity_id: id },
+      );
+      if (feeds.get(id) === feed) feed.off = off;
+      else off();
+    };
+    todoFeed.current = { open, close };
+    // a list that can't be opened now is asked for again on the next connection
+    todoIds.current.forEach((id) => open(id).catch(() => {}));
+    return () => [...feeds.keys()].forEach(close);
+  }, [subscribeMessage]);
+
   return useCallback(
     async (raw: unknown) => {
       let req: Request;
@@ -112,6 +148,19 @@ export function useAppBridge(app: InstalledApp, mode: AppMode, size: { w: number
           case 'unsubscribe':
             (Array.isArray(pl.entityIds) ? pl.entityIds.map(String) : []).forEach((id) => subscribed.current.delete(id));
             return reply(true);
+          case 'subscribeTodo': {
+            const id = String(pl.entityId ?? '');
+            if (!id.startsWith('todo.') || !entityAllowed(m, id)) return fail(`${id || 'that list'} isn't in this app's permissions`);
+            todoIds.current.add(id);
+            await todoFeed.current?.open(id);
+            return reply(true);
+          }
+          case 'unsubscribeTodo': {
+            const id = String(pl.entityId ?? '');
+            todoIds.current.delete(id);
+            todoFeed.current?.close(id);
+            return reply(true);
+          }
           case 'callService': {
             const domain = String(pl.domain ?? '');
             const service = String(pl.service ?? '');
@@ -140,7 +189,9 @@ export function useAppBridge(app: InstalledApp, mode: AppMode, size: { w: number
             return fail(`unknown request "${req.type}"`);
         }
       } catch (e) {
-        return fail(e instanceof Error ? e.message : 'request failed');
+        // Home Assistant rejects with { code, message }, not an Error
+        const message = (e as { message?: unknown } | null)?.message;
+        return fail(typeof message === 'string' && message ? message : 'request failed');
       }
     },
     [m, mode, status, store, callService, sheets, theme, onClose],

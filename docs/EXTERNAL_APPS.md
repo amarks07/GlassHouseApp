@@ -114,6 +114,7 @@ Include the SDK and wait for `ready()`:
 | `GlassHouse.ready()` | context | Call first. Also applies the theme (see below). Rejects after 10 s if the page isn't running inside Haus Marks. |
 | `GlassHouse.getStates(ids?)` | `{ [entity_id]: { entity_id, state, attributes, last_changed } }` | Only entities you're allowed to see. Omit `ids` for all of them. |
 | `GlassHouse.subscribe(ids, onState)` | `unsubscribe()` | Calls `onState` right away with the current state, then on every change. |
+| `GlassHouse.subscribeTodo(entityId, onItems)` | `unsubscribe()` | The items of a to-do list you're allowed to see: calls `onItems([{ uid, summary, status, due?, description? }])` right away and after every change (`status` is `needs_action` or `completed`). Its `.ready` promise rejects if the list can't be opened. Nothing is sent in demo mode. |
 | `GlassHouse.callService(domain, service, data)` | `true` | `data.entity_id` is required. Rejects with the reason if not permitted. |
 | `GlassHouse.openCamera(entityId)` | `true` | Needs `"cameras": true`. |
 | `GlassHouse.notify(title, message?)` | `true` | A short Haus Marks message that closes after 15 s. |
@@ -137,7 +138,7 @@ Available: `--gh-text`, `--gh-text-dim`, `--gh-surface`, `--gh-surface-strong`, 
 
 ### Protocol (if you'd rather not use the SDK)
 
-Messages are JSON. App → Haus Marks: `{ "gh": 1, "id": "r1", "type": "getStates", "payload": { … } }`, sent with `window.ReactNativeWebView.postMessage(JSON.stringify(msg))` in the Android app, or `window.parent.postMessage(msg, '*')` on the web. Replies are `{ "gh": 1, "id": "r1", "ok": true, "result": … }` or `{ …, "ok": false, "error": "…" }`. Events are `{ "gh": 1, "event": "state" | "theme", "payload": … }`, delivered by calling `window.__glassHouseReceive(msg)` (Android) or by `postMessage` from the parent (web). The request types are the SDK calls above: `ready`, `getStates`, `subscribe`, `unsubscribe`, `callService`, `openCamera`, `notify`, `close`.
+Messages are JSON. App → Haus Marks: `{ "gh": 1, "id": "r1", "type": "getStates", "payload": { … } }`, sent with `window.ReactNativeWebView.postMessage(JSON.stringify(msg))` in the Android app, or `window.parent.postMessage(msg, '*')` on the web. Replies are `{ "gh": 1, "id": "r1", "ok": true, "result": … }` or `{ …, "ok": false, "error": "…" }`. Events are `{ "gh": 1, "event": "state" | "theme" | "todo", "payload": … }`, delivered by calling `window.__glassHouseReceive(msg)` (Android) or by `postMessage` from the parent (web). The request types are the SDK calls above: `ready`, `getStates`, `subscribe`, `unsubscribe`, `subscribeTodo`, `unsubscribeTodo`, `callService`, `openCamera`, `notify`, `close`.
 
 ## 6. Designing for Haus Marks
 
